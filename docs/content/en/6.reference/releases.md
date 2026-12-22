@@ -13,7 +13,8 @@ publishes source archives, bundle archives, OS-native installers (`.pkg`,
 
 | Version | Published | Release notes |
 | --- | --- | --- |
-| `v2.6.2` | 2026-12-22 | [Changelog](https://github.com/eshanized/M31A/blob/master/CHANGELOG.md) |
+| `v2.6.3` | 2026-12-22 | [Changelog](https://github.com/eshanized/M31A/blob/master/CHANGELOG.md) |
+| `v2.6.2` | 2026-12-22 | [Notes](https://github.com/eshanized/M31A/releases/tag/v2.6.2) |
 | `v2.6.1` | 2026-12-21 | [Notes](https://github.com/eshanized/M31A/releases/tag/v2.6.1) |
 | `v2.6.0` | 2026-12-19 | [Notes](https://github.com/eshanized/M31A/releases/tag/v2.6.0) |
 | `v2.5.1` | 2026-12-14 | [Notes](https://github.com/eshanized/M31A/releases/tag/v2.5.1) |
@@ -33,7 +34,7 @@ publishes source archives, bundle archives, OS-native installers (`.pkg`,
 | `v0.1.8` | 2026-10-13 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.8) |
 | `v0.1.7` | 2026-10-11 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.7) |
 
-The npm package version currently documented here is `2.6.2`. Always prefer the
+The npm package version currently documented here is `2.6.3`. Always prefer the
 official release notes for the definitive change list of a given tag.
 
 ## Artifact types
@@ -47,13 +48,13 @@ official release notes for the definitive change list of a given tag.
 - **Bundle archives** — the esbuild-bundled CLI plus assets.
 - **SEA archives** — standalone single-executable archives for Linux
   (`x64`/`arm64`), macOS (`arm64`/`x64`), and Windows (`x64`).
-- **Sandbox image** — `ghcr.io/eshanized/m31a-sandbox:2.6.2`.
+- **Sandbox image** — `ghcr.io/eshanized/m31a-sandbox:2.6.3`.
 
 ## Verifying downloads
 
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing
-sudo apt install ./m31a_2.6.2_amd64.deb
+sudo apt install ./m31a_2.6.3_amd64.deb
 m31a --version
 ```
 

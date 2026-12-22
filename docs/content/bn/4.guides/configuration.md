@@ -39,7 +39,7 @@ M31A সেটিংস JSON ফাইল যেগুলো একটি জে
     "checkpointing": {"enabled": true}
   },
   "model": {
-    "name": "nvidia/nemotron-3-ultra-550b-a55b",
+    "name": "qwen/qwen4-35b-a3b",
     "thinkingEffort": "medium",
     "compressionThreshold": 0.5
   },

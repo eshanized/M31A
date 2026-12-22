@@ -93,7 +93,7 @@ Authorization: Bearer $NVIDIA_API_KEY
 ```
 
 The default base URL is `https://integrate.api.nvidia.com/v1` and the default
-model is `nvidia/nemotron-3-ultra-550b-a55b`. The generator:
+model is `qwen/qwen4-35b-a3b`. The generator:
 
 - converts M31A contents into `system`, `user`, `assistant`, and `tool` messages;
 - converts M31A tool declarations into OpenAI `type: function` entries with

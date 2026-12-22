@@ -55,7 +55,7 @@ POST {baseUrl}/chat/completions
 Authorization: Bearer $NVIDIA_API_KEY
 ```
 
-ডিফল্ট বেস URL `https://integrate.api.nvidia.com/v1` এবং ডিফল্ট মডেল `nvidia/nemotron-3-ultra-550b-a55b`। জেনেরেটর:
+ডিফল্ট বেস URL `https://integrate.api.nvidia.com/v1` এবং ডিফল্ট মডেল `qwen/qwen4-35b-a3b`। জেনেরেটর:
 
 - M31A কনটেন্টকে `system`, `user`, `assistant`, এবং `tool` মেসেজে রূপান্তর করে;
 - M31A টুল ডিক্লেরেশনকে OpenAI `type: function` এন্ট্রিয়ে `tool_choice: "auto"`-সহ রূপান্তর করে;

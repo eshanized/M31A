@@ -19,7 +19,7 @@ description: এলিয়াস, মডেল ডেফিনিশন, আই�
 
 দুই লেয়ার আছে যারা দুটোই কিছুকে এলিয়াস বলে:
 
-**শর্ট এলিয়াস** `packages/core/src/config/models.ts`-এ `auto`, `pro`, `flash`, এবং `flash-lite`। সেগুলোর সবই বর্তমানে ডিফল্ট মডেল `nvidia/nemotron-3-ultra-550b-a55b`-এ রেজলভ হয়। `resolveModel()` একটি অজানা বা খালি স্ট্রিংকে একই ডিফল্টে ম্যাপ করে, এবং স্ল্যাশ ধারণকারী যেকোনো মডেল আইডিকে পাস-থ্রু করে। `experimental.dynamicModelConfiguration` সক্রিয় হলে, `resolveModel()` `modelConfigService.resolveModelId()`-কে ডেলিগেট করে।
+**শর্ট এলিয়াস** `packages/core/src/config/models.ts`-এ `auto`, `pro`, `flash`, এবং `flash-lite`। সেগুলোর সবই বর্তমানে ডিফল্ট মডেল `qwen/qwen4-35b-a3b`-এ রেজলভ হয়। `resolveModel()` একটি অজানা বা খালি স্ট্রিংকে একই ডিফল্টে ম্যাপ করে, এবং স্ল্যাশ ধারণকারী যেকোনো মডেল আইডিকে পাস-থ্রু করে। `experimental.dynamicModelConfiguration` সক্রিয় হলে, `resolveModel()` `modelConfigService.resolveModelId()`-কে ডেলিগেট করে।
 
 **কনফিগারেশন এলিয়াস** `modelConfigs.aliases`-এ নামকৃত প্রিসেট যারা `extends` দিয়ে প্যারেন্ট থেকে ইনহেরিট করতে পারে। `ModelConfigService` রুট থেকে লিফ পর্যন্ত চেইন বানায় এবং চলাকালীন কনফিগ মার্জ করে, যাতে চাইল্ড প্যারেন্টকে ওভাররাইড করতে পারে।
 
@@ -65,7 +65,7 @@ match: { model: "chat-base", isRetry: true }
   "modelConfigs": {
     "modelIdResolutions": {
       "auto": {
-        "default": "nvidia/nemotron-3-ultra-550b-a55b",
+        "default": "qwen/qwen4-35b-a3b",
         "contexts": [
           {
             "condition": {"requestedModels": ["my-favorite"]},
@@ -118,7 +118,7 @@ match: { model: "chat-base", isRetry: true }
 m31a --list-models
 m31a models list --output-format json
 m31a models list --provider tokenrouter --output-format json
-m31a -p "Reply with one word" --model nvidia/nemotron-3-ultra-550b-a55b -o json
+m31a -p "Reply with one word" --model qwen/qwen4-35b-a3b -o json
 ```
 
 TUI-তে, `/model list` এবং `/model set <name>` এক্টিভ মডেল ইনস্পেক্ট ও পরিবর্তন করে। `TOKENROUTER_MODEL` TokenRouter-এর এবং `ORCAROUTER_MODEL` OrcaRouter-এর প্রাথমিক মডেল নির্বাচন করে (ডিফল্ট `orcarouter/auto`, যা NIM `auto` এলিয়াস নয়); `M31A_MODEL` এবং `NVIDIA_NIM_MODEL` অন্য ইন্টারন্যাল পথে ওভাররাইড করতে পারে। প্রোভাইডার বেছে নিতে `--provider tokenrouter` এবং মডেল বেছে নিতে `--model` ব্যবহার করুন। কাস্টম এন্ডপয়েন্টের জন্য, [কাস্টম প্রোভাইডার](/bn/tutorials/custom-provider) দেখুন।

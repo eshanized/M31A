@@ -32,7 +32,7 @@ The default alias graph includes `base`, `chat-base`, `flash-base`,
 
 Aliases such as `chat-base` extend `base`, adding generation settings like
 temperature, top-p, top-k, and thinking budgets. The default model is
-`nvidia/nemotron-3-ultra-550b-a55b`.
+`qwen/qwen4-35b-a3b`.
 
 ## Resolution order
 
@@ -63,7 +63,7 @@ keeping the requested model name.
       "precise": {
         "extends": "base",
         "modelConfig": {
-          "model": "nvidia/nemotron-3-ultra-550b-a55b",
+          "model": "qwen/qwen4-35b-a3b",
           "generateContentConfig": {"temperature": 0, "topP": 1}
         }
       }

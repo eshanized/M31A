@@ -29,7 +29,7 @@ There are two layers that both call something an alias:
 (`packages/core/src/providers/modelResolution.ts`): aliases and empty values
 resolve within the active provider, never to another provider's model. For the
 default `nvidia-nim` provider they keep their legacy behavior and resolve to
-`nvidia/nemotron-3-ultra-550b-a55b`. For other providers, precedence is:
+`qwen/qwen4-35b-a3b`. For other providers, precedence is:
 explicit model → provider-qualified saved selection → provider env/default
 model → configured active model → documented provider default. If a provider
 has no configured or documented default model (for example Groq without
@@ -106,7 +106,7 @@ but are not shown as separate choices.
   "modelConfigs": {
     "modelIdResolutions": {
       "auto": {
-        "default": "nvidia/nemotron-3-ultra-550b-a55b",
+        "default": "qwen/qwen4-35b-a3b",
         "contexts": [
           {
             "condition": {"requestedModels": ["my-favorite"]},
@@ -201,7 +201,7 @@ m31a models providers
 m31a models list --all
 m31a models list --provider groq --output-format json
 m31a models refresh --all
-m31a -p "Reply with one word" --model nvidia/nemotron-3-ultra-550b-a55b -o json
+m31a -p "Reply with one word" --model qwen/qwen4-35b-a3b -o json
 ```
 
 In the TUI, `/model` opens the provider-grouped model browser (with live

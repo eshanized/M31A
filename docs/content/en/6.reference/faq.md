@@ -13,7 +13,7 @@ Yes. M31A is MIT licensed, copyright 2026 Eshan Roy. The source is at
 Models from the configured provider — NVIDIA NIM (the default), Groq,
 OpenRouter, TokenRouter, OrcaRouter, RapidRouter, Cloudflare Workers AI, or a
 custom OpenAI-compatible endpoint. The default NIM model is
-`nvidia/nemotron-3-ultra-550b-a55b`. Run `m31a --list-models` to see what is
+`qwen/qwen4-35b-a3b`. Run `m31a --list-models` to see what is
 available to your account.
 
 ## Do I need an NVIDIA API key?

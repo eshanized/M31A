@@ -19,7 +19,7 @@ description: एलायस, मॉडल परिभाषाएं, ID र�
 
 दो लेयर हैं जो दोनों किसी चीज़ को एलायस कहते हैं:
 
-**शॉर्ट एलायस** `packages/core/src/config/models.ts` में `auto`, `pro`, `flash`, और `flash-lite` हैं। उन सभी का वर्तमान में डिफॉल्ट मॉडल `nvidia/nemotron-3-ultra-550b-a55b` पर रिज़ॉल्व होता है। `resolveModel()` एक अज्ञात या खाली स्ट्रिंग को उसी डिफॉल्ट पर मैप करता है, और स्लैश वाले किसी भी मॉडल ID को पास-थ्रू करता है। `experimental.dynamicModelConfiguration` सक्षम होने पर, `resolveModel()` `modelConfigService.resolveModelId()` को डेलिगेट करता है।
+**शॉर्ट एलायस** `packages/core/src/config/models.ts` में `auto`, `pro`, `flash`, और `flash-lite` हैं। उन सभी का वर्तमान में डिफॉल्ट मॉडल `qwen/qwen4-35b-a3b` पर रिज़ॉल्व होता है। `resolveModel()` एक अज्ञात या खाली स्ट्रिंग को उसी डिफॉल्ट पर मैप करता है, और स्लैश वाले किसी भी मॉडल ID को पास-थ्रू करता है। `experimental.dynamicModelConfiguration` सक्षम होने पर, `resolveModel()` `modelConfigService.resolveModelId()` को डेलिगेट करता है।
 
 **कॉन्फिगरेशन एलायस** `modelConfigs.aliases` में नामित प्रीसेट हैं जो `extends` के माध्यम से पैरेंट से इनहेरिट कर सकते हैं। `ModelConfigService` रूट से लीफ तक चेन बनाता है और चलते हुए कॉन्फिग्स को मर्ज करता है, ताकि बच्चे पैरेंट को ओवरराइड कर सकें।
 
@@ -65,7 +65,7 @@ match: { model: "chat-base", isRetry: true }
   "modelConfigs": {
     "modelIdResolutions": {
       "auto": {
-        "default": "nvidia/nemotron-3-ultra-550b-a55b",
+        "default": "qwen/qwen4-35b-a3b",
         "contexts": [
           {
             "condition": {"requestedModels": ["my-favorite"]},
@@ -118,7 +118,7 @@ match: { model: "chat-base", isRetry: true }
 m31a --list-models
 m31a models list --output-format json
 m31a models list --provider tokenrouter --output-format json
-m31a -p "Reply with one word" --model nvidia/nemotron-3-ultra-550b-a55b -o json
+m31a -p "Reply with one word" --model qwen/qwen4-35b-a3b -o json
 ```
 
 TUI में, `/model list` और `/model set <name>` एक्टिव मॉडल को इंस्पेक्ट और बदलते हैं। `TOKENROUTER_MODEL` TokenRouter का और `ORCAROUTER_MODEL` OrcaRouter का शुरुआती मॉडल चुनता है (डिफ़ॉल्ट `orcarouter/auto`, जो NIM `auto` एलियास नहीं है); `M31A_MODEL` और `NVIDIA_NIM_MODEL` अन्य इंटरनल पथ के लिए ओवरराइड कर सकते हैं। `--provider tokenrouter` से प्रोवाइडर चुनें और `--model` से मॉडल चुनें। कस्टम एंडपॉइंट के लिए, [कस्टम प्रोवाइडर](/hi/tutorials/custom-provider) देखें।

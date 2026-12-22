@@ -22,7 +22,7 @@ description: एलायस, ओवरराइड, मॉडल परिभ�
 
 डिफॉल्ट एलायस ग्राफ में `base`, `chat-base`, `flash-base`, `classifier`, `prompt-completion`, `fast-ack-helper`, `edit-corrector`, `summarizer-default`, `summarizer-shell`, `web-search`, `web-fetch`, `web-fetch-fallback`, `loop-detection`, `loop-detection-double-check`, `llm-edit-fixer`, `next-speaker-checker`, `context-snapshotter`, `chat-compression-default`, और `agent-history-provider-summarizer` शामिल हैं।
 
-`chat-base` जैसे एलायस `base` को एक्सटेंड करते हैं, जनरेशन सेटिंग्स जैसे टेम्परेचर, टॉप-प, टॉप-के, और थिंकिंग बजट जोड़ते हैं। डिफॉल्ट मॉडल `nvidia/nemotron-3-ultra-550b-a55b` है।
+`chat-base` जैसे एलायस `base` को एक्सटेंड करते हैं, जनरेशन सेटिंग्स जैसे टेम्परेचर, टॉप-प, टॉप-के, और थिंकिंग बजट जोड़ते हैं। डिफॉल्ट मॉडल `qwen/qwen4-35b-a3b` है।
 
 ## रिज़ॉल्यूशन क्रम
 
@@ -46,7 +46,7 @@ description: एलायस, ओवरराइड, मॉडल परिभ�
       "precise": {
         "extends": "base",
         "modelConfig": {
-          "model": "nvidia/nemotron-3-ultra-550b-a55b",
+          "model": "qwen/qwen4-35b-a3b",
           "generateContentConfig": {"temperature": 0, "topP": 1}
         }
       }

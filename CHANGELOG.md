@@ -8,6 +8,34 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [v2.6.3] - 2026-12-22
+
+### Changed
+
+- **NVIDIA NIM default model & catalog (`@m31a/core`):** Switched
+  `NVIDIA_NIM_DEFAULT_MODEL` / `DEFAULT_M31A_MODEL` from
+  `nvidia/nemotron-3-ultra-550b-a55b` (returning `404 Function not found` on
+  NVIDIA NIM) to `qwen/qwen4-35b-a3b` (`1,048,576` context and output limits,
+  tool calling, reasoning, and vision). Removed EOL/unavailable entries
+  (`nvidia/nemotron-3-ultra-550b-a55b`, `deepseek-ai/deepseek-v4.1-flash`,
+  `google/gemma-4-31b-it`, `moonshotai/kimi-k2.6`) from `NIM_MODEL_CATALOG` and
+  added live NIM models (`qwen/qwen4-35b-a3b`, `nvidia/nemotron-3.5-bolt-e4b`,
+  `moonshotai/kimi-k3.1-pro`) while preserving historical limits in
+  `EXTRA_NIM_TOKEN_LIMITS`.
+
+### Fixed
+
+- **NVIDIA NIM `reasoning_budget` parameter rejection (`@m31a/core`):** Scoped
+  `isNemotronWithBudget` in `nvidiaNimProtocolHelpers.ts` to
+  `nemotron-3-nano-omni` so `nemotron-3-ultra` no longer sends unsupported
+  `reasoning_budget` fields
+  (`400 Validation: Unsupported parameter(s): reasoning_budget`).
+- **Recent-model fallback for non-NIM providers (`@m31a/cli`):** `loadCliConfig`
+  now falls back to the most recent matching `providerId` entry in
+  `settings.model.recent` when `--provider` targets a provider without a
+  built-in default model (such as `tokenrouter`, `openrouter`, or `groq`) and no
+  explicit `--model`, env var, or `settings.model.name` is set.
+
 ## [v2.6.2] - 2026-12-22
 
 ### Changed

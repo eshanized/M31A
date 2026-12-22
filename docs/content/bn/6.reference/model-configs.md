@@ -22,7 +22,7 @@ description: এলিয়াস, ওভাররাইড, মডেল ডে�
 
 ডিফল্ট এলিয়াস গ্রাফে `base`, `chat-base`, `flash-base`, `classifier`, `prompt-completion`, `fast-ack-helper`, `edit-corrector`, `summarizer-default`, `summarizer-shell`, `web-search`, `web-fetch`, `web-fetch-fallback`, `loop-detection`, `loop-detection-double-check`, `llm-edit-fixer`, `next-speaker-checker`, `context-snapshotter`, `chat-compression-default`, এবং `agent-history-provider-summarizer` অন্তর্ভুক্ত।
 
-`chat-base` যেন এলিয়াস `base`-কে এক্সটেন্ড করে, টেম্পারেচার, টপ-পি, টপ-কে, এবং থিংকিং বাজেট যেন জেনারেশন সেটিংস যোগ করে। ডিফল্ট মডেল `nvidia/nemotron-3-ultra-550b-a55b`।
+`chat-base` যেন এলিয়াস `base`-কে এক্সটেন্ড করে, টেম্পারেচার, টপ-পি, টপ-কে, এবং থিংকিং বাজেট যেন জেনারেশন সেটিংস যোগ করে। ডিফল্ট মডেল `qwen/qwen4-35b-a3b`।
 
 ## রেজোলিউশন অর্ডার
 
@@ -46,7 +46,7 @@ description: এলিয়াস, ওভাররাইড, মডেল ডে�
       "precise": {
         "extends": "base",
         "modelConfig": {
-          "model": "nvidia/nemotron-3-ultra-550b-a55b",
+          "model": "qwen/qwen4-35b-a3b",
           "generateContentConfig": {"temperature": 0, "topP": 1}
         }
       }

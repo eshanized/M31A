@@ -187,7 +187,7 @@ Default action: `status`. See [Telegram Remote Assistant](/en/integrations/teleg
 
 ```bash
 m31a
-m31a -m nvidia/nemotron-3-ultra-550b-a55b
+m31a -m qwen/qwen4-35b-a3b
 m31a --approval-mode auto_edit
 m31a --include-directories ../lib,../shared
 m31a --worktree
