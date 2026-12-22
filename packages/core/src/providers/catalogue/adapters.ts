@@ -20,6 +20,7 @@ import {
   TOKENROUTER_PROVIDER_ID,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   CLOUDFLARE_DEFAULT_MODEL,
+  buildProviderEndpointUrl,
   isValidCloudflareAccountId,
 } from '../types.js';
 import { ProviderDiscoveryError } from '../errors.js';
@@ -106,8 +107,8 @@ function toPerMillionUsd(perToken: number): number {
   return Math.round(perToken * 1_000_000 * 1_000_000) / 1_000_000;
 }
 
-function trimTrailingSlashes(url: string): string {
-  return url.replace(/\/+$/, '');
+function discoveryModelsUrl(baseUrl: string, modelsPath?: string): string {
+  return buildProviderEndpointUrl(baseUrl, modelsPath || '/models');
 }
 
 function validateNonEmptyArrayOrEmpty(
@@ -250,7 +251,7 @@ export class NvidiaNimDiscoveryAdapter implements ProviderDiscoveryAdapter {
       });
     }
 
-    const url = `${trimTrailingSlashes(context.baseUrl)}/models`;
+    const url = discoveryModelsUrl(context.baseUrl, context.modelsPath);
     const response = await fetchDiscoveryJson({
       providerId: this.providerId,
       url,
@@ -478,7 +479,7 @@ export class GroqDiscoveryAdapter implements ProviderDiscoveryAdapter {
       });
     }
 
-    const url = `${trimTrailingSlashes(context.baseUrl)}/models`;
+    const url = discoveryModelsUrl(context.baseUrl, context.modelsPath);
     const response = await fetchDiscoveryJson({
       providerId: this.providerId,
       url,
@@ -657,7 +658,7 @@ export class OpenRouterDiscoveryAdapter implements ProviderDiscoveryAdapter {
       });
     }
 
-    const url = `${trimTrailingSlashes(context.baseUrl)}/models`;
+    const url = discoveryModelsUrl(context.baseUrl, context.modelsPath);
     const response = await fetchDiscoveryJson({
       providerId: this.providerId,
       url,
@@ -1009,7 +1010,7 @@ export class OrcaRouterDiscoveryAdapter implements ProviderDiscoveryAdapter {
       });
     }
 
-    const url = `${trimTrailingSlashes(context.baseUrl)}/models`;
+    const url = discoveryModelsUrl(context.baseUrl, context.modelsPath);
     const response = await fetchDiscoveryJson({
       providerId: this.providerId,
       url,
@@ -2001,6 +2002,7 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
       }
 
       const rawModels = payload['result'];
+      const pageStartCount = seenIds.size;
       for (const raw of rawModels) {
         if (!isPlainRecord(raw)) {
           malformedCount++;
@@ -2124,12 +2126,14 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
       const totalCount = asPositiveInt(resultInfo['total_count']);
       const perPage =
         asPositiveInt(resultInfo['per_page']) ?? CLOUDFLARE_MODELS_PER_PAGE;
+      const addedOnPage = seenIds.size - pageStartCount;
       const hasNextPage = totalPages
         ? page < totalPages
         : totalCount
           ? page * perPage < totalCount
           : rawModels.length >= CLOUDFLARE_MODELS_PER_PAGE;
-      if (!hasNextPage || rawModels.length === 0) break;
+      // Guard against stuck/repeating pagination responses that loop without progress.
+      if (!hasNextPage || rawModels.length === 0 || addedOnPage === 0) break;
     }
 
     if (models.length === 0 && malformedCount > 0) {
@@ -2164,7 +2168,7 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
   async discover(
     context: DiscoveryAdapterContext,
   ): Promise<DiscoveryAdapterResult> {
-    const url = `${trimTrailingSlashes(context.baseUrl)}/models`;
+    const url = discoveryModelsUrl(context.baseUrl, context.modelsPath);
     const response = await fetchDiscoveryJson({
       providerId: this.providerId,
       url,
@@ -2341,6 +2345,15 @@ export class TokenRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
   override async discover(
     context: DiscoveryAdapterContext,
   ): Promise<DiscoveryAdapterResult> {
+    if (!context.apiKey.trim()) {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'missing_api_key',
+        retryable: false,
+        message:
+          'TokenRouter API key is not configured (set TOKENROUTER_API_KEY).',
+      });
+    }
     const result = await super.discover(context);
     if (result.notModified || result.models.length === 0) {
       return result;

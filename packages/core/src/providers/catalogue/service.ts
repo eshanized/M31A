@@ -449,6 +449,7 @@ export class ModelCatalogueService {
         baseUrl: providerConfig.baseUrl,
         apiKey: keyResolution.apiKey,
         headers: providerConfig.headers,
+        modelsPath: providerConfig.compatibility?.modelsPath,
         etag: cached?.etag,
         timeoutMs: this.timeoutMs,
         signal,
@@ -472,6 +473,26 @@ export class ModelCatalogueService {
           ...(updatedCache.etag ? { etag: updatedCache.etag } : {}),
           isStale: false,
           fromCache: false,
+        };
+        this.snapshots.set(providerId, snapshot);
+        return snapshot;
+      }
+
+      // Never silently overwrite a previously valid non-empty cache with an empty response.
+      if (result.emptyCatalogue && cached && cached.models.length > 0) {
+        const snapshot: ProviderCatalogueSnapshot = {
+          providerId,
+          displayName,
+          status: 'stale',
+          models: cached.models,
+          fetchedAt: cached.fetchedAt,
+          ...(cached.etag ? { etag: cached.etag } : {}),
+          isStale: true,
+          fromCache: true,
+          error: {
+            code: 'empty_catalogue',
+            message: `${displayName} returned an empty model catalogue; keeping previous cached catalogue.`,
+          },
         };
         this.snapshots.set(providerId, snapshot);
         return snapshot;

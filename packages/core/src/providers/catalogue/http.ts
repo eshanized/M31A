@@ -7,6 +7,7 @@ import {
   classifyHttpDiscoveryError,
   classifyNetworkDiscoveryError,
 } from '../errors.js';
+import { mergeHeadersCaseInsensitive } from '../types.js';
 
 export const DEFAULT_DISCOVERY_TIMEOUT_MS = 10_000;
 export const MAX_DISCOVERY_RESPONSE_BYTES = 10 * 1024 * 1024; // 10 MiB
@@ -135,12 +136,12 @@ export async function fetchDiscoveryJson(
     });
   }
 
-  const requestHeaders: Record<string, string> = {
-    Accept: 'application/json',
-    ...headers,
-    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-    ...(etag ? { 'If-None-Match': etag } : {}),
-  };
+  const requestHeaders = mergeHeadersCaseInsensitive(
+    { Accept: 'application/json' },
+    headers,
+    apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
+    etag ? { 'If-None-Match': etag } : undefined,
+  );
 
   const controller = new AbortController();
   let timedOut = false;

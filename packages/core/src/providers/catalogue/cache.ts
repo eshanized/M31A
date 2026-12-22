@@ -71,6 +71,12 @@ function sanitizeModelForCache(model: DiscoveredModel): DiscoveredModel {
       ...(model.capabilities.vision !== undefined
         ? { vision: model.capabilities.vision }
         : {}),
+      ...(model.capabilities.jsonMode !== undefined
+        ? { jsonMode: model.capabilities.jsonMode }
+        : {}),
+      ...(model.capabilities.audio !== undefined
+        ? { audio: model.capabilities.audio }
+        : {}),
     },
     ...(model.pricing
       ? {

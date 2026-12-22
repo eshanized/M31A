@@ -81,6 +81,8 @@ export interface DiscoveryAdapterContext {
   baseUrl: string;
   apiKey: string;
   headers?: Record<string, string>;
+  /** Override path for model discovery (defaults to `/models`). */
+  modelsPath?: string;
   etag?: string;
   timeoutMs?: number;
   signal?: AbortSignal;
