@@ -46,7 +46,7 @@ describe('skill-creator scripts e2e', () => {
       `node "${validateScript}" "${skillDir}" 2>&1`,
       { encoding: 'utf8' },
     );
-    expect(validateOutputInitial).toContain('⚠️  Found unresolved TODO');
+    expect(validateOutputInitial).toContain('[WARN] Found unresolved TODO');
 
     // 3. Package (should fail due to TODOs)
     try {

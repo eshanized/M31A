@@ -1,9 +1,14 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { M31A_DIR, TestRig, checkModelOutputContent } from './test-helper.js';
+import {
+  M31A_DIR,
+  TestRig,
+  checkModelOutputContent,
+  hasLiveApiKey,
+} from './test-helper.js';
 
-describe('Plan Mode', () => {
+describe.skipIf(!hasLiveApiKey)('Plan Mode', () => {
   let rig: TestRig;
 
   beforeEach(() => {

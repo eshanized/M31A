@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TestRig } from './test-helper.js';
+import { TestRig, hasLiveApiKey } from './test-helper.js';
 
 // BOM encoders
 const utf8BOM = (s: string) =>
@@ -41,7 +41,7 @@ const utf32BE = (s: string) => {
   return Buffer.concat([bom, payload]);
 };
 
-describe('BOM end-to-end integraion', () => {
+describe.skipIf(!hasLiveApiKey)('BOM end-to-end integraion', () => {
   let rig: TestRig;
 
   beforeEach(() => {

@@ -430,13 +430,18 @@ export class GitService {
     await repo.raw('update-ref', backupRef, backupHash);
 
     try {
-      await repo.raw(['restore', '--source', commitHash, '.']);
-      // Removes any untracked files that were introduced post snapshot.
+      // Reset HEAD, index, and worktree to the snapshot so files deleted after
+      // the snapshot are restored into the index before `git clean` runs (a
+      // worktree-only `restore` leaves them untracked relative to the backup
+      // commit, causing `git clean -f -d` to delete them again).
+      await repo.raw(['reset', '--hard', commitHash]);
+      // Removes any untracked files that were not captured in the backup commit
+      // while leaving ignored/excluded files untouched.
       await repo.clean('f', ['-d']);
       await repo.raw('update-ref', '-d', backupRef);
     } catch (error) {
       // Transactional rollback to the exact pre-restore state.
-      await repo.raw(['restore', '--source', backupHash, '.']);
+      await repo.raw(['reset', '--hard', backupHash]);
       await repo.clean('f', ['-d']);
       throw error;
     }

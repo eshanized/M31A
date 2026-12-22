@@ -5,9 +5,10 @@ import {
   printDebugInfo,
   assertModelHasOutput,
   checkModelOutputContent,
+  hasLiveApiKey,
 } from './test-helper.js';
 
-describe('write_file', () => {
+describe.skipIf(!hasLiveApiKey)('write_file', () => {
   let rig: TestRig;
 
   beforeEach(() => {

@@ -176,7 +176,11 @@ describe('mcp server with cyclic tool schema is detected', () => {
       chmodSync(testServerPath, 0o755);
     }
 
-    const run = await rig.runInteractive();
+    // Provide a dummy key so interactive mode enters the prompt instead of
+    // opening the API-key dialog; this test only exercises `/mcp list`.
+    const run = await rig.runInteractive({
+      env: { NVIDIA_API_KEY: 'fake-test-key' },
+    });
 
     await run.type('/mcp list');
     await run.type('\r');

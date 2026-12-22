@@ -5,11 +5,12 @@ import {
   printDebugInfo,
   assertModelHasOutput,
   checkModelOutputContent,
+  hasLiveApiKey,
 } from './test-helper.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-describe('list_directory', () => {
+describe.skipIf(!hasLiveApiKey)('list_directory', () => {
   let rig: TestRig;
 
   beforeEach(() => {

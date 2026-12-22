@@ -6,9 +6,10 @@ import {
   printDebugInfo,
   assertModelHasOutput,
   checkModelOutputContent,
+  hasLiveApiKey,
 } from './test-helper.js';
 
-describe('file-system', () => {
+describe.skipIf(!hasLiveApiKey)('file-system', () => {
   let rig: TestRig;
 
   beforeEach(() => {

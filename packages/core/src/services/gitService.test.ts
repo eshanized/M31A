@@ -819,10 +819,9 @@ describe('GitService', () => {
         'backup-hash',
       );
       expect(hoistedMockRaw).toHaveBeenCalledWith([
-        'restore',
-        '--source',
+        'reset',
+        '--hard',
         'target-hash',
-        '.',
       ]);
       expect(hoistedMockClean).toHaveBeenCalledWith('f', ['-d']);
       expect(hoistedMockRaw).toHaveBeenCalledWith(
@@ -838,7 +837,7 @@ describe('GitService', () => {
         const first = args[0];
         if (
           Array.isArray(first) &&
-          first[0] === 'restore' &&
+          first[0] === 'reset' &&
           first[2] === 'target-hash'
         ) {
           throw new Error('restore failed');
@@ -852,10 +851,9 @@ describe('GitService', () => {
         service.restoreProjectFromSnapshot('target-hash'),
       ).rejects.toThrow('restore failed');
       expect(hoistedMockRaw).toHaveBeenCalledWith([
-        'restore',
-        '--source',
+        'reset',
+        '--hard',
         'backup-hash',
-        '.',
       ]);
     });
   });

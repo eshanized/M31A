@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { TestRig } from './test-helper.js';
+import { TestRig, hasLiveApiKey } from './test-helper.js';
 
-describe('replace', () => {
+describe.skipIf(!hasLiveApiKey)('replace', () => {
   let rig: TestRig;
 
   beforeEach(() => {

@@ -4,6 +4,7 @@ import {
   printDebugInfo,
   assertModelHasOutput,
   checkModelOutputContent,
+  hasLiveApiKey,
 } from './test-helper.js';
 import { getShellConfiguration } from '../../packages/core/src/utils/shell-utils.js';
 
@@ -89,7 +90,7 @@ function getChainedEchoCommand(): { allowPattern: string; command: string } {
   }
 }
 
-describe('run_shell_command', () => {
+describe.skipIf(!hasLiveApiKey)('run_shell_command', () => {
   let rig: TestRig;
 
   beforeEach(() => {

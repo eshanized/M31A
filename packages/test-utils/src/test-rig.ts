@@ -683,8 +683,17 @@ export class TestRig {
       }
     }
 
+    const defaultAuthEnv: Record<string, string> =
+      this.fakeResponsesPath &&
+      process.env['REGENERATE_MODEL_GOLDENS'] !== 'true' &&
+      !cleanEnv['NVIDIA_API_KEY'] &&
+      (!extraEnv || !('NVIDIA_API_KEY' in extraEnv))
+        ? { NVIDIA_API_KEY: 'fake-test-key' }
+        : {};
+
     return {
       ...cleanEnv,
+      ...defaultAuthEnv,
       M31A_HOME: this.homeDir!,
       M31A_PTY_INFO: 'child_process',
       M31A_FORCE_FILE_STORAGE: 'true',
