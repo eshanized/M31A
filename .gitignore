@@ -52,6 +52,7 @@ packages/devtools/src/_client-assets.ts
 .integration-tests/
 .perf-tests/
 .memory-tests/
+tests/memory-tests/large-chat-tmp-*/
 packages/vscode-ide-companion/*.vsix
 packages/cli/download-ripgrep*/
 
