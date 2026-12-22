@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="722" height="241" viewBox="0 0 722 241">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="722" height="241" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="18" y="2" fill="#6cb4eb" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="bold">Snapshot Summary</text>
+    <text x="27" y="36" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">- </text>
+    <text x="45" y="36" fill="#edf2ee" textLength="63" lengthAdjust="spacingAndGlyphs" font-weight="bold">Sidebar</text>
+    <text x="108" y="36" fill="#edf2ee" textLength="270" lengthAdjust="spacingAndGlyphs">: full, compact, narrow, short</text>
+    <text x="27" y="53" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">- </text>
+    <text x="45" y="53" fill="#edf2ee" textLength="63" lengthAdjust="spacingAndGlyphs" font-weight="bold">Dialogs</text>
+    <text x="108" y="53" fill="#edf2ee" textLength="243" lengthAdjust="spacingAndGlyphs">: model, agent, theme, auth</text>
+    <text x="27" y="87" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs">1</text>
+    <text x="45" y="87" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">await</text>
+    <text x="99" y="87" fill="#6cb4eb" textLength="54" lengthAdjust="spacingAndGlyphs">expect</text>
+    <text x="153" y="87" fill="#edf2ee" textLength="135" lengthAdjust="spacingAndGlyphs">(renderResult).</text>
+    <text x="288" y="87" fill="#6cb4eb" textLength="162" lengthAdjust="spacingAndGlyphs">toMatchSvgSnapshot</text>
+    <text x="450" y="87" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs">();</text>
+    <text x="18" y="121" fill="#383d3b" textLength="189" lengthAdjust="spacingAndGlyphs">┌─────────┬─────────┐</text>
+    <text x="18" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="138" fill="#6cb4eb" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">Area</text>
+    <text x="108" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="126" y="138" fill="#6cb4eb" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold">Status</text>
+    <text x="198" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="155" fill="#383d3b" textLength="189" lengthAdjust="spacingAndGlyphs">├─────────┼─────────┤</text>
+    <text x="18" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="172" fill="#edf2ee" textLength="63" lengthAdjust="spacingAndGlyphs">Sidebar</text>
+    <text x="108" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="126" y="172" fill="#edf2ee" textLength="63" lengthAdjust="spacingAndGlyphs">Covered</text>
+    <text x="198" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="189" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs">MCP</text>
+    <text x="108" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="126" y="189" fill="#edf2ee" textLength="63" lengthAdjust="spacingAndGlyphs">Covered</text>
+    <text x="198" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="206" fill="#383d3b" textLength="189" lengthAdjust="spacingAndGlyphs">└─────────┴─────────┘</text>
+  </g>
+</svg>

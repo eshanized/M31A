@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="704" height="88" viewBox="0 0 704 88">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="704" height="88" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#edf2ee" textLength="369" lengthAdjust="spacingAndGlyphs" font-style="italic">Running subagent codebase_investigator...</text>
+    <text x="0" y="36" fill="#5ec488" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
+    <text x="27" y="36" fill="#edf2ee" textLength="81" lengthAdjust="spacingAndGlyphs" font-weight="bold">read_file</text>
+    <text x="117" y="36" fill="#8d9893" textLength="261" lengthAdjust="spacingAndGlyphs">src/ui/components/Sidebar.tsx</text>
+    <text x="0" y="53" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
+    <text x="27" y="53" fill="#8d9893" textLength="414" lengthAdjust="spacingAndGlyphs">Checking responsive width handling in Sidebar.</text>
+  </g>
+</svg>

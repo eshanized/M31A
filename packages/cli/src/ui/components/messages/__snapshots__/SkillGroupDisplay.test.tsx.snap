@@ -1,0 +1,30 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<SkillGroupDisplay /> > renders in-progress skill activation states 1`] = `
+"╭──────────────────────────────────────────────────────────╮
+│  Loading 2 skills…                                      │
+│ ⊶  react-patterns                                        │
+│    Loading · Modern React hooks and composition rules    │
+│   security-audit                                        │
+│    Queued · Defensive review checklist                   │"
+`;
+
+exports[`<SkillGroupDisplay /> > renders loaded skills group 1`] = `
+"╭────────────────────────────────────────────────────────────────────╮
+│  Loaded 2 skills                                                  │
+│   react-patterns                                                  │
+│    Loaded · Modern React hooks and composition rules               │
+│   docs-writer                                                     │
+│    Loaded · Keep docs concise and accurate                         │"
+`;
+
+exports[`<SkillGroupDisplay /> > renders mixed skill activation outcomes (loaded, failed, cancelled) 1`] = `
+"╭────────────────────────────────────────────────────────────────────╮
+│  Loaded 1 · 1 failed · 1 cancelled                                │
+│   react-patterns                                                  │
+│    Loaded · Modern React hooks and composition rules               │
+│   missing-skill                                                   │
+│    Failed: SKILL.md not found                                      │
+│   slow-skill                                                      │
+│    Activation cancelled · Long setup skill                         │"
+`;

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="704" height="71" viewBox="0 0 704 71">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="704" height="71" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#171818" textLength="684" lengthAdjust="spacingAndGlyphs">▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄</text>
+    <text x="0" y="19" fill="#8ccf7e" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <rect x="9" y="17" width="9" height="17" fill="#171818" />
+    <rect x="18" y="17" width="18" height="17" fill="#171818" />
+    <text x="18" y="19" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <rect x="36" y="17" width="567" height="17" fill="#171818" />
+    <text x="36" y="19" fill="#edf2ee" textLength="567" lengthAdjust="spacingAndGlyphs">Audit all UI components and add deterministic visual snapshots.</text>
+    <rect x="603" y="17" width="81" height="17" fill="#171818" />
+    <text x="0" y="36" fill="#171818" textLength="684" lengthAdjust="spacingAndGlyphs">▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀</text>
+  </g>
+</svg>

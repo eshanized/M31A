@@ -1,0 +1,46 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Shared UI components visual SVG snapshots > matches ProgressBar thresholds snapshot 1`] = `
+"▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
+
+▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
+
+▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"
+`;
+
+exports[`Shared UI components visual SVG snapshots > matches RadioButtonSelect states snapshot 1`] = `
+" 1. Option Alpha                                               
+  2. Option Beta (disabled)
+  3. Option Gamma"
+`;
+
+exports[`Shared UI components visual SVG snapshots > matches ScopeSelector snapshot 1`] = `
+"> Apply To
+ 1. User Settings                                              
+  2. Workspace Settings
+  3. System Settings"
+`;
+
+exports[`Shared UI components visual SVG snapshots > matches TabHeader, SectionHeader, HorizontalLine, and DialogFooter snapshot 1`] = `
+"  All │  Free │  Favorites 
+
+──────────────────────────────────────────────────────────────────────
+──────────────────────────────────────────────────────────────────────
+Display Settings
+
+Enter to apply · Tab to switch focus · Ctrl+F to search · Esc to
+cancel"
+`;
+
+exports[`Shared UI components visual SVG snapshots > matches ToastDisplay and Notifications snapshots 1`] = `"Rate limit approaching — retrying soon."`;
+
+exports[`Shared UI components visual SVG snapshots > matches ToastDisplay and Notifications snapshots 3`] = `
+"
+  Legacy setting detected in user settings.json.
+
+╭──────────────────────────────────────────────────────────────────────────╮
+│ Initialization Error: Missing         Please check API key and           │
+│ NVIDIA_API_KEY                       configuration.                      │
+╰──────────────────────────────────────────────────────────────────────────╯
+"
+`;
