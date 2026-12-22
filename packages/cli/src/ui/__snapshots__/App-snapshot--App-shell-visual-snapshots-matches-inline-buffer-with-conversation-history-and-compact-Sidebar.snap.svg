@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="258" viewBox="0 0 920 258">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="920" height="258" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#b9eab0" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
+    <text x="18" y="2" fill="#8ccf7e" textLength="9" lengthAdjust="spacingAndGlyphs">M</text>
+    <text x="27" y="2" fill="#77c27e" textLength="9" lengthAdjust="spacingAndGlyphs">3</text>
+    <text x="36" y="2" fill="#62b57d" textLength="9" lengthAdjust="spacingAndGlyphs">1</text>
+    <text x="45" y="2" fill="#4da87d" textLength="9" lengthAdjust="spacingAndGlyphs">A</text>
+    <text x="54" y="2" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs"> v1.2.3</text>
+    <text x="0" y="19" fill="#b9eab0" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="9" y="19" fill="#b0e5a6" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="18" y="19" fill="#a7df9c" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="27" y="19" fill="#9eda92" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="36" y="19" fill="#95d488" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="45" y="19" fill="#8ccf7e" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="54" y="19" fill="#82c97e" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="63" y="19" fill="#77c27e" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="72" y="19" fill="#6dbc7e" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="81" y="19" fill="#62b57d" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="90" y="19" fill="#58af7d" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="99" y="19" fill="#4da87d" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="108" y="19" fill="#383d3b" textLength="513" lengthAdjust="spacingAndGlyphs">─────────────────────────────────────────────────────────</text>
+    <text x="0" y="70" fill="#8ccf7e" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="18" y="70" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="36" y="70" fill="#edf2ee" textLength="315" lengthAdjust="spacingAndGlyphs">Summarize the Sidebar architecture.</text>
+    <text x="0" y="104" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="18" y="104" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">The </text>
+    <text x="54" y="104" fill="#8ccf7e" textLength="63" lengthAdjust="spacingAndGlyphs">Sidebar</text>
+    <text x="117" y="104" fill="#edf2ee" textLength="297" lengthAdjust="spacingAndGlyphs"> renders telemetry sections from </text>
+    <text x="414" y="104" fill="#8ccf7e" textLength="153" lengthAdjust="spacingAndGlyphs">statusColumns.tsx</text>
+    <text x="567" y="104" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs"> and</text>
+    <text x="18" y="121" fill="#edf2ee" textLength="180" lengthAdjust="spacingAndGlyphs">optionally includes </text>
+    <text x="198" y="121" fill="#8ccf7e" textLength="153" lengthAdjust="spacingAndGlyphs">McpSidebarSection</text>
+    <text x="351" y="121" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">.</text>
+    <text x="630" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="138" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="666" y="138" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">M31A</text>
+    <text x="792" y="138" fill="#5ec488" textLength="99" lengthAdjust="spacingAndGlyphs">NIM · key </text>
+    <text x="630" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="155" fill="#383d3b" textLength="243" lengthAdjust="spacingAndGlyphs">───────────────────────────</text>
+    <text x="630" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="172" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">workspace:</text>
+    <text x="765" y="172" fill="#edf2ee" textLength="126" lengthAdjust="spacingAndGlyphs">/home/.../M31A</text>
+    <text x="630" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="189" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">branch:</text>
+    <text x="837" y="189" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">master</text>
+    <text x="630" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="206" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/mode…</text>
+    <text x="711" y="206" fill="#edf2ee" textLength="180" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-u…</text>
+    <text x="0" y="223" fill="#ffffff" textLength="630" lengthAdjust="spacingAndGlyphs">&gt; Ask M31A anything...                                                </text>
+    <text x="630" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="223" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">context:</text>
+    <text x="765" y="223" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">2.4k / 1m (0%)</text>
+  </g>
+</svg>
