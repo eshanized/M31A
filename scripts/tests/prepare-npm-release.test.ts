@@ -36,6 +36,10 @@ describe('prepare-npm-release', () => {
           ink: 'npm:@jrichman/ink@6.6.9',
           'simple-git': '4.0.2',
         },
+        devDependencies: {
+          vitest: '3.2.7',
+          typescript: '5.9.3',
+        },
         optionalDependencies: {
           'node-pty': '1.0.0',
           'm31a-devtools': '0.0.0',
@@ -68,11 +72,16 @@ describe('prepare-npm-release', () => {
     expect(existsSync(manifestPath)).toBe(true);
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
       dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
       optionalDependencies?: Record<string, string>;
     };
     expect(manifest.dependencies).toEqual({
       ink: 'npm:@jrichman/ink@6.6.9',
       'simple-git': '4.0.2',
+    });
+    expect(manifest.devDependencies).toEqual({
+      vitest: '3.2.7',
+      typescript: '5.9.3',
     });
     // Internal devtools package stays excluded from the publish manifest.
     expect(manifest.optionalDependencies).toEqual({ 'node-pty': '1.0.0' });
