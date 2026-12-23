@@ -1,5 +1,21 @@
-import { describe, expect, it } from 'vitest';
-import { isKnownSafeCommand, isDangerousCommand } from './commandSafety.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  isKnownSafeCommand,
+  isDangerousCommand,
+  isStrictlyApproved,
+} from './commandSafety.js';
+import * as shellUtils from '../../utils/shell-utils.js';
+
+vi.mock('../../utils/shell-utils.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../utils/shell-utils.js')>();
+  return {
+    ...actual,
+    initializeShellParsers: vi.fn(actual.initializeShellParsers),
+    parseCommandDetailsAsync: vi.fn(actual.parseCommandDetailsAsync),
+    splitCommandsAsync: vi.fn(actual.splitCommandsAsync),
+  };
+});
 
 describe('Windows commandSafety', () => {
   describe('isKnownSafeCommand', () => {
@@ -119,6 +135,93 @@ describe('Windows commandSafety', () => {
     it('should not flag safe commands as dangerous', () => {
       expect(isDangerousCommand(['dir'])).toBe(false);
       expect(isDangerousCommand(['echo', 'hello'])).toBe(false);
+    });
+  });
+
+  // Issue #224: strict approval must fail closed on parse failure.
+  describe('isStrictlyApproved fail-closed parsing', () => {
+    it('still approves valid read-only commands', async () => {
+      expect(await isStrictlyApproved('echo', ['hello'])).toBe(true);
+      expect(await isStrictlyApproved('dir', [])).toBe(true);
+    });
+
+    it('rejects malformed input containing a known-safe executable', async () => {
+      expect(await isStrictlyApproved('echo', ['hello', '"unterminated'])).toBe(
+        false,
+      );
+      expect(await isStrictlyApproved('dir', ['"unterminated'])).toBe(false);
+    });
+
+    it('rejects malformed input even when the tool is explicitly approved', async () => {
+      expect(
+        await isStrictlyApproved('eviltool', ['"unterminated'], ['eviltool']),
+      ).toBe(false);
+    });
+
+    it('rejects partial parses that omit a trailing dangerous command', async () => {
+      expect(
+        await isStrictlyApproved(
+          'echo',
+          ['hi && del everything "unterminated'],
+          ['echo', 'del'],
+        ),
+      ).toBe(false);
+    });
+
+    it('rejects empty input', async () => {
+      expect(await isStrictlyApproved('', [], ['echo'])).toBe(false);
+      expect(await isStrictlyApproved(' ', [], ['echo'])).toBe(false);
+    });
+
+    it('rejects a parser result with hasError: true', async () => {
+      vi.mocked(shellUtils.parseCommandDetailsAsync).mockResolvedValueOnce({
+        details: [{ name: 'echo', text: 'echo hello', startIndex: 0 }],
+        hasError: true,
+      });
+      expect(await isStrictlyApproved('echo', ['hello'], ['echo'])).toBe(false);
+    });
+
+    it('rejects a null asynchronous parser result', async () => {
+      vi.mocked(shellUtils.parseCommandDetailsAsync).mockResolvedValueOnce(
+        null,
+      );
+      expect(await isStrictlyApproved('echo', ['hello'], ['echo'])).toBe(false);
+    });
+
+    it('rejects non-empty input that produces no parsed commands', async () => {
+      vi.mocked(shellUtils.parseCommandDetailsAsync).mockResolvedValueOnce({
+        details: [],
+        hasError: false,
+      });
+      expect(await isStrictlyApproved('echo', ['hello'], ['echo'])).toBe(false);
+    });
+
+    it('rejects an asynchronous parser rejection', async () => {
+      vi.mocked(shellUtils.parseCommandDetailsAsync).mockRejectedValueOnce(
+        new Error('async parse failure'),
+      );
+      expect(await isStrictlyApproved('echo', ['hello'], ['echo'])).toBe(false);
+    });
+
+    it('rejects an aborted asynchronous parse', async () => {
+      const abortError = new Error('The operation was aborted');
+      abortError.name = 'AbortError';
+      vi.mocked(shellUtils.parseCommandDetailsAsync).mockRejectedValueOnce(
+        abortError,
+      );
+      expect(await isStrictlyApproved('echo', ['hello'], ['echo'])).toBe(false);
+    });
+
+    it('rejects a parser initialization exception', async () => {
+      vi.mocked(shellUtils.initializeShellParsers).mockRejectedValueOnce(
+        new Error('init failure'),
+      );
+      expect(await isStrictlyApproved('echo', ['hello'], ['echo'])).toBe(false);
+    });
+
+    it('rejects an asynchronous split that returns no commands', async () => {
+      vi.mocked(shellUtils.splitCommandsAsync).mockResolvedValueOnce([]);
+      expect(await isStrictlyApproved('echo', ['hello'])).toBe(false);
     });
   });
 });

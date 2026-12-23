@@ -16,6 +16,35 @@ import {
   isDangerousCommand,
 } from './commandSafety.js';
 import * as paths from '../../utils/paths.js';
+import * as shellUtils from '../../utils/shell-utils.js';
+
+const shellUtilsActuals = vi.hoisted(
+  () =>
+    ({
+      parseCommandDetails: undefined,
+      splitCommands: undefined,
+      initializeShellParsers: undefined,
+    }) as {
+      parseCommandDetails: typeof shellUtils.parseCommandDetails | undefined;
+      splitCommands: typeof shellUtils.splitCommands | undefined;
+      initializeShellParsers:
+        typeof shellUtils.initializeShellParsers | undefined;
+    },
+);
+
+vi.mock('../../utils/shell-utils.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../utils/shell-utils.js')>();
+  shellUtilsActuals.parseCommandDetails = actual.parseCommandDetails;
+  shellUtilsActuals.splitCommands = actual.splitCommands;
+  shellUtilsActuals.initializeShellParsers = actual.initializeShellParsers;
+  return {
+    ...actual,
+    parseCommandDetails: vi.fn(actual.parseCommandDetails),
+    splitCommands: vi.fn(actual.splitCommands),
+    initializeShellParsers: vi.fn(actual.initializeShellParsers),
+  };
+});
 
 vi.mock('../../utils/paths.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/paths.js')>();
@@ -29,6 +58,23 @@ vi.mock('../../utils/paths.js', async (importOriginal) => {
 describe('commandSafety', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    // Restore the real parser implementations cleared by resetAllMocks;
+    // individual tests override them once with mockImplementationOnce.
+    if (shellUtilsActuals.parseCommandDetails) {
+      vi.mocked(shellUtils.parseCommandDetails).mockImplementation(
+        shellUtilsActuals.parseCommandDetails,
+      );
+    }
+    if (shellUtilsActuals.splitCommands) {
+      vi.mocked(shellUtils.splitCommands).mockImplementation(
+        shellUtilsActuals.splitCommands,
+      );
+    }
+    if (shellUtilsActuals.initializeShellParsers) {
+      vi.mocked(shellUtils.initializeShellParsers).mockImplementation(
+        shellUtilsActuals.initializeShellParsers,
+      );
+    }
   });
 
   describe('rg specific logic', () => {
@@ -165,6 +211,98 @@ describe('commandSafety', () => {
             ['-c', 'find . {-delete,}'],
             ['cat'],
           ),
+        ).toBe(false);
+      });
+    });
+
+    // Issue #224: strict approval must fail closed on parse failure.
+    describe('fail-closed parsing', () => {
+      let platformSpy: MockInstance<typeof os.platform>;
+
+      beforeEach(() => {
+        platformSpy = vi.spyOn(os, 'platform').mockReturnValue('linux');
+      });
+
+      afterEach(() => {
+        platformSpy.mockRestore();
+      });
+
+      it('still approves valid read-only commands', async () => {
+        expect(await isStrictlyApproved('ls', ['-la'])).toBe(true);
+        expect(await isStrictlyApproved('bash', ['-c', 'ls -la'])).toBe(true);
+      });
+
+      it('rejects malformed input containing a known-safe executable even when approved', async () => {
+        expect(
+          await isStrictlyApproved('ls', ['-la', '"unterminated'], ['ls']),
+        ).toBe(false);
+        expect(await isStrictlyApproved('echo', ['"unterminated'])).toBe(false);
+      });
+
+      it('rejects partial parses that omit a trailing dangerous command', async () => {
+        expect(
+          await isStrictlyApproved(
+            'bash',
+            ['-c', 'ls -la && rm -rf / "unterminated'],
+            ['bash', 'ls', 'rm'],
+          ),
+        ).toBe(false);
+      });
+
+      it('rejects empty and whitespace-only input', async () => {
+        expect(await isStrictlyApproved('', [], ['ls'])).toBe(false);
+        expect(await isStrictlyApproved(' ', [], ['ls'])).toBe(false);
+      });
+
+      it('rejects a parser result with hasError: true', async () => {
+        vi.mocked(shellUtils.parseCommandDetails).mockImplementationOnce(
+          () => ({
+            details: [{ name: 'ls', text: 'ls -la', startIndex: 0 }],
+            hasError: true,
+          }),
+        );
+        expect(await isStrictlyApproved('ls', ['-la'], ['ls'])).toBe(false);
+      });
+
+      it('rejects a null parser result (initialization/runtime failure)', async () => {
+        vi.mocked(shellUtils.parseCommandDetails).mockImplementationOnce(
+          () => null,
+        );
+        expect(await isStrictlyApproved('ls', ['-la'], ['ls'])).toBe(false);
+      });
+
+      it('rejects non-empty input that produces no parsed commands', async () => {
+        vi.mocked(shellUtils.parseCommandDetails).mockImplementationOnce(
+          () => ({ details: [], hasError: false }),
+        );
+        expect(await isStrictlyApproved('ls', ['-la'], ['ls'])).toBe(false);
+      });
+
+      it('rejects a synchronous parser exception', async () => {
+        vi.mocked(shellUtils.parseCommandDetails).mockImplementationOnce(() => {
+          throw new Error('sync parse failure');
+        });
+        expect(await isStrictlyApproved('ls', ['-la'], ['ls'])).toBe(false);
+      });
+
+      it('rejects a parser initialization exception', async () => {
+        vi.mocked(shellUtils.initializeShellParsers).mockRejectedValueOnce(
+          new Error('init failure'),
+        );
+        expect(await isStrictlyApproved('ls', ['-la'], ['ls'])).toBe(false);
+      });
+
+      it('rejects a split that returns no commands for parseable input', async () => {
+        vi.mocked(shellUtils.splitCommands).mockImplementationOnce(() => []);
+        expect(await isStrictlyApproved('ls', ['-la'])).toBe(false);
+      });
+
+      it('rejects a partial split that omits a trailing command', async () => {
+        vi.mocked(shellUtils.splitCommands).mockImplementationOnce(() => [
+          'ls -la',
+        ]);
+        expect(
+          await isStrictlyApproved('bash', ['-c', 'ls -la && pwd'], ['cat']),
         ).toBe(false);
       });
     });

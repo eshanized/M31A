@@ -668,4 +668,31 @@ describe('WindowsSandboxManager', () => {
       'refusing to run unsandboxed',
     );
   });
+
+  // Issue #224: a parser failure must not be consumed as strict approval
+  // that grants workspace write access in readonly mode.
+  it('does not grant workspace write when shell parsing fails in readonly mode', async () => {
+    const readonlyManager = new WindowsSandboxManager({
+      workspace: testCwd,
+      modeConfig: { readonly: true, allowOverrides: true },
+      forbiddenPaths: async () => [],
+    });
+
+    const req: SandboxRequest = {
+      command: 'echo',
+      args: ['hello', '"unterminated'],
+      cwd: testCwd,
+      env: {},
+    };
+
+    const result = await readonlyManager.prepareCommand(req);
+
+    const readLines = (manifestPath: string) =>
+      fs.readFileSync(manifestPath, 'utf8').split('\n').filter(Boolean);
+    const allowed = readLines(result.args[5]);
+    const readOnly = readLines(result.args[7]);
+
+    expect(allowed).not.toContain(testCwd);
+    expect(readOnly).toContain(testCwd);
+  });
 });
