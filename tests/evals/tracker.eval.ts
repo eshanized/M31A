@@ -140,8 +140,8 @@ describe('tracker_mode', () => {
     prompt:
       'We have a bug in src/login.js: the password check is missing. Fix this bug. Then, create a new file src/auth.js that exports a simple verifyToken function. Please organize this into tasks and execute them.',
     assert: async (rig, result) => {
-      await rig.waitForToolCall(TRACKER_CREATE_TASK_TOOL_NAME);
-      await rig.waitForToolCall(TRACKER_UPDATE_TASK_TOOL_NAME);
+      await rig.expectToolCallSuccess([TRACKER_CREATE_TASK_TOOL_NAME]);
+      await rig.expectToolCallSuccess([TRACKER_UPDATE_TASK_TOOL_NAME]);
 
       const toolLogs = rig.readToolLogs();
 

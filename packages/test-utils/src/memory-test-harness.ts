@@ -54,6 +54,8 @@ export interface MemoryTestHarnessOptions {
   gcDelayMs?: number;
   /** Number of samples to take for median calculation. Default: 3 */
   sampleCount?: number;
+  /** Require a baseline entry for every scenario instead of silently warning. */
+  requireBaselines?: boolean;
 }
 
 /**
@@ -68,11 +70,13 @@ export class MemoryTestHarness {
   private baselines: MemoryBaselineFile;
   private readonly baselinesPath: string;
   private readonly defaultTolerancePercent: number;
+  private readonly requireBaselines: boolean;
   private allResults: MemoryTestResult[] = [];
 
   constructor(options: MemoryTestHarnessOptions) {
     this.baselinesPath = options.baselinesPath;
     this.defaultTolerancePercent = options.defaultTolerancePercent ?? 10;
+    this.requireBaselines = options.requireBaselines ?? false;
     this.baselines = loadBaselines(this.baselinesPath);
   }
 
@@ -83,17 +87,38 @@ export class MemoryTestHarness {
     rig: TestRig,
     label: string = 'snapshot',
     strategy: 'peak' | 'last' = 'last',
+    options: { allowMissingTelemetry?: boolean } = {},
   ): Promise<MemorySnapshot> {
-    const metrics = rig.readMemoryMetrics(strategy);
-
-    return {
-      timestamp: metrics.timestamp,
-      label,
-      heapUsed: metrics.heapUsed,
-      heapTotal: metrics.heapTotal,
-      rss: metrics.rss,
-      external: metrics.external,
-    };
+    try {
+      const metrics = rig.readMemoryMetrics(strategy);
+      if (!options.allowMissingTelemetry && metrics.heapUsed <= 0) {
+        throw new Error(
+          `Memory telemetry snapshot "${label}" reported no heap usage; ` +
+            'the measurement is unavailable instead of being zero.',
+        );
+      }
+      return {
+        timestamp: metrics.timestamp,
+        label,
+        heapUsed: metrics.heapUsed,
+        heapTotal: metrics.heapTotal,
+        rss: metrics.rss,
+        external: metrics.external,
+      };
+    } catch (error) {
+      // Only the pre-run "before" snapshot may lack telemetry (the child has
+      // not run yet). It anchors the timestamp filter; it is never compared
+      // against a baseline. Every post-run snapshot must have real telemetry.
+      if (!options.allowMissingTelemetry) throw error;
+      return {
+        timestamp: Date.now(),
+        label,
+        heapUsed: 0,
+        heapTotal: 0,
+        rss: 0,
+        external: 0,
+      };
+    }
   }
 
   /**
@@ -116,8 +141,11 @@ export class MemoryTestHarness {
     const tolerance = tolerancePercent ?? this.defaultTolerancePercent;
     const snapshots: MemorySnapshot[] = [];
 
-    // Record initial snapshot
-    const beforeSnap = await this.takeSnapshot(rig, 'before');
+    // Record initial snapshot. The child has not run yet, so telemetry may
+    // legitimately be absent; this snapshot only anchors the time filter.
+    const beforeSnap = await this.takeSnapshot(rig, 'before', 'last', {
+      allowMissingTelemetry: true,
+    });
     snapshots.push(beforeSnap);
 
     // Record a callback for intermediate snapshots
@@ -172,6 +200,8 @@ export class MemoryTestHarness {
       deltaPercent =
         ((measuredMB - baseline.heapUsedMB) / baseline.heapUsedMB) * 100;
       withinTolerance = deltaPercent <= tolerance;
+    } else if (this.requireBaselines) {
+      withinTolerance = false;
     }
 
     const result: MemoryTestResult = {
@@ -202,12 +232,23 @@ export class MemoryTestHarness {
   ): void {
     const tolerance = tolerancePercent ?? this.defaultTolerancePercent;
 
-    if (!result.baseline) {
-      console.warn(
-        `⚠ No baseline found for "${result.scenarioName}". ` +
-          `Run with UPDATE_MEMORY_BASELINES=true to create one. ` +
-          `Measured: ${formatMB(result.finalHeapUsed)} heap used.`,
+    if (result.finalHeapUsed <= 0) {
+      throw new Error(
+        `Memory measurement for "${result.scenarioName}" is unavailable: ` +
+          'no heap usage was reported. Missing telemetry must not pass as ' +
+          'zero memory usage.',
       );
+    }
+
+    if (!result.baseline) {
+      const msg =
+        `No baseline found for "${result.scenarioName}". ` +
+        `Run with UPDATE_MEMORY_BASELINES=true to create one. ` +
+        `Measured: ${formatMB(result.finalHeapUsed)} heap used.`;
+      if (this.requireBaselines) {
+        throw new Error(msg);
+      }
+      console.warn(`⚠ ${msg}`);
       return; // Don't fail if no baseline exists yet
     }
 
@@ -233,6 +274,12 @@ export class MemoryTestHarness {
    * Update the baseline for a scenario with the current measured values.
    */
   updateScenarioBaseline(result: MemoryTestResult): void {
+    if (result.finalHeapUsed <= 0) {
+      throw new Error(
+        `Refusing to write a baseline for "${result.scenarioName}" from a ` +
+          'zero heap measurement; telemetry was unavailable.',
+      );
+    }
     const lastSnapshot = result.snapshots[result.snapshots.length - 1];
     updateBaseline(this.baselinesPath, result.scenarioName, {
       heapUsedMB: Number((result.finalHeapUsed / (1024 * 1024)).toFixed(1)),
@@ -288,7 +335,10 @@ export class MemoryTestHarness {
     // Find the first non-zero snapshot as baseline
     const baseline = snapshots.find((s) => s.heapUsed > 0);
     if (!baseline) {
-      return; // No memory reported yet
+      throw new Error(
+        'No non-zero memory snapshot found; telemetry is unavailable, so ' +
+          'return-to-baseline cannot be verified.',
+      );
     }
 
     const final = snapshots[snapshots.length - 1]!;

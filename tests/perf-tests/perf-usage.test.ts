@@ -79,6 +79,49 @@ function requirePercentileMin(
   return value;
 }
 
+/**
+ * Replace a snapshot's runner-process CPU/memory (from harness.measure*)
+ * with telemetry the M31A child process emitted about itself. Throws when
+ * the child emitted no usable telemetry, so a broken monitoring path fails
+ * the scenario instead of comparing runner numbers (or zeroes) to a
+ * baseline. Wall-clock timing from the harness is kept: it brackets the
+ * child run.
+ */
+async function withChildTelemetry(
+  harness: PerfTestHarness,
+  rig: TestRig,
+  snapshot: PerfSnapshot,
+): Promise<PerfSnapshot> {
+  await rig.waitForTelemetryReady();
+  const cpuMetric = requireCliMetric(rig, 'cpu.usage');
+  const cpuTotalUs = requireMetricSum(cpuMetric, 'cpu.usage');
+  // Per-field peaks across all child memory snapshots: individual
+  // telemetry buckets can be partial, so no single bucket is guaranteed
+  // to carry every memory type. Throws via the empty check below when
+  // the child emitted no memory telemetry at all.
+  const snapshots = rig.readAllMemorySnapshots();
+  const peak = (pick: (s: (typeof snapshots)[number]) => number): number =>
+    snapshots.reduce((max, s) => Math.max(max, pick(s)), 0);
+  const heapUsed = peak((s) => s.heapUsed);
+  if (snapshots.length === 0 || heapUsed <= 0) {
+    throw new Error(
+      'CLI memory telemetry reported no heap usage; the performance ' +
+        'measurement is unavailable.',
+    );
+  }
+  return harness.applyChildTelemetry(snapshot, {
+    cpuTotalUs,
+    memoryRssBytes: peak((s) => s.rss),
+    memoryHeapUsedBytes: heapUsed,
+    memoryExternalBytes: peak((s) => s.external),
+  });
+}
+
+const CHILD_TELEMETRY_ENV = {
+  M31A_TELEMETRY_ENABLED: 'true',
+  M31A_MEMORY_MONITOR_INTERVAL: '100',
+};
+
 describe('CPU Performance Tests', () => {
   let harness: PerfTestHarness;
 
@@ -88,6 +131,9 @@ describe('CPU Performance Tests', () => {
       defaultTolerancePercent: TOLERANCE_PERCENT,
       sampleCount: SAMPLE_COUNT,
       warmupCount: WARMUP_COUNT,
+      // Every scenario below has a committed baseline; a missing baseline
+      // must fail instead of passing with a warning.
+      requireBaselines: true,
     });
   });
 
@@ -104,13 +150,17 @@ describe('CPU Performance Tests', () => {
           fakeResponsesPath: join(__dirname, 'perf.cold-startup.responses'),
         });
 
-        return await harness.measure('cold-startup', async () => {
+        const snapshot = await harness.measure('cold-startup', async () => {
           await rig.run({
             args: ['hello'],
             timeout: 120000,
-            env: { NVIDIA_API_KEY: 'fake-perf-test-key' },
+            env: {
+              NVIDIA_API_KEY: 'fake-perf-test-key',
+              ...CHILD_TELEMETRY_ENV,
+            },
           });
         });
+        return await withChildTelemetry(harness, rig, snapshot);
       } finally {
         await rig.cleanup();
       }
@@ -188,13 +238,17 @@ describe('CPU Performance Tests', () => {
             fakeResponsesPath: join(__dirname, 'perf.asian-language.responses'),
           });
 
-          return await harness.measure('asian-language', async () => {
+          const snapshot = await harness.measure('asian-language', async () => {
             await rig.run({
               args: ['嗨'],
               timeout: 120000,
-              env: { NVIDIA_API_KEY: 'fake-perf-test-key' },
+              env: {
+                NVIDIA_API_KEY: 'fake-perf-test-key',
+                ...CHILD_TELEMETRY_ENV,
+              },
             });
           });
+          return await withChildTelemetry(harness, rig, snapshot);
         } finally {
           await rig.cleanup();
         }
@@ -243,13 +297,17 @@ describe('CPU Performance Tests', () => {
           );
         }
 
-        return await harness.measure('skill-loading', async () => {
+        const snapshot = await harness.measure('skill-loading', async () => {
           await rig.run({
             args: ['hello'],
             timeout: 120000,
-            env: { NVIDIA_API_KEY: 'fake-perf-test-key' },
+            env: {
+              NVIDIA_API_KEY: 'fake-perf-test-key',
+              ...CHILD_TELEMETRY_ENV,
+            },
           });
         });
+        return await withChildTelemetry(harness, rig, snapshot);
       } finally {
         await rig.cleanup();
       }
@@ -360,7 +418,7 @@ describe('CPU Performance Tests', () => {
             snapshot.childEventLoopDelayMaxMs = findValue('max');
           }
 
-          return snapshot;
+          return await withChildTelemetry(harness, rig, snapshot);
         } finally {
           await rig.cleanup();
         }
@@ -437,10 +495,11 @@ describe('CPU Performance Tests', () => {
                   DEBUG: 'true',
                 },
               });
+              await rig.waitForTelemetryReady();
               await run.kill();
             },
           );
-          return snapshot;
+          return await withChildTelemetry(harness, rig, snapshot);
         },
       );
 
@@ -476,8 +535,9 @@ describe('CPU Performance Tests', () => {
             },
           );
 
+          await rig.waitForTelemetryReady();
           await run.kill();
-          return snapshot;
+          return await withChildTelemetry(harness, rig, snapshot);
         },
       );
 
@@ -513,8 +573,9 @@ describe('CPU Performance Tests', () => {
             },
           );
 
+          await rig.waitForTelemetryReady();
           await run.kill();
-          return snapshot;
+          return await withChildTelemetry(harness, rig, snapshot);
         },
       );
 

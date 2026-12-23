@@ -286,9 +286,11 @@ async function main() {
     process.exit(success ? 0 : 1);
   }
 
-  if (!pattern) {
-    console.log('No trustworthy tests to run.');
-    process.exit(0);
+  if (!pattern?.trim()) {
+    // Fail closed: an empty selection (or empty trustworthy pattern) has
+    // not established that any eval passed, so it must not exit green.
+    console.error('[ERROR] No trustworthy tests to run.');
+    process.exit(1);
   }
 
   console.log('\n--- Step 1: Optimistic Run (N=1) ---');

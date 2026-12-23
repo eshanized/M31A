@@ -23,8 +23,9 @@ function main() {
   }
 
   if (!fs.existsSync(prReportPath)) {
-    console.error('No PR report found.');
-    return;
+    // Fail closed: a missing report means no eval result was established.
+    console.error('[ERROR] No PR report found.');
+    process.exit(1);
   }
 
   const prReport = JSON.parse(fs.readFileSync(prReportPath, 'utf-8'));
@@ -53,6 +54,12 @@ function main() {
     } else {
       passes.push(testName);
     }
+  }
+
+  if (regressions.length === 0 && passes.length === 0) {
+    // Fail closed: an empty report establishes no passing eval.
+    console.error('[ERROR] PR report contains no test results.');
+    process.exit(1);
   }
 
   if (regressions.length > 0) {

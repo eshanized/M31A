@@ -37,6 +37,9 @@ describe('Memory Usage Tests', () => {
       gcCycles: 3,
       gcDelayMs: 100,
       sampleCount: 3,
+      // All scenarios have committed baselines; a missing baseline or
+      // missing telemetry must fail instead of passing silently.
+      requireBaselines: true,
     });
   });
 

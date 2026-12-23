@@ -122,6 +122,14 @@ interface ActiveTimer {
  * - Warmup runs to avoid JIT compilation noise
  * - Comparing against baselines with configurable tolerance
  * - Generating ASCII chart reports
+ *
+ * Measurement attribution: `measure*`/`startTimer`/`stopTimer` time the
+ * surrounding wall clock, but their CPU/memory fields come from
+ * `process.cpuUsage()`/`process.memoryUsage()` — i.e. the *test runner*
+ * process. When the measured work happens in a child process (e.g. the
+ * M31A CLI spawned by TestRig), callers must overwrite those fields with
+ * the child's own telemetry via `applyChildTelemetry` before comparing
+ * against a baseline; runner CPU must never be reported as child CPU.
  */
 export class PerfTestHarness {
   private baselines: PerfBaselineFile;
@@ -229,6 +237,52 @@ export class PerfTestHarness {
     snapshot.eventLoopDelayP95Ms = histogram.percentile(95) / 1e6;
     snapshot.eventLoopDelayMaxMs = histogram.max / 1e6;
 
+    return snapshot;
+  }
+
+  /**
+   * Overwrite a snapshot's runner-process CPU/memory fields with telemetry
+   * measured inside the child process under test. Throws on missing or
+   * non-positive child measurements so unavailable telemetry cannot be
+   * compared against a baseline as if it were a real (zero) measurement.
+   */
+  applyChildTelemetry(
+    snapshot: PerfSnapshot,
+    child: {
+      cpuTotalUs: number;
+      memoryRssBytes?: number;
+      memoryHeapUsedBytes?: number;
+      memoryExternalBytes?: number;
+    },
+  ): PerfSnapshot {
+    if (!Number.isFinite(child.cpuTotalUs) || child.cpuTotalUs <= 0) {
+      throw new Error(
+        `Child CPU telemetry for "${snapshot.label}" is unavailable ` +
+          `(cpuTotalUs=${child.cpuTotalUs}); refusing to fall back to ` +
+          'runner-process CPU or a zero measurement.',
+      );
+    }
+    if (
+      child.memoryRssBytes !== undefined &&
+      (!Number.isFinite(child.memoryRssBytes) || child.memoryRssBytes < 0)
+    ) {
+      throw new Error(
+        `Child memory telemetry for "${snapshot.label}" is invalid ` +
+          `(memoryRssBytes=${child.memoryRssBytes}).`,
+      );
+    }
+    snapshot.cpuUserUs = child.cpuTotalUs;
+    snapshot.cpuSystemUs = 0;
+    snapshot.cpuTotalUs = child.cpuTotalUs;
+    if (child.memoryRssBytes !== undefined) {
+      snapshot.memoryRssBytes = child.memoryRssBytes;
+    }
+    if (child.memoryHeapUsedBytes !== undefined) {
+      snapshot.memoryHeapUsedBytes = child.memoryHeapUsedBytes;
+    }
+    if (child.memoryExternalBytes !== undefined) {
+      snapshot.memoryExternalBytes = child.memoryExternalBytes;
+    }
     return snapshot;
   }
 
@@ -363,6 +417,17 @@ export class PerfTestHarness {
       return;
     }
 
+    if (
+      !Number.isFinite(result.median.wallClockMs) ||
+      result.median.wallClockMs <= 0
+    ) {
+      throw new Error(
+        `Performance measurement for "${result.scenarioName}" is unavailable: ` +
+          `wall-clock was ${result.median.wallClockMs}ms. A zero measurement ` +
+          'must not be compared against a baseline as a pass.',
+      );
+    }
+
     const deltaPercent =
       ((result.median.wallClockMs - result.baseline.wallClockMs) /
         result.baseline.wallClockMs) *
@@ -432,6 +497,15 @@ export class PerfTestHarness {
    * Update the baseline for a scenario with the current measured values.
    */
   updateScenarioBaseline(result: PerfTestResult): void {
+    if (
+      !Number.isFinite(result.median.wallClockMs) ||
+      result.median.wallClockMs <= 0
+    ) {
+      throw new Error(
+        `Refusing to write a baseline for "${result.scenarioName}" from a ` +
+          'zero wall-clock measurement; telemetry was unavailable.',
+      );
+    }
     updatePerfBaseline(this.baselinesPath, result.scenarioName, {
       wallClockMs: result.median.wallClockMs,
       cpuTotalUs: result.median.cpuTotalUs,
