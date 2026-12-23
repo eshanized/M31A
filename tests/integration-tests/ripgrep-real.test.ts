@@ -8,6 +8,7 @@ import {
 } from '../../packages/core/src/tools/ripGrep.js';
 import { Config } from '../../packages/core/src/config/config.js';
 import { WorkspaceContext } from '../../packages/core/src/utils/workspaceContext.js';
+import { StandardFileSystemService } from '../../packages/core/src/services/fileSystemService.js';
 import { createMockMessageBus } from '../../packages/core/src/test-utils/mock-message-bus.js';
 
 // Mock Config to provide necessary context
@@ -16,6 +17,10 @@ class MockConfig {
 
   getTargetDir() {
     return this.targetDir;
+  }
+
+  getFileSystemService() {
+    return new StandardFileSystemService();
   }
 
   getWorkspaceContext() {

@@ -141,25 +141,32 @@ priority = 200
 
       // Handle confirmations.
       // 1. Initial browser_agent delegation (likely only 3 options, so use option 1: Allow once)
-      await poll(
+      const sawActionRequired = await poll(
         () => stripAnsi(run.output).toLowerCase().includes('action required'),
         60000,
         1000,
       );
+      expect(
+        sawActionRequired,
+        'Expected browser_agent confirmation prompt',
+      ).toBe(true);
       await run.sendKeys('1\r');
       await new Promise((r) => setTimeout(r, 2000));
 
       // Handle privacy notice
-      await poll(
+      const sawPrivacyNotice = await poll(
         () => stripAnsi(run.output).toLowerCase().includes('privacy notice'),
         5000,
         100,
+      );
+      expect(sawPrivacyNotice, 'Expected browser agent privacy notice').toBe(
+        true,
       );
       await run.sendKeys('1\r');
       await new Promise((r) => setTimeout(r, 5000));
 
       // new_page (MCP tool, should have 4 options, use option 3: Allow all server tools)
-      await poll(
+      const sawNewPagePrompt = await poll(
         () => {
           const stripped = stripAnsi(run.output).toLowerCase();
           return (
@@ -170,12 +177,16 @@ priority = 200
         60000,
         1000,
       );
+      expect(
+        sawNewPagePrompt,
+        'Expected new_page confirmation prompt with session allow-all option',
+      ).toBe(true);
 
       // Select "Allow all server tools for this session" (option 3)
       await run.sendKeys('3\r');
 
       // Wait for the browser agent to finish (success or failure)
-      await poll(
+      const finished = await poll(
         () => {
           const stripped = stripAnsi(run.output).toLowerCase();
           return (
@@ -186,10 +197,11 @@ priority = 200
         120000,
         1000,
       );
+      expect(finished, 'Expected browser agent to finish').toBe(true);
 
       const output = stripAnsi(run.output).toLowerCase();
 
-      expect(output).toContain('browser_agent');
+      expect(output).toMatch(/browser[_ ]agent/);
       // The test validates that "Allow all server tools" skips subsequent
       // tool confirmations — the browser agent may still fail due to
       // Chrome/MCP issues in CI, which is acceptable for this policy test.

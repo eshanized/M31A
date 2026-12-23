@@ -412,4 +412,87 @@ describe('AgentTool', () => {
       ),
     ).toThrow(/cannot be resumed without a clarification answer/);
   });
+
+  it('evaluates invoke_agent policy with original agent_name before delegating', async () => {
+    const publishSpy = vi.spyOn(mockMessageBus, 'publish');
+    const mockChildShouldConfirm = vi.fn().mockResolvedValue(false);
+    vi.mocked(BrowserAgentInvocation).mockImplementationOnce(
+      () =>
+        ({
+          shouldConfirmExecute: mockChildShouldConfirm,
+        }) as unknown as BrowserAgentInvocation,
+    );
+
+    const subscribeSpy = vi
+      .spyOn(mockMessageBus, 'subscribe')
+      .mockImplementation((_type, handler) => {
+        const timer = setTimeout(() => {
+          handler({
+            type: 'tool-confirmation-response' as never,
+            correlationId:
+              publishSpy.mock.calls.at(-1)?.[0] &&
+              'correlationId' in publishSpy.mock.calls.at(-1)![0]
+                ? (
+                    publishSpy.mock.calls.at(-1)![0] as {
+                      correlationId: string;
+                    }
+                  ).correlationId
+                : '',
+            confirmed: false,
+            requiresUserConfirmation: true,
+          } as never);
+        }, 0);
+        void timer;
+        return () => {};
+      });
+
+    const invocation = tool['createInvocation'](
+      { agent_name: BROWSER_AGENT_NAME, prompt: 'Open page' },
+      mockMessageBus,
+    );
+    await invocation.shouldConfirmExecute(new AbortController().signal);
+
+    expect(publishSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        toolCall: {
+          name: 'invoke_agent',
+          args: { agent_name: BROWSER_AGENT_NAME, prompt: 'Open page' },
+        },
+      }),
+    );
+    expect(mockChildShouldConfirm).toHaveBeenCalledWith(
+      expect.any(AbortSignal),
+      'ask_user',
+    );
+    subscribeSpy.mockRestore();
+  });
+
+  it('throws when invoke_agent policy denies delegation', async () => {
+    const publishSpy = vi.spyOn(mockMessageBus, 'publish');
+    const subscribeSpy = vi
+      .spyOn(mockMessageBus, 'subscribe')
+      .mockImplementation((_type, handler) => {
+        queueMicrotask(() => {
+          const req = publishSpy.mock.calls.at(-1)?.[0] as {
+            correlationId: string;
+          };
+          handler({
+            type: 'tool-confirmation-response' as never,
+            correlationId: req.correlationId,
+            confirmed: false,
+            requiresUserConfirmation: false,
+          } as never);
+        });
+        return () => {};
+      });
+
+    const invocation = tool['createInvocation'](
+      { agent_name: BROWSER_AGENT_NAME, prompt: 'Open page' },
+      mockMessageBus,
+    );
+    await expect(
+      invocation.shouldConfirmExecute(new AbortController().signal),
+    ).rejects.toThrow(/denied by policy/i);
+    subscribeSpy.mockRestore();
+  });
 });
