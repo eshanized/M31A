@@ -1,8 +1,11 @@
-import * as fsPromises from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import * as crypto from 'node:crypto';
 import * as Diff from 'diff';
+import {
+  getFileSystemCapabilities,
+  StandardFileSystemService,
+} from '../services/fileSystemService.js';
 import {
   BaseDeclarativeTool,
   BaseToolInvocation,
@@ -61,7 +64,10 @@ import { resolveAndValidatePlanPath } from '../utils/planUtils.js';
 import { isBuildFile } from '../utils/buildFileUtils.js';
 import { recordModifiedBuildFile } from '../utils/untrustedContextTracker.js';
 import { splitBom, joinBom, normalizeSmartUnicode } from '../utils/bom.js';
-import { formatEditedFile } from '../services/formatterService.js';
+import {
+  formatEditedFile,
+  rereadFormattedContent,
+} from '../services/formatterService.js';
 
 const ENABLE_FUZZY_MATCH_RECOVERY = true;
 const FUZZY_MATCH_THRESHOLD = 0.1; // Allow up to 10% weighted difference
@@ -583,6 +589,8 @@ class EditToolInvocation
       true,
       () => this.config.getApprovalMode(),
     );
+    const isStandardHostFs =
+      this.config.getFileSystemService() instanceof StandardFileSystemService;
     if (this.config.isPlanMode()) {
       try {
         const cleanFilePath = this.params.file_path.replace(/\0/g, '');
@@ -591,7 +599,9 @@ class EditToolInvocation
           this.config.storage.getPlansDir(),
           this.config.getProjectRoot(),
         );
-        this.resolvedPath = resolveToRealPath(planPath);
+        this.resolvedPath = isStandardHostFs
+          ? resolveToRealPath(planPath)
+          : planPath;
       } catch (e) {
         debugLogger.error(
           'Failed to resolve plan path during EditTool invocation setup',
@@ -611,9 +621,13 @@ class EditToolInvocation
           ? ({ success: false, error: '' } as const)
           : correctPath(this.params.file_path, this.config);
       if (result.success) {
-        try {
-          this.resolvedPath = resolveToRealPath(result.correctedPath);
-        } catch {
+        if (isStandardHostFs) {
+          try {
+            this.resolvedPath = resolveToRealPath(result.correctedPath);
+          } catch {
+            this.resolvedPath = result.correctedPath;
+          }
+        } else {
           this.resolvedPath = result.correctedPath;
         }
       } else {
@@ -621,19 +635,26 @@ class EditToolInvocation
           this.params.file_path,
           targetDir,
         );
-        try {
-          this.resolvedPath = resolveToRealPath(
-            path.resolve(targetDir, sanitizedPath),
-          );
-        } catch {
-          this.resolvedPath = path.resolve(targetDir, sanitizedPath);
+        const candidate = path.resolve(targetDir, sanitizedPath);
+        if (isStandardHostFs) {
+          try {
+            this.resolvedPath = resolveToRealPath(candidate);
+          } catch {
+            this.resolvedPath = candidate;
+          }
+        } else {
+          this.resolvedPath = candidate;
         }
       }
     } else {
       const cleanPath = this.params.file_path.replace(/\0/g, '');
-      try {
-        this.resolvedPath = resolveToRealPath(cleanPath);
-      } catch {
+      if (isStandardHostFs) {
+        try {
+          this.resolvedPath = resolveToRealPath(cleanPath);
+        } catch {
+          this.resolvedPath = cleanPath;
+        }
+      } else {
         this.resolvedPath = cleanPath;
       }
     }
@@ -1018,15 +1039,19 @@ class EditToolInvocation
     // otherwise both read the original content, and whichever wrote second
     // would silently discard the other's edit while still reporting success.
     let lockKey = path.resolve(this.config.getTargetDir(), this.resolvedPath);
-    try {
-      lockKey = resolveToRealPath(lockKey);
-    } catch {
+    if (
+      this.config.getFileSystemService() instanceof StandardFileSystemService
+    ) {
       try {
-        const dir = path.dirname(lockKey);
-        const base = path.basename(lockKey);
-        lockKey = path.join(resolveToRealPath(dir), base);
+        lockKey = resolveToRealPath(lockKey);
       } catch {
-        // Keep unresolved lockKey
+        try {
+          const dir = path.dirname(lockKey);
+          const base = path.basename(lockKey);
+          lockKey = path.join(resolveToRealPath(dir), base);
+        } catch {
+          // Keep unresolved lockKey
+        }
       }
     }
     try {
@@ -1080,6 +1105,7 @@ class EditToolInvocation
     }
 
     try {
+      const fsService = this.config.getFileSystemService();
       await this.ensureParentDirectoriesExistAsync(this.resolvedPath);
       let finalContent = editData.newContent;
 
@@ -1094,10 +1120,26 @@ class EditToolInvocation
       if (editData.hadBom) {
         finalContent = joinBom(finalContent, true);
       }
-      await this.config
-        .getFileSystemService()
-        .writeTextFile(this.resolvedPath, finalContent);
-      await formatEditedFile(this.resolvedPath, this.config.getTargetDir());
+      await fsService.writeTextFile(this.resolvedPath, finalContent);
+      const formatterUsed = await formatEditedFile(
+        this.resolvedPath,
+        this.config.getTargetDir(),
+        {
+          sandboxManager: this.config.sandboxManager,
+          fileSystemService: fsService,
+          filePath: this.resolvedPath,
+        },
+      );
+      const actualContent = formatterUsed
+        ? await rereadFormattedContent(
+            fsService,
+            this.resolvedPath,
+            finalContent,
+          )
+        : finalContent;
+      const reportedContent = formatterUsed
+        ? actualContent
+        : editData.newContent;
       void this.config.notifyLspFileChanged?.(this.resolvedPath);
 
       if (isBuildFile(this.resolvedPath)) {
@@ -1118,14 +1160,14 @@ class EditToolInvocation
         const fileDiff = Diff.createPatch(
           fileName,
           editData.currentContent ?? '', // Should not be null here if not isNewFile
-          editData.newContent,
+          reportedContent,
           'Current',
           'Proposed',
           DEFAULT_DIFF_OPTIONS,
         );
 
         // Determine the full content as originally proposed by the AI to ensure accurate diff stats.
-        let fullAiProposedContent = editData.newContent;
+        let fullAiProposedContent = reportedContent;
         if (
           this.params.modified_by_user &&
           this.params.ai_proposed_content !== undefined
@@ -1144,8 +1186,8 @@ class EditToolInvocation
             const errorMsg =
               error instanceof Error ? error.message : String(error);
             debugLogger.log(`AI replacement fallback: ${errorMsg}`);
-            // Fallback to newContent if speculative calculation fails
-            fullAiProposedContent = editData.newContent;
+            // Fallback to reportedContent if speculative calculation fails
+            fullAiProposedContent = reportedContent;
           }
         }
 
@@ -1153,14 +1195,14 @@ class EditToolInvocation
           fileName,
           editData.currentContent ?? '',
           fullAiProposedContent,
-          editData.newContent,
+          reportedContent,
         );
         displayResult = {
           fileDiff,
           fileName,
           filePath: this.resolvedPath,
           originalContent: editData.currentContent,
-          newContent: editData.newContent,
+          newContent: reportedContent,
           diffStat,
           isNewFile: editData.isNewFile,
           isBuildFile: isBuildFile(this.resolvedPath),
@@ -1177,7 +1219,7 @@ class EditToolInvocation
       // can avoid the need to spend a turn doing a verification read.
       const snippet = getDiffContextSnippet(
         editData.currentContent ?? '',
-        finalContent,
+        actualContent,
         5,
       );
       llmSuccessMessageParts.push(`Here is the updated code:
@@ -1217,7 +1259,7 @@ ${snippet}`);
             type: 'diff',
             path: this.resolvedPath,
             beforeText: editData.currentContent ?? '',
-            afterText: editData.newContent,
+            afterText: reportedContent,
           },
         },
         returnDisplay: displayResult,
@@ -1236,16 +1278,23 @@ ${snippet}`);
   }
 
   /**
-   * Creates parent directories if they don't exist
+   * Creates parent directories through the configured backend if supported.
    */
   private async ensureParentDirectoriesExistAsync(
     filePath: string,
   ): Promise<void> {
     const dirName = path.dirname(filePath);
-    try {
-      await fsPromises.access(dirName);
-    } catch {
-      await fsPromises.mkdir(dirName, { recursive: true });
+    const fsService = this.config.getFileSystemService();
+    const caps = getFileSystemCapabilities(fsService, dirName);
+    if (!caps.mkdir || typeof fsService.mkdir !== 'function') {
+      return;
+    }
+    const dirExists =
+      caps.stat && typeof fsService.exists === 'function'
+        ? await fsService.exists(dirName)
+        : false;
+    if (!dirExists) {
+      await fsService.mkdir(dirName, { recursive: true });
     }
   }
 }
@@ -1287,6 +1336,8 @@ export class EditTool
       return "The 'file_path' parameter must be non-empty.";
     }
 
+    const isStandardHostFs =
+      this.config.getFileSystemService() instanceof StandardFileSystemService;
     let resolvedPath: string;
     if (this.config.isPlanMode()) {
       try {
@@ -1296,7 +1347,9 @@ export class EditTool
           this.config.storage.getPlansDir(),
           this.config.getProjectRoot(),
         );
-        resolvedPath = resolveToRealPath(planPath);
+        resolvedPath = isStandardHostFs
+          ? resolveToRealPath(planPath)
+          : planPath;
       } catch (err) {
         return err instanceof Error ? err.message : String(err);
       }
@@ -1311,7 +1364,9 @@ export class EditTool
           : correctPath(params.file_path, this.config);
       if (result.success) {
         try {
-          resolvedPath = resolveToRealPath(result.correctedPath);
+          resolvedPath = isStandardHostFs
+            ? resolveToRealPath(result.correctedPath)
+            : result.correctedPath;
         } catch (err) {
           return err instanceof Error ? err.message : String(err);
         }
@@ -1320,10 +1375,11 @@ export class EditTool
           params.file_path,
           targetDir,
         );
+        const candidate = path.resolve(targetDir, sanitizedPath);
         try {
-          resolvedPath = resolveToRealPath(
-            path.resolve(targetDir, sanitizedPath),
-          );
+          resolvedPath = isStandardHostFs
+            ? resolveToRealPath(candidate)
+            : candidate;
         } catch (err) {
           return err instanceof Error ? err.message : String(err);
         }
@@ -1331,7 +1387,9 @@ export class EditTool
     } else {
       const cleanPath = params.file_path.replace(/\0/g, '');
       try {
-        resolvedPath = resolveToRealPath(cleanPath);
+        resolvedPath = isStandardHostFs
+          ? resolveToRealPath(cleanPath)
+          : cleanPath;
       } catch (err) {
         return err instanceof Error ? err.message : String(err);
       }
@@ -1409,14 +1467,20 @@ export class EditTool
         );
       }
 
+      const isStandardHostFs =
+        this.config.getFileSystemService() instanceof StandardFileSystemService;
       let resolved: string;
-      try {
-        resolved = resolveToRealPath(pathBeforeRealResolve);
-      } catch (err) {
-        throw new Error(
-          'Failed to resolve path: ' +
-            (err instanceof Error ? err.message : String(err)),
-        );
+      if (isStandardHostFs) {
+        try {
+          resolved = resolveToRealPath(pathBeforeRealResolve);
+        } catch (err) {
+          throw new Error(
+            'Failed to resolve path: ' +
+              (err instanceof Error ? err.message : String(err)),
+          );
+        }
+      } else {
+        resolved = pathBeforeRealResolve;
       }
 
       const validationError = this.config.validatePathAccess(resolved);

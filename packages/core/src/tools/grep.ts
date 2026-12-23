@@ -1,14 +1,19 @@
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
-import fs from 'node:fs';
-import fsPromises from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { globStream } from 'glob';
 import { execStreaming } from '../utils/shell-utils.js';
 import {
   DEFAULT_TOTAL_MAX_MATCHES,
   DEFAULT_SEARCH_TIMEOUT_MS,
+  DEFAULT_MAX_GREP_FILE_BYTES,
+  DEFAULT_MAX_GREP_TOTAL_BYTES,
 } from './constants.js';
+import {
+  createUnsupportedCapabilityError,
+  getFileSystemCapabilities,
+  StandardFileSystemService,
+  type FileSystemService,
+} from '../services/fileSystemService.js';
 import {
   BaseDeclarativeTool,
   BaseToolInvocation,
@@ -20,12 +25,13 @@ import {
   type ExecuteOptions,
 } from './tools.js';
 import {
+  isSubpath,
   makeRelative,
   shortenPath,
   resolveToRealPath,
 } from '../utils/paths.js';
 import { getErrorMessage, isNodeError } from '../utils/errors.js';
-import { isGitRepository, getSafeGitEnv } from '../utils/gitUtils.js';
+import { getSafeGitEnv } from '../utils/gitUtils.js';
 import type { Config } from '../config/config.js';
 import type { FileExclusions } from '../utils/ignorePatterns.js';
 import { ToolErrorType } from './tool-error.js';
@@ -142,12 +148,16 @@ class GrepToolInvocation extends BaseToolInvocation<
       const workspaceContext = this.config.getWorkspaceContext();
       const pathParam = this.params.dir_path;
 
+      const fsService = this.config.getFileSystemService();
       let searchDirAbs: string | null = null;
       if (pathParam) {
+        const rawDir = path.resolve(this.config.getTargetDir(), pathParam);
+        const dirCaps = getFileSystemCapabilities(fsService, rawDir);
         try {
-          searchDirAbs = resolveToRealPath(
-            path.resolve(this.config.getTargetDir(), pathParam),
-          );
+          searchDirAbs =
+            dirCaps.realpath && typeof fsService.resolveRealPath === 'function'
+              ? await fsService.resolveRealPath(rawDir)
+              : rawDir;
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
           return {
@@ -174,38 +184,40 @@ class GrepToolInvocation extends BaseToolInvocation<
           };
         }
 
-        try {
-          const stats = await fsPromises.stat(searchDirAbs);
-          if (!stats.isDirectory()) {
+        if (dirCaps.stat && typeof fsService.stat === 'function') {
+          try {
+            const stats = await fsService.stat(searchDirAbs);
+            if (!stats.isDirectory) {
+              return {
+                llmContent: `Path is not a directory: ${searchDirAbs}`,
+                returnDisplay: 'Error: Path is not a directory.',
+                error: {
+                  message: `Path is not a directory: ${searchDirAbs}`,
+                  type: ToolErrorType.PATH_IS_NOT_A_DIRECTORY,
+                },
+              };
+            }
+          } catch (error: unknown) {
+            if (isNodeError(error) && error.code === 'ENOENT') {
+              return {
+                llmContent: `Path does not exist: ${searchDirAbs}`,
+                returnDisplay: 'Error: Path does not exist.',
+                error: {
+                  message: `Path does not exist: ${searchDirAbs}`,
+                  type: ToolErrorType.FILE_NOT_FOUND,
+                },
+              };
+            }
+            const errorMessage = getErrorMessage(error);
             return {
-              llmContent: `Path is not a directory: ${searchDirAbs}`,
-              returnDisplay: 'Error: Path is not a directory.',
+              llmContent: `Failed to access path stats for ${searchDirAbs}: ${errorMessage}`,
+              returnDisplay: 'Error: Failed to access path.',
               error: {
-                message: `Path is not a directory: ${searchDirAbs}`,
-                type: ToolErrorType.PATH_IS_NOT_A_DIRECTORY,
+                message: `Failed to access path stats for ${searchDirAbs}: ${errorMessage}`,
+                type: ToolErrorType.GREP_EXECUTION_ERROR,
               },
             };
           }
-        } catch (error: unknown) {
-          if (isNodeError(error) && error.code === 'ENOENT') {
-            return {
-              llmContent: `Path does not exist: ${searchDirAbs}`,
-              returnDisplay: 'Error: Path does not exist.',
-              error: {
-                message: `Path does not exist: ${searchDirAbs}`,
-                type: ToolErrorType.FILE_NOT_FOUND,
-              },
-            };
-          }
-          const errorMessage = getErrorMessage(error);
-          return {
-            llmContent: `Failed to access path stats for ${searchDirAbs}: ${errorMessage}`,
-            returnDisplay: 'Error: Failed to access path.',
-            error: {
-              message: `Failed to access path stats for ${searchDirAbs}: ${errorMessage}`,
-              type: ToolErrorType.GREP_EXECUTION_ERROR,
-            },
-          };
         }
       }
 
@@ -301,6 +313,7 @@ class GrepToolInvocation extends BaseToolInvocation<
         this.params,
         searchLocationDescription,
         totalMaxMatches,
+        fsService,
       );
       return {
         ...result,
@@ -399,6 +412,36 @@ class GrepToolInvocation extends BaseToolInvocation<
     }
   }
 
+  private async isGitRepositoryWithBackend(
+    directory: string,
+    fsService: FileSystemService,
+  ): Promise<boolean> {
+    if (typeof fsService.exists !== 'function') {
+      return false;
+    }
+    try {
+      let currentDir = path.resolve(directory);
+      while (true) {
+        const caps = getFileSystemCapabilities(fsService, currentDir);
+        if (!caps.stat) {
+          return false;
+        }
+        const gitDir = path.join(currentDir, '.git');
+        if (await fsService.exists(gitDir)) {
+          return true;
+        }
+        const parentDir = path.dirname(currentDir);
+        if (parentDir === currentDir) {
+          break;
+        }
+        currentDir = parentDir;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Performs the actual search using the prioritized strategies.
    * @param options Search options including pattern, absolute path, and include glob.
@@ -422,6 +465,10 @@ class GrepToolInvocation extends BaseToolInvocation<
       max_matches_per_file,
     } = options;
     let strategyUsed = 'none';
+    const fsService = this.config.getFileSystemService();
+    const caps = getFileSystemCapabilities(fsService, absolutePath);
+    const canExecCliSearch =
+      caps.execute || Boolean(this.config.sandboxManager);
 
     try {
       let excludeRegex: RegExp | null = null;
@@ -430,7 +477,9 @@ class GrepToolInvocation extends BaseToolInvocation<
       }
 
       // --- Strategy 1: git grep ---
-      const isGit = isGitRepository(absolutePath);
+      const isGit =
+        canExecCliSearch &&
+        (await this.isGitRepositoryWithBackend(absolutePath, fsService));
       const gitAvailable = isGit && (await this.isCommandAvailable('git'));
 
       if (gitAvailable) {
@@ -487,7 +536,8 @@ class GrepToolInvocation extends BaseToolInvocation<
         'GrepLogic: System grep is being considered as fallback strategy.',
       );
 
-      const grepAvailable = await this.isCommandAvailable('grep');
+      const grepAvailable =
+        canExecCliSearch && (await this.isCommandAvailable('grep'));
       if (grepAvailable) {
         strategyUsed = 'system grep';
         const grepArgs = ['-r', '-n', '-H', '-E', '-I', '-i'];
@@ -559,40 +609,121 @@ class GrepToolInvocation extends BaseToolInvocation<
         }
       }
 
-      // --- Strategy 3: Pure JavaScript Fallback ---
+      // --- Strategy 3: Backend-Aware JavaScript Fallback ---
       debugLogger.debug(
         'GrepLogic: Falling back to JavaScript grep implementation.',
       );
       strategyUsed = 'javascript fallback';
+      if (!caps.glob || typeof fsService.glob !== 'function') {
+        throw createUnsupportedCapabilityError('glob', absolutePath);
+      }
+
       const globPattern = include_pattern ? include_pattern : '**/*';
       const ignorePatterns = this.fileExclusions.getGlobExcludes();
 
-      const filesStream = globStream(globPattern, {
+      let searchRootCanonical = path.resolve(absolutePath);
+      if (caps.realpath && typeof fsService.resolveRealPath === 'function') {
+        searchRootCanonical = await fsService.resolveRealPath(absolutePath);
+      }
+
+      const candidates = await fsService.glob(globPattern, {
         cwd: absolutePath,
         dot: true,
         ignore: ignorePatterns,
         absolute: true,
         nodir: true,
+        follow: false,
         signal: options.signal,
       });
 
       const regex = new RegExp(pattern, 'i');
       const allMatches: GrepMatch[] = [];
+      let totalBytesRead = 0;
 
-      for await (const filePath of filesStream) {
-        if (allMatches.length >= maxMatches) break;
-        const fileAbsolutePath = filePath;
-        // security check
+      for (const candidate of candidates) {
+        if (
+          allMatches.length >= maxMatches ||
+          totalBytesRead >= DEFAULT_MAX_GREP_TOTAL_BYTES
+        ) {
+          break;
+        }
+        const fileAbsolutePath = candidate.fullPath;
+        // Lexical containment check before canonical resolution.
         const relativePath = path.relative(absolutePath, fileAbsolutePath);
         if (
           relativePath === '..' ||
           relativePath.startsWith(`..${path.sep}`) ||
           path.isAbsolute(relativePath)
-        )
+        ) {
           continue;
+        }
+
+        // Canonicalize and re-validate containment and path access immediately
+        // before opening each candidate (blocks symlink escapes).
+        let canonicalFilePath = fileAbsolutePath;
+        const candidateCaps = getFileSystemCapabilities(
+          fsService,
+          fileAbsolutePath,
+        );
+        if (
+          candidateCaps.realpath &&
+          typeof fsService.resolveRealPath === 'function'
+        ) {
+          try {
+            canonicalFilePath =
+              await fsService.resolveRealPath(fileAbsolutePath);
+          } catch {
+            continue;
+          }
+          if (
+            canonicalFilePath !== searchRootCanonical &&
+            !isSubpath(searchRootCanonical, canonicalFilePath)
+          ) {
+            continue;
+          }
+        }
+        if (this.config.validatePathAccess(canonicalFilePath, 'read')) {
+          continue;
+        }
+
+        const remainingBudget = Math.min(
+          DEFAULT_MAX_GREP_FILE_BYTES,
+          DEFAULT_MAX_GREP_TOTAL_BYTES - totalBytesRead,
+        );
+        if (remainingBudget <= 0) {
+          break;
+        }
 
         try {
-          const content = await fsPromises.readFile(fileAbsolutePath, 'utf8');
+          if (candidateCaps.stat && typeof fsService.stat === 'function') {
+            const stats = await fsService.stat(canonicalFilePath);
+            if (!stats.isFile || stats.size > remainingBudget) {
+              continue;
+            }
+          }
+
+          let content: string;
+          if (
+            candidateCaps.binary &&
+            typeof fsService.readBinaryFile === 'function'
+          ) {
+            const buffer = await fsService.readBinaryFile(
+              canonicalFilePath,
+              remainingBudget,
+            );
+            totalBytesRead += buffer.length;
+            content = buffer.toString('utf8');
+          } else if (candidateCaps.text) {
+            content = await fsService.readTextFile(canonicalFilePath);
+            const byteLen = Buffer.byteLength(content, 'utf8');
+            if (byteLen > remainingBudget) {
+              continue;
+            }
+            totalBytesRead += byteLen;
+          } else {
+            continue;
+          }
+
           const lines = content.split(/\r?\n/);
           let matchesInFile = 0;
           for (let index = 0; index < lines.length; index++) {
@@ -605,7 +736,7 @@ class GrepToolInvocation extends BaseToolInvocation<
                 filePath:
                   path.relative(absolutePath, fileAbsolutePath) ||
                   path.basename(fileAbsolutePath),
-                absolutePath: fileAbsolutePath,
+                absolutePath: canonicalFilePath,
                 lineNumber: index + 1,
                 line,
               });
@@ -620,10 +751,10 @@ class GrepToolInvocation extends BaseToolInvocation<
             }
           }
         } catch (readError: unknown) {
-          // Ignore errors like permission denied or file gone during read
+          // Ignore errors like permission denied, oversized file, or file gone during read
           if (!isNodeError(readError) || readError.code !== 'ENOENT') {
             debugLogger.debug(
-              `GrepLogic: Could not read/process ${fileAbsolutePath}: ${getErrorMessage(
+              `GrepLogic: Could not read/process ${canonicalFilePath}: ${getErrorMessage(
                 readError,
               )}`,
             );
@@ -735,13 +866,15 @@ export class GrepTool extends BaseDeclarativeTool<GrepToolParams, ToolResult> {
 
     // Only validate dir_path if one is provided
     if (params.dir_path) {
-      let resolvedPath: string;
-      try {
-        resolvedPath = resolveToRealPath(
-          path.resolve(this.config.getTargetDir(), params.dir_path),
-        );
-      } catch (err) {
-        return err instanceof Error ? err.message : String(err);
+      const rawDir = path.resolve(this.config.getTargetDir(), params.dir_path);
+      const fsService = this.config.getFileSystemService();
+      let resolvedPath = rawDir;
+      if (fsService instanceof StandardFileSystemService) {
+        try {
+          resolvedPath = resolveToRealPath(rawDir);
+        } catch (err) {
+          return err instanceof Error ? err.message : String(err);
+        }
       }
       const validationError = this.config.validatePathAccess(
         resolvedPath,
@@ -751,17 +884,18 @@ export class GrepTool extends BaseDeclarativeTool<GrepToolParams, ToolResult> {
         return validationError;
       }
 
-      // We still want to check if it's a directory
-      try {
-        const stats = fs.statSync(resolvedPath);
-        if (!stats.isDirectory()) {
-          return `Path is not a directory: ${resolvedPath}`;
+      if (fsService instanceof StandardFileSystemService) {
+        try {
+          const stats = fsService.statSync(resolvedPath);
+          if (!stats.isDirectory) {
+            return `Path is not a directory: ${resolvedPath}`;
+          }
+        } catch (error: unknown) {
+          if (isNodeError(error) && error.code === 'ENOENT') {
+            return `Path does not exist: ${resolvedPath}`;
+          }
+          return `Failed to access path stats for ${resolvedPath}: ${getErrorMessage(error)}`;
         }
-      } catch (error: unknown) {
-        if (isNodeError(error) && error.code === 'ENOENT') {
-          return `Path does not exist: ${resolvedPath}`;
-        }
-        return `Failed to access path stats for ${resolvedPath}: ${getErrorMessage(error)}`;
       }
     }
 

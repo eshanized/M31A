@@ -1,9 +1,13 @@
 import { spawn } from 'node:child_process';
 import {
-  type FileSystemCapabilities,
+  createUnsupportedCapabilityError,
+  type FileSystemGlobEntry,
+  type FileSystemGlobOptions,
   type FileSystemService,
+  type FileSystemStats,
   type ReadTextRangeOptions,
   type ReadTextRangeResult,
+  type ResolvedFileSystemCapabilities,
 } from './fileSystemService.js';
 import {
   type SandboxedCommand,
@@ -89,8 +93,86 @@ export class SandboxedFileSystemService implements FileSystemService {
     );
   }
 
-  getCapabilities(): FileSystemCapabilities {
-    return { text: true, binary: true, stat: false };
+  getCapabilities(): ResolvedFileSystemCapabilities {
+    return {
+      text: true,
+      binary: true,
+      stat: false,
+      readdir: false,
+      mkdir: false,
+      glob: false,
+      delete: false,
+      realpath: false,
+      write: true,
+      execute: true,
+    };
+  }
+
+  async stat(filePath: string): Promise<FileSystemStats> {
+    throw createUnsupportedCapabilityError(
+      'stat',
+      filePath,
+      'Sandbox filesystem backend',
+    );
+  }
+
+  async lstat(filePath: string): Promise<FileSystemStats> {
+    throw createUnsupportedCapabilityError(
+      'stat',
+      filePath,
+      'Sandbox filesystem backend',
+    );
+  }
+
+  async exists(filePath: string): Promise<boolean> {
+    throw createUnsupportedCapabilityError(
+      'stat',
+      filePath,
+      'Sandbox filesystem backend',
+    );
+  }
+
+  async readDir(dirPath: string): Promise<string[]> {
+    throw createUnsupportedCapabilityError(
+      'readdir',
+      dirPath,
+      'Sandbox filesystem backend',
+    );
+  }
+
+  async mkdir(dirPath: string): Promise<void> {
+    throw createUnsupportedCapabilityError(
+      'mkdir',
+      dirPath,
+      'Sandbox filesystem backend',
+    );
+  }
+
+  async glob(
+    _patterns: string | string[],
+    options: FileSystemGlobOptions,
+  ): Promise<FileSystemGlobEntry[]> {
+    throw createUnsupportedCapabilityError(
+      'glob',
+      options.cwd,
+      'Sandbox filesystem backend',
+    );
+  }
+
+  async deleteFile(filePath: string): Promise<void> {
+    throw createUnsupportedCapabilityError(
+      'delete',
+      filePath,
+      'Sandbox filesystem backend',
+    );
+  }
+
+  async resolveRealPath(filePath: string): Promise<string> {
+    throw createUnsupportedCapabilityError(
+      'realpath',
+      filePath,
+      'Sandbox filesystem backend',
+    );
   }
 
   private async prepareRead(filePath: string): Promise<SandboxedCommand> {

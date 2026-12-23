@@ -2,6 +2,11 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { debugLogger } from '../utils/debugLogger.js';
+import {
+  getFileSystemCapabilities,
+  type FileSystemService,
+} from './fileSystemService.js';
+import type { SandboxManager } from './sandboxManager.js';
 
 export interface FormatterDefinition {
   readonly name: string;
@@ -26,6 +31,14 @@ export interface FormatOptions {
   exec?: FormatterExec;
   /** Custom timeout in milliseconds (default: 5000). */
   timeoutMs?: number;
+  /** Sandbox manager to route formatter execution through when configured. */
+  sandboxManager?: SandboxManager;
+  /** Configured workspace filesystem backend used to gate execution capability. */
+  fileSystemService?: FileSystemService;
+  /** Target file path passed to sandbox policy when routing through sandboxManager. */
+  filePath?: string;
+  /** Optional callback invoked when formatting is skipped for capability reasons. */
+  onSkipped?: (reason: string) => void;
 }
 
 const DEFAULT_FORMAT_TIMEOUT_MS = 5000;
@@ -160,49 +173,106 @@ export const BUILTIN_FORMATTERS: readonly FormatterDefinition[] = [
   },
 ];
 
-function defaultExec(
-  command: string,
-  args: readonly string[],
-  cwd: string,
-  timeoutMs: number,
-): Promise<{ exitCode: number | null }> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const child = spawn(command, args, {
-      cwd,
-      stdio: 'ignore',
-      windowsHide: true,
-    });
+function createDefaultExec(
+  sandboxManager?: SandboxManager,
+  targetFilePath?: string,
+): FormatterExec {
+  return async (
+    command: string,
+    args: readonly string[],
+    cwd: string,
+    timeoutMs: number,
+  ): Promise<{ exitCode: number | null }> => {
+    let finalCommand = command;
+    let finalArgs = [...args];
+    let finalEnv = process.env;
+    let cleanup: (() => void) | undefined;
 
-    const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        child.kill('SIGTERM');
-        resolve({ exitCode: null });
-      }
-    }, timeoutMs);
+    if (sandboxManager) {
+      const prepared = await sandboxManager.prepareCommand({
+        command,
+        args: finalArgs,
+        cwd,
+        env: process.env,
+        policy: targetFilePath
+          ? {
+              allowedPaths: [targetFilePath],
+              additionalPermissions: {
+                fileSystem: {
+                  write: [targetFilePath],
+                },
+              },
+            }
+          : undefined,
+      });
+      finalCommand = prepared.program;
+      finalArgs = prepared.args;
+      finalEnv = prepared.env;
+      cleanup = prepared.cleanup;
+    }
 
-    child.on('error', () => {
-      clearTimeout(timer);
-      if (!settled) {
-        settled = true;
-        resolve({ exitCode: null });
-      }
-    });
+    try {
+      return await new Promise((resolve) => {
+        let settled = false;
+        const child = spawn(finalCommand, finalArgs, {
+          cwd,
+          env: finalEnv,
+          stdio: 'ignore',
+          windowsHide: true,
+        });
 
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      if (!settled) {
-        settled = true;
-        resolve({ exitCode: code });
-      }
-    });
-  });
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            child.kill('SIGTERM');
+            resolve({ exitCode: null });
+          }
+        }, timeoutMs);
+
+        child.on('error', () => {
+          clearTimeout(timer);
+          if (!settled) {
+            settled = true;
+            resolve({ exitCode: null });
+          }
+        });
+
+        child.on('close', (code) => {
+          clearTimeout(timer);
+          if (!settled) {
+            settled = true;
+            resolve({ exitCode: code });
+          }
+        });
+      });
+    } finally {
+      cleanup?.();
+    }
+  };
+}
+
+/**
+ * Reads back the post-format content of a file through the configured
+ * filesystem backend. Falls back to `preFormatContent` if rereading fails.
+ */
+export async function rereadFormattedContent(
+  fileSystemService: FileSystemService,
+  filePath: string,
+  preFormatContent: string,
+): Promise<string> {
+  try {
+    return await fileSystemService.readTextFile(filePath);
+  } catch (error) {
+    debugLogger.debug(`Failed to reread formatted file ${filePath}:`, error);
+    return preFormatContent;
+  }
 }
 
 /**
  * Formats an edited file in place using an installed project formatter matching its extension.
  * Safe and best-effort: never throws or blocks edits if no formatter exists or formatting fails.
+ * When a non-executing filesystem backend (such as ACP) is configured without a custom executor
+ * or sandbox manager, formatting is skipped explicitly so host paths are never formatted.
  */
 export async function formatEditedFile(
   filePath: string,
@@ -218,12 +288,25 @@ export async function formatEditedFile(
     }
   }
 
+  if (options.fileSystemService && !options.exec) {
+    const caps = getFileSystemCapabilities(options.fileSystemService, filePath);
+    if (!caps.execute && !options.sandboxManager) {
+      const reason =
+        'Formatting skipped: configured filesystem backend does not support formatter execution.';
+      debugLogger.debug(`${reason} (${filePath})`);
+      options.onSkipped?.(reason);
+      return null;
+    }
+  }
+
   const ext = path.extname(filePath).toLowerCase();
   if (!ext) {
     return null;
   }
 
-  const exec = options.exec ?? defaultExec;
+  const exec =
+    options.exec ??
+    createDefaultExec(options.sandboxManager, options.filePath ?? filePath);
   const timeoutMs = options.timeoutMs ?? DEFAULT_FORMAT_TIMEOUT_MS;
 
   for (const formatter of BUILTIN_FORMATTERS) {

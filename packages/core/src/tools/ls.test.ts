@@ -6,6 +6,7 @@ import os from 'node:os';
 import { LSTool } from './ls.js';
 import type { Config } from '../config/config.js';
 import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
+import { StandardFileSystemService } from '../services/fileSystemService.js';
 import { ToolErrorType } from './tool-error.js';
 import { WorkspaceContext } from '../utils/workspaceContext.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
@@ -42,6 +43,7 @@ describe('LSTool', () => {
       getWorkspaceContext: () =>
         new WorkspaceContext(tempRootDir, [tempSecondaryDir]),
       getFileService: () => new FileDiscoveryService(tempRootDir),
+      getFileSystemService: () => new StandardFileSystemService(),
       getFileFilteringOptions: () => ({
         respectGitIgnore: true,
         respectM31aIgnore: true,

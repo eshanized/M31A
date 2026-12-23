@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fsCallback, { constants, type Stats } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { glob } from 'glob';
 import { isNodeError } from '../utils/errors.js';
 import { resolveToRealPath } from '../utils/paths.js';
 import {
@@ -17,31 +18,79 @@ export interface FileSystemStats {
   size: number;
   isFile: boolean;
   isDirectory: boolean;
+  isSymbolicLink?: boolean;
+  mtime?: Date;
+  mtimeMs?: number;
   dev?: number;
   ino?: number;
+}
+
+export interface FileSystemGlobOptions {
+  cwd: string;
+  ignore?: string[];
+  nodir?: boolean;
+  dot?: boolean;
+  nocase?: boolean;
+  follow?: boolean;
+  absolute?: boolean;
+  signal?: AbortSignal;
+}
+
+export interface FileSystemGlobEntry {
+  fullPath: string;
+  mtimeMs?: number;
 }
 
 export interface FileSystemCapabilities {
   text: boolean;
   binary: boolean;
   stat: boolean;
+  readdir?: boolean;
+  mkdir?: boolean;
+  glob?: boolean;
+  delete?: boolean;
+  realpath?: boolean;
+  write?: boolean;
+  execute?: boolean;
 }
+
+export type ResolvedFileSystemCapabilities = Required<FileSystemCapabilities>;
 
 export type ReadTextRangeOptions = StreamTextRangeOptions;
 export type ReadTextRangeResult = StreamTextRangeResult;
 
 /**
- * Resolves the effective read capabilities for any `FileSystemService`
- * (including minimal test doubles that omit `getCapabilities`).
+ * Creates a standardized ENOTSUP error when a filesystem backend does not
+ * support a requested operation.
+ */
+export function createUnsupportedCapabilityError(
+  capability: keyof FileSystemCapabilities,
+  filePath?: string,
+  backendName = 'Configured filesystem backend',
+): NodeJS.ErrnoException {
+  const err = new Error(
+    `${backendName} does not support '${capability}'${filePath ? ` for '${filePath}'` : ''}.`,
+  ) as NodeJS.ErrnoException;
+  err.code = 'ENOTSUP';
+  return err;
+}
+
+/**
+ * Returns true if an error represents an unsupported backend capability.
+ */
+export function isUnsupportedCapabilityError(error: unknown): boolean {
+  return isNodeError(error) && error.code === 'ENOTSUP';
+}
+
+/**
+ * Resolves the effective capabilities for any `FileSystemService`
+ * (including minimal test doubles that omit `getCapabilities` or newer fields).
  */
 export function getFileSystemCapabilities(
   service: FileSystemService,
   filePath: string,
-): FileSystemCapabilities {
-  if (typeof service.getCapabilities === 'function') {
-    return service.getCapabilities(filePath);
-  }
-  return {
+): ResolvedFileSystemCapabilities {
+  const inferred: ResolvedFileSystemCapabilities = {
     text:
       typeof service.readTextRange === 'function' ||
       typeof service.readTextFile === 'function',
@@ -49,7 +98,30 @@ export function getFileSystemCapabilities(
       typeof service.readBinaryFile === 'function' ||
       typeof service.readBinaryHead === 'function',
     stat: typeof service.stat === 'function',
+    readdir: typeof service.readDir === 'function',
+    mkdir: typeof service.mkdir === 'function',
+    glob: typeof service.glob === 'function',
+    delete: typeof service.deleteFile === 'function',
+    realpath: typeof service.resolveRealPath === 'function',
+    write: typeof service.writeTextFile === 'function',
+    execute: false,
   };
+  if (typeof service.getCapabilities === 'function') {
+    const reported = service.getCapabilities(filePath);
+    return {
+      text: reported.text,
+      binary: reported.binary,
+      stat: reported.stat,
+      readdir: reported.readdir ?? inferred.readdir,
+      mkdir: reported.mkdir ?? inferred.mkdir,
+      glob: reported.glob ?? inferred.glob,
+      delete: reported.delete ?? inferred.delete,
+      realpath: reported.realpath ?? inferred.realpath,
+      write: reported.write ?? inferred.write,
+      execute: reported.execute ?? inferred.execute,
+    };
+  }
+  return inferred;
 }
 
 const STREAM_CHUNK_SIZE = 64 * 1024;
@@ -127,6 +199,34 @@ export interface FileSystemService {
   stat?(filePath: string): Promise<FileSystemStats>;
 
   /**
+   * Retrieve metadata for a file or directory without following symlinks.
+   */
+  lstat?(filePath: string): Promise<FileSystemStats>;
+
+  /**
+   * Check whether a file or directory exists.
+   */
+  exists?(filePath: string): Promise<boolean>;
+
+  /**
+   * List entry names within a directory.
+   */
+  readDir?(dirPath: string): Promise<string[]>;
+
+  /**
+   * Create a directory (optionally creating missing parent directories).
+   */
+  mkdir?(dirPath: string, options?: { recursive?: boolean }): Promise<void>;
+
+  /**
+   * Discover entries matching glob patterns within `options.cwd`.
+   */
+  glob?(
+    patterns: string | string[],
+    options: FileSystemGlobOptions,
+  ): Promise<FileSystemGlobEntry[]>;
+
+  /**
    * Resolve a path to its canonical real path if supported by the backend.
    */
   resolveRealPath?(filePath: string): Promise<string>;
@@ -157,21 +257,109 @@ const RENAME_MAX_RETRIES = 5;
  * Standard file system implementation
  */
 export class StandardFileSystemService implements FileSystemService {
-  getCapabilities(): FileSystemCapabilities {
-    return { text: true, binary: true, stat: true };
+  getCapabilities(): ResolvedFileSystemCapabilities {
+    return {
+      text: true,
+      binary: true,
+      stat: true,
+      readdir: true,
+      mkdir: true,
+      glob: true,
+      delete: true,
+      realpath: true,
+      write: true,
+      execute: true,
+    };
   }
 
-  async stat(filePath: string): Promise<FileSystemStats> {
-    const stats = await fs.stat(filePath);
+  private toFileSystemStats(stats: Stats): FileSystemStats {
     const isDirectory = stats.isDirectory();
     return {
       size: stats.size,
       isFile:
         typeof stats.isFile === 'function' ? stats.isFile() : !isDirectory,
       isDirectory,
+      isSymbolicLink:
+        typeof stats.isSymbolicLink === 'function'
+          ? stats.isSymbolicLink()
+          : false,
+      mtime: stats.mtime,
+      mtimeMs: stats.mtimeMs,
       dev: stats.dev,
       ino: stats.ino,
     };
+  }
+
+  async stat(filePath: string): Promise<FileSystemStats> {
+    const stats = await fs.stat(filePath);
+    return this.toFileSystemStats(stats);
+  }
+
+  async lstat(filePath: string): Promise<FileSystemStats> {
+    const stats = await fs.lstat(filePath);
+    return this.toFileSystemStats(stats);
+  }
+
+  async exists(filePath: string): Promise<boolean> {
+    try {
+      await fs.access(filePath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Synchronous existence check for local host validation hooks.
+   */
+  existsSync(filePath: string): boolean {
+    return fsCallback.existsSync(filePath);
+  }
+
+  /**
+   * Synchronous stat check for local host validation hooks.
+   */
+  statSync(filePath: string): FileSystemStats {
+    return this.toFileSystemStats(fsCallback.statSync(filePath));
+  }
+
+  /**
+   * Synchronous lstat check for local host validation hooks.
+   */
+  lstatSync(filePath: string): FileSystemStats {
+    return this.toFileSystemStats(fsCallback.lstatSync(filePath));
+  }
+
+  async readDir(dirPath: string): Promise<string[]> {
+    return fs.readdir(dirPath);
+  }
+
+  async mkdir(
+    dirPath: string,
+    options?: { recursive?: boolean },
+  ): Promise<void> {
+    await fs.mkdir(dirPath, options);
+  }
+
+  async glob(
+    patterns: string | string[],
+    options: FileSystemGlobOptions,
+  ): Promise<FileSystemGlobEntry[]> {
+    const entries = await glob(patterns, {
+      cwd: options.cwd,
+      withFileTypes: true,
+      nodir: options.nodir,
+      stat: true,
+      nocase: options.nocase,
+      dot: options.dot,
+      ignore: options.ignore,
+      follow: options.follow,
+      signal: options.signal,
+    });
+    return entries.map((entry) => ({
+      fullPath: entry.fullpath(),
+      mtimeMs: entry.mtimeMs,
+    }));
   }
 
   async resolveRealPath(filePath: string): Promise<string> {

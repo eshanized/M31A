@@ -354,4 +354,47 @@ describe('SandboxedFileSystemService', () => {
     expect(result.endLine).toBe(3);
     expect(result.totalLineCount).toBe(4);
   });
+
+  it('reports explicit capabilities and rejects unsupported operations with ENOTSUP', async () => {
+    expect(service.getCapabilities()).toEqual({
+      text: true,
+      binary: true,
+      stat: false,
+      readdir: false,
+      mkdir: false,
+      glob: false,
+      delete: false,
+      realpath: false,
+      write: true,
+      execute: true,
+    });
+
+    const target = path.resolve('/test/cwd/file.txt');
+    await expect(service.stat(target)).rejects.toMatchObject({
+      code: 'ENOTSUP',
+    });
+    await expect(service.lstat(target)).rejects.toMatchObject({
+      code: 'ENOTSUP',
+    });
+    await expect(service.exists(target)).rejects.toMatchObject({
+      code: 'ENOTSUP',
+    });
+    await expect(service.readDir(cwd)).rejects.toMatchObject({
+      code: 'ENOTSUP',
+    });
+    await expect(service.mkdir(path.join(cwd, 'nested'))).rejects.toMatchObject(
+      {
+        code: 'ENOTSUP',
+      },
+    );
+    await expect(service.glob('**/*', { cwd })).rejects.toMatchObject({
+      code: 'ENOTSUP',
+    });
+    await expect(service.deleteFile(target)).rejects.toMatchObject({
+      code: 'ENOTSUP',
+    });
+    await expect(service.resolveRealPath(target)).rejects.toMatchObject({
+      code: 'ENOTSUP',
+    });
+  });
 });

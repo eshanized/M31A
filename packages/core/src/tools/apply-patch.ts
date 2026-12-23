@@ -1,4 +1,3 @@
-import fsPromises from 'node:fs/promises';
 import path from 'node:path';
 import * as Diff from 'diff';
 import {
@@ -6,6 +5,11 @@ import {
   APPLY_PATCH_DISPLAY_NAME,
 } from './tool-names.js';
 import type { Config } from '../config/config.js';
+import {
+  createUnsupportedCapabilityError,
+  getFileSystemCapabilities,
+  StandardFileSystemService,
+} from '../services/fileSystemService.js';
 import {
   BaseDeclarativeTool,
   BaseToolInvocation,
@@ -36,7 +40,10 @@ import { isBuildFile } from '../utils/buildFileUtils.js';
 import { recordModifiedBuildFile } from '../utils/untrustedContextTracker.js';
 import { withPathLocks } from '../utils/pathMutex.js';
 import { splitBom, joinBom, normalizeSmartUnicode } from '../utils/bom.js';
-import { formatEditedFile } from '../services/formatterService.js';
+import {
+  formatEditedFile,
+  rereadFormattedContent,
+} from '../services/formatterService.js';
 import { discoverJitContext, appendJitContext } from './jit-context.js';
 import { logFileOperation } from '../telemetry/loggers.js';
 import { FileOperationEvent } from '../telemetry/types.js';
@@ -591,6 +598,11 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
     const full = path.isAbsolute(rawPath)
       ? rawPath.replace(/\0/g, '')
       : path.resolve(targetDir, sanitizedPath);
+    if (
+      !(this.config.getFileSystemService() instanceof StandardFileSystemService)
+    ) {
+      return full;
+    }
     try {
       return resolveToRealPath(full);
     } catch {
@@ -626,6 +638,34 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
     return `Apply patch (${count} file${count === 1 ? '' : 's'}: ${sample}${count > 3 ? ', ...' : ''})`;
   }
 
+  private async fileExistsInBackend(filePath: string): Promise<boolean> {
+    const fsService = this.config.getFileSystemService();
+    const caps = getFileSystemCapabilities(fsService, filePath);
+    if (caps.stat && typeof fsService.exists === 'function') {
+      return fsService.exists(filePath);
+    }
+    if (caps.stat && typeof fsService.stat === 'function') {
+      try {
+        await fsService.stat(filePath);
+        return true;
+      } catch (err: unknown) {
+        if (isNodeError(err) && err.code === 'ENOENT') {
+          return false;
+        }
+        throw err;
+      }
+    }
+    try {
+      await fsService.readTextFile(filePath);
+      return true;
+    } catch (err: unknown) {
+      if (isNodeError(err) && err.code === 'ENOENT') {
+        return false;
+      }
+      throw err;
+    }
+  }
+
   private async prepareOperations(): Promise<PreparedFileOp[]> {
     const ops: PreparedFileOp[] = [];
     for (const { hunk, sourcePath, targetPath } of this.resolvedTargets) {
@@ -637,13 +677,8 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
       }
 
       if (hunk.type === 'add') {
-        try {
-          await fsPromises.access(sourcePath);
+        if (await this.fileExistsInBackend(sourcePath)) {
           throw new Error(`Cannot add file that already exists: ${sourcePath}`);
-        } catch (err: unknown) {
-          if (!isNodeError(err) || err.code !== 'ENOENT') {
-            throw err;
-          }
         }
         ops.push({
           type: 'add',
@@ -776,21 +811,29 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
 
         const summaryLines: string[] = [];
         const changedFiles: string[] = [];
+        const updatedOps: PreparedFileOp[] = [];
 
         try {
+          const fsService = this.config.getFileSystemService();
           for (const op of ops) {
             if (op.type === 'delete') {
-              const fsService = this.config.getFileSystemService();
-              if (fsService.deleteFile) {
-                await fsService.deleteFile(op.sourcePath);
-              } else {
-                await fsPromises.unlink(op.sourcePath);
+              const delCaps = getFileSystemCapabilities(
+                fsService,
+                op.sourcePath,
+              );
+              if (
+                !delCaps.delete ||
+                typeof fsService.deleteFile !== 'function'
+              ) {
+                throw createUnsupportedCapabilityError('delete', op.sourcePath);
               }
+              await fsService.deleteFile(op.sourcePath);
               if (isBuildFile(op.sourcePath)) {
                 recordModifiedBuildFile(op.sourcePath, this.config);
               }
               changedFiles.push(`D ${op.sourcePath}`);
               summaryLines.push(`Deleted ${op.sourcePath}`);
+              updatedOps.push(op);
               logFileOperation(
                 this.config,
                 new FileOperationEvent(
@@ -805,30 +848,37 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
               continue;
             }
 
-            await fsPromises.mkdir(path.dirname(op.targetPath), {
-              recursive: true,
-            });
+            const parentDir = path.dirname(op.targetPath);
+            const dirCaps = getFileSystemCapabilities(fsService, parentDir);
+            if (dirCaps.mkdir && typeof fsService.mkdir === 'function') {
+              await fsService.mkdir(parentDir, { recursive: true });
+            }
             let written =
               op.lineEnding === '\r\n'
                 ? op.after.replace(/\r?\n/g, '\r\n')
                 : op.after;
             written = joinBom(written, op.hadBom);
 
-            await this.config
-              .getFileSystemService()
-              .writeTextFile(op.targetPath, written);
+            await fsService.writeTextFile(op.targetPath, written);
             void this.config.notifyLspFileChanged?.(op.targetPath);
 
             if (op.type === 'update' && op.sourcePath !== op.targetPath) {
+              const srcDelCaps = getFileSystemCapabilities(
+                fsService,
+                op.sourcePath,
+              );
+              if (
+                !srcDelCaps.delete ||
+                typeof fsService.deleteFile !== 'function'
+              ) {
+                throw createUnsupportedCapabilityError('delete', op.sourcePath);
+              }
               try {
-                const fsService = this.config.getFileSystemService();
-                if (fsService.deleteFile) {
-                  await fsService.deleteFile(op.sourcePath);
-                } else {
-                  await fsPromises.unlink(op.sourcePath);
+                await fsService.deleteFile(op.sourcePath);
+              } catch (err: unknown) {
+                if (!isNodeError(err) || err.code !== 'ENOENT') {
+                  throw err;
                 }
-              } catch {
-                // Source already removed
               }
             }
 
@@ -836,7 +886,19 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
               recordModifiedBuildFile(op.targetPath, this.config);
             }
 
-            await formatEditedFile(op.targetPath, this.config.getTargetDir());
+            const formatterUsed = await formatEditedFile(
+              op.targetPath,
+              this.config.getTargetDir(),
+              {
+                sandboxManager: this.config.sandboxManager,
+                fileSystemService: fsService,
+                filePath: op.targetPath,
+              },
+            );
+            const finalAfter = formatterUsed
+              ? await rereadFormattedContent(fsService, op.targetPath, op.after)
+              : op.after;
+            updatedOps.push(formatterUsed ? { ...op, after: finalAfter } : op);
 
             const codeLabel =
               op.type === 'add'
@@ -852,7 +914,7 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
               new FileOperationEvent(
                 APPLY_PATCH_TOOL_NAME,
                 op.type === 'add' ? FileOperation.CREATE : FileOperation.UPDATE,
-                op.after.split('\n').length,
+                finalAfter.split('\n').length,
                 getSpecificMimeType(op.targetPath),
                 path.extname(op.targetPath),
                 getLanguageFromFilePath(op.targetPath),
@@ -871,9 +933,9 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
           };
         }
 
-        const primaryOp = ops[0];
+        const primaryOp = updatedOps[0];
         const fileName = path.basename(primaryOp.targetPath);
-        const combinedDiff = ops
+        const combinedDiff = updatedOps
           .map((op) =>
             Diff.createPatch(
               path.basename(op.targetPath),
@@ -894,17 +956,20 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
         );
         const displayResult: FileDiff = {
           fileDiff: combinedDiff,
-          fileName: ops.length === 1 ? fileName : `${ops.length} files patched`,
+          fileName:
+            updatedOps.length === 1
+              ? fileName
+              : `${updatedOps.length} files patched`,
           filePath: primaryOp.targetPath,
-          originalContent: ops.length === 1 ? primaryOp.before : null,
+          originalContent: updatedOps.length === 1 ? primaryOp.before : null,
           newContent: primaryOp.after,
           diffStat,
           isNewFile: primaryOp.type === 'add',
-          isBuildFile: ops.some((o) => isBuildFile(o.targetPath)),
+          isBuildFile: updatedOps.some((o) => isBuildFile(o.targetPath)),
         };
 
         let llmContent = `Success. Updated the following files:\n${changedFiles.join('\n')}`;
-        const fuzzScores = ops.flatMap((op) => op.fuzz ?? []);
+        const fuzzScores = updatedOps.flatMap((op) => op.fuzz ?? []);
         if (fuzzScores.some((score) => score > 0)) {
           const fuzzSummary = fuzzScores
             .map((score) =>

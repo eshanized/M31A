@@ -11,6 +11,7 @@ import { ToolErrorType } from './tool-error.js';
 import * as glob from 'glob';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
 import { execStreaming } from '../utils/shell-utils.js';
+import { StandardFileSystemService } from '../services/fileSystemService.js';
 
 vi.mock('glob', { spy: true });
 vi.mock('../utils/shell-utils.js', () => ({
@@ -44,6 +45,7 @@ describe('GrepTool', () => {
     mockConfig = {
       getTargetDir: () => tempRootDir,
       getWorkspaceContext: () => createMockWorkspaceContext(tempRootDir),
+      getFileSystemService: () => new StandardFileSystemService(),
       getFileExclusions: () => ({
         getGlobExcludes: () => [],
       }),
@@ -344,12 +346,12 @@ describe('GrepTool', () => {
     }, 30000);
 
     it('should return a GREP_EXECUTION_ERROR on failure', async () => {
-      vi.mocked(glob.globStream).mockRejectedValue(new Error('Glob failed'));
+      vi.mocked(glob.glob).mockRejectedValue(new Error('Glob failed'));
       const params: GrepToolParams = { pattern: 'hello' };
       const invocation = grepTool.build(params);
       const result = await invocation.execute({ abortSignal });
       expect(result.error?.type).toBe(ToolErrorType.GREP_EXECUTION_ERROR);
-      vi.mocked(glob.globStream).mockReset();
+      vi.mocked(glob.glob).mockReset();
     }, 30000);
   });
 
@@ -371,6 +373,7 @@ describe('GrepTool', () => {
       // Create a mock config with multiple directories
       const multiDirConfig = {
         getTargetDir: () => tempRootDir,
+        getFileSystemService: () => new StandardFileSystemService(),
         getWorkspaceContext: () =>
           createMockWorkspaceContext(tempRootDir, [secondDir]),
         getFileExclusions: () => ({
@@ -455,6 +458,7 @@ describe('GrepTool', () => {
       // Create a mock config with multiple directories
       const multiDirConfig = {
         getTargetDir: () => tempRootDir,
+        getFileSystemService: () => new StandardFileSystemService(),
         getWorkspaceContext: () =>
           createMockWorkspaceContext(tempRootDir, [secondDir]),
         getFileExclusions: () => ({
@@ -672,6 +676,7 @@ describe('GrepTool', () => {
       // Create a mock config with multiple directories
       const multiDirConfig = {
         getTargetDir: () => tempRootDir,
+        getFileSystemService: () => new StandardFileSystemService(),
         getWorkspaceContext: () =>
           createMockWorkspaceContext(tempRootDir, ['/another/dir']),
         getFileExclusions: () => ({
