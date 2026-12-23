@@ -47,9 +47,8 @@ export function useSessionResume({
       >,
       resumedData: ResumedSessionData,
     ) => {
-      // Wait for the client.
       if (!isM31aClientInitialized) {
-        return;
+        throw new Error('M31A client is not initialized');
       }
 
       setIsResuming(true);
@@ -62,14 +61,22 @@ export function useSessionResume({
         await client.resumeChat(clientHistory, resumedData);
 
         // Now that we have successfully resumed, load the history into the UI.
-        setQuittingMessages(null);
-        historyManagerRef.current.clearItems();
-        uiHistory.forEach((item, index) => {
-          historyManagerRef.current.addItem(item, index, true);
-        });
-        refreshStaticRef.current(); // Force Static component to re-render with the updated history.
+        const previousHistory = historyManagerRef.current.history;
+        try {
+          historyManagerRef.current.clearItems();
+          uiHistory.forEach((item, index) => {
+            historyManagerRef.current.addItem(item, index, true);
+          });
+          refreshStaticRef.current(); // Force Static component to re-render with the updated history.
+        } catch (error) {
+          historyManagerRef.current.loadHistory(previousHistory);
+          throw error;
+        }
 
-        // Restore directories from the resumed session
+        setQuittingMessages(null);
+
+        // Restore directories last so failed UI restoration cannot leave the
+        // workspace partially switched to the resumed session.
         if (
           resumedData.conversation.directories &&
           resumedData.conversation.directories.length > 0
@@ -79,12 +86,6 @@ export function useSessionResume({
           // but filter out ones that no longer exist
           workspaceContext.addDirectories(resumedData.conversation.directories);
         }
-      } catch (error) {
-        coreEvents.emitFeedback(
-          'error',
-          'Failed to resume session. Please try again.',
-          error,
-        );
       } finally {
         setIsResuming(false);
       }
@@ -110,7 +111,13 @@ export function useSessionResume({
         historyData.uiHistory,
         convertSessionToClientHistory(resumedSessionData.conversation.messages),
         resumedSessionData,
-      );
+      ).catch((error: unknown) => {
+        coreEvents.emitFeedback(
+          'error',
+          'Failed to resume session. Please try again.',
+          error,
+        );
+      });
     }
   }, [resumedSessionData, isM31aClientInitialized, loadHistoryForResume]);
 

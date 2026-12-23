@@ -12,6 +12,7 @@ import {
   type ConversationRecord,
   type MessageRecord,
   CoreToolCallStatus,
+  ExternalImportRegistry,
   importOpenCodeSession,
   loadConversationRecord,
 } from '@m31a/core';
@@ -116,6 +117,46 @@ describe('useSessionBrowser', () => {
     expect(mockOnLoadHistory).toHaveBeenCalled();
   });
 
+  it('keeps the browser and previous session active when native restoration fails', async () => {
+    const mockConversation: ConversationRecord = {
+      sessionId: 'target-session-456',
+      messages: [{ type: 'user', content: 'Hello' } as MessageRecord],
+    } as ConversationRecord;
+    const mockSession = {
+      id: MOCKED_SESSION_ID,
+      fileName: 'session-target.json',
+    } as SessionInfo;
+    vi.mocked(loadConversationRecord).mockResolvedValue(mockConversation);
+    mockOnLoadHistory.mockRejectedValueOnce(new Error('restore failed'));
+
+    const { result } = await renderHook(() =>
+      useSessionBrowser(mockConfig, mockOnLoadHistory),
+    );
+    await act(async () => {
+      result.current.openSessionBrowser();
+    });
+
+    await act(async () => {
+      await result.current.handleResumeSession(mockSession);
+    });
+
+    expect(result.current.isSessionBrowserOpen).toBe(true);
+    expect(mockConfig.setSessionId).toHaveBeenNthCalledWith(
+      1,
+      'target-session-456',
+    );
+    expect(mockConfig.setSessionId).toHaveBeenNthCalledWith(
+      2,
+      MOCKED_CURRENT_SESSION_ID,
+    );
+    expect(uiTelemetryService.hydrate).not.toHaveBeenCalled();
+    expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
+      'error',
+      'Error resuming session:',
+      expect.any(Error),
+    );
+  });
+
   it('should handle file read error', async () => {
     const MOCKED_FILENAME = 'session-2025-01-01-test-session-123.json';
     const mockSession = {
@@ -164,6 +205,102 @@ describe('useSessionBrowser', () => {
       expect.any(Error),
     );
     expect(result.current.isSessionBrowserOpen).toBe(false);
+  });
+
+  it('preserves active state and skips continuation effects when external restoration fails', async () => {
+    const mockTranscript = {
+      provider: 'opencode' as const,
+      parserVersion: '1.0.0',
+      providerVersion: '2.4.6',
+      session: {
+        provider: 'opencode' as const,
+        externalSessionId: 'ses_hook_ext_failure',
+        sourceInstance: 'cli:/usr/bin/opencode',
+        title: 'Failed restore test',
+        projectDirectory: '/tmp/external-project',
+        createdAt: '2026-12-08T10:00:00.000Z',
+        updatedAt: '2026-12-08T10:05:00.000Z',
+        discoveryScope: 'global' as const,
+        sourceFingerprint: 'fp-hook-failure',
+      },
+      messages: [],
+      snapshotTakenAt: '2026-12-08T10:06:00.000Z',
+      snapshotIsActive: false,
+      hasInterruptedTurn: true,
+      sourceFingerprint: 'fp-hook-failure',
+      warnings: [],
+      transcriptCompleteness: 'complete' as const,
+      inboxState: 'empty' as const,
+      pendingInboxItems: [],
+    };
+    const resumedSessionData = {
+      conversation: {
+        sessionId: 'imported-session',
+        projectHash: 'project-hash',
+        startTime: '2026-12-08T10:00:00.000Z',
+        lastUpdated: '2026-12-08T10:05:00.000Z',
+        messages: [],
+      },
+      filePath: '/tmp/imported-session.jsonl',
+    };
+    const addDirectories = vi.fn();
+    let activeSessionId = MOCKED_CURRENT_SESSION_ID;
+    const setSessionId = vi.fn((sessionId: string) => {
+      activeSessionId = sessionId;
+    });
+    const extConfig = {
+      storage: { getProjectTempDir: vi.fn().mockReturnValue('/tmp') },
+      setSessionId,
+      getSessionId: vi.fn(() => activeSessionId),
+      getWorkspaceContext: vi.fn().mockReturnValue({ addDirectories }),
+      getOpenCodeDiscoveryService: vi.fn().mockReturnValue({
+        fetchNormalizedTranscript: vi.fn().mockResolvedValue(mockTranscript),
+      }),
+    } as unknown as Config;
+    const onTriggerContinuation = vi.fn();
+    const markContinued = vi
+      .spyOn(ExternalImportRegistry.prototype, 'markContinued')
+      .mockResolvedValue(undefined);
+    vi.mocked(importOpenCodeSession).mockResolvedValueOnce({
+      action: 'created',
+      resumedSessionData,
+      assessmentError: undefined,
+      readyForContinuation: true,
+      readiness: {
+        ready: true,
+        status: 'ready',
+        reasons: [],
+        transcriptCompleteness: 'complete',
+        inboxState: 'empty',
+      },
+      activeClientHistory: [],
+      continuationPrompt: 'Continue the imported task',
+      projectDirectory: '/tmp/external-project',
+    } as Awaited<ReturnType<typeof importOpenCodeSession>>);
+    mockOnLoadHistory.mockRejectedValueOnce(new Error('restore failed'));
+
+    const { result } = await renderHook(() =>
+      useSessionBrowser(extConfig, mockOnLoadHistory, onTriggerContinuation),
+    );
+    await act(async () => {
+      result.current.openSessionBrowser('external');
+    });
+
+    await expect(
+      act(async () => {
+        await result.current.handleContinueExternalSession(
+          mockTranscript.session,
+          '/tmp/external-project',
+        );
+      }),
+    ).rejects.toThrow('restore failed');
+
+    expect(result.current.isSessionBrowserOpen).toBe(true);
+    expect(activeSessionId).toBe(MOCKED_CURRENT_SESSION_ID);
+    expect(uiTelemetryService.hydrate).not.toHaveBeenCalled();
+    expect(addDirectories).not.toHaveBeenCalled();
+    expect(markContinued).not.toHaveBeenCalled();
+    expect(onTriggerContinuation).not.toHaveBeenCalled();
   });
 
   it('should continue an external OpenCode session, hydrate telemetry, load history, and trigger continuation', async () => {

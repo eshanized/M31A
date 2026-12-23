@@ -78,11 +78,6 @@ export const useSessionBrowser = (
             );
           }
 
-          // Use the old session's ID to continue it.
-          const existingSessionId = conversation.sessionId;
-          config.setSessionId(existingSessionId);
-          uiTelemetryService.hydrate(conversation);
-
           const resumedSessionData = {
             conversation,
             filePath: originalFilePath,
@@ -94,11 +89,22 @@ export const useSessionBrowser = (
             conversation.messages,
             conversation.assistantAttempts,
           );
-          await onLoadHistory(
-            historyData.uiHistory,
-            convertSessionToClientHistory(conversation.messages),
-            resumedSessionData,
-          );
+          const previousSessionId = config.getSessionId();
+          try {
+            // The client uses the resumed session identity while rebuilding its
+            // recording context; roll it back if restoration does not complete.
+            config.setSessionId(conversation.sessionId);
+            await onLoadHistory(
+              historyData.uiHistory,
+              convertSessionToClientHistory(conversation.messages),
+              resumedSessionData,
+            );
+          } catch (error) {
+            config.setSessionId(previousSessionId);
+            throw error;
+          }
+
+          uiTelemetryService.hydrate(conversation);
           setIsSessionBrowserOpen(false);
         } catch (error) {
           // Keep the browser and its current selection available so the user
@@ -140,22 +146,29 @@ export const useSessionBrowser = (
           projectDirectory,
         } = importResult;
 
-        config.setSessionId(resumedSessionData.conversation.sessionId);
-        uiTelemetryService.hydrate(resumedSessionData.conversation);
-
-        if (projectDirectory) {
-          config.getWorkspaceContext?.().addDirectories([projectDirectory]);
-        }
-
         const historyData = convertSessionToHistoryFormats(
           resumedSessionData.conversation.messages,
           resumedSessionData.conversation.assistantAttempts,
         );
-        await onLoadHistory(
-          historyData.uiHistory,
-          activeClientHistory,
-          resumedSessionData,
-        );
+        const previousSessionId = config.getSessionId();
+        try {
+          config.setSessionId(resumedSessionData.conversation.sessionId);
+          await onLoadHistory(
+            historyData.uiHistory,
+            activeClientHistory,
+            resumedSessionData,
+          );
+        } catch (error) {
+          config.setSessionId(previousSessionId);
+          throw error;
+        }
+
+        // Commit telemetry and workspace state only after client and UI history
+        // restoration have succeeded.
+        uiTelemetryService.hydrate(resumedSessionData.conversation);
+        if (projectDirectory) {
+          config.getWorkspaceContext?.().addDirectories([projectDirectory]);
+        }
 
         const registry = new ExternalImportRegistry();
         if (readyForContinuation) {
