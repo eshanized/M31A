@@ -100,6 +100,13 @@ function main() {
     `[SKIP] Ignored ${newTests.length} tests with insufficient history.`,
   );
 
+  if (trustworthyTests.length === 0) {
+    // Fail closed: selecting no trustworthy evals is an error, not a pass.
+    // Callers must not turn an empty pattern into a green check.
+    console.error('[ERROR] No trustworthy tests found for model.');
+    process.exit(1);
+  }
+
   // Output the list of names as a regex-friendly pattern for vitest -t
   const pattern = trustworthyTests.map((name) => escapeRegex(name)).join('|');
 

@@ -46,7 +46,7 @@ describe('ACP telemetry', () => {
     });
 
     const telemetryPath = join(rig.homeDir!, 'telemetry.log');
-    const bundlePath = join(import.meta.dirname, '..', 'bundle/m31a.js');
+    const bundlePath = join(import.meta.dirname, '..', '..', 'bundle/m31a.js');
 
     child = spawn(
       'node',

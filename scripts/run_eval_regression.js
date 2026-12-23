@@ -20,6 +20,7 @@ async function main() {
 
   let combinedReport = '';
   let hasRegression = false;
+  let sawAnyReport = false;
 
   console.log(
     `[INFO] Starting evaluation orchestration for models: ${models.join(', ')}`,
@@ -40,9 +41,10 @@ async function main() {
       ).trim();
 
       if (!output) {
-        console.log(
-          `[INFO] No trustworthy tests found for ${model}. Skipping.`,
-        );
+        // Fail closed: no trustworthy evals selected for a model means
+        // nothing was verified for that model.
+        console.error(`[ERROR] No trustworthy tests found for ${model}.`);
+        hasRegression = true;
         continue;
       }
 
@@ -60,6 +62,7 @@ async function main() {
       }).trim();
 
       if (report) {
+        sawAnyReport = true;
         if (combinedReport) {
           combinedReport += '\n\n---\n\n';
         }
@@ -70,6 +73,10 @@ async function main() {
         if (report.includes('Action Required')) {
           hasRegression = true;
         }
+      } else {
+        // Fail closed: a model that ran no comparison produced no evidence.
+        console.error(`[ERROR] No eval report produced for ${model}.`);
+        hasRegression = true;
       }
     } catch (error) {
       console.error(`[ERROR] Error processing model ${model}:`, error.message);
@@ -84,6 +91,13 @@ async function main() {
     console.log(
       '\n[OK] Final Markdown report saved to eval_regression_report.md',
     );
+  }
+
+  if (!sawAnyReport) {
+    console.error(
+      '[ERROR] No model produced an eval report; nothing was verified.',
+    );
+    hasRegression = true;
   }
 
   // Exit with non-zero status when confirmed regressions are detected

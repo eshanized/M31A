@@ -515,7 +515,10 @@ class WebFetchToolInvocation extends BaseToolInvocation<
       ) {
         return true;
       }
-      return await waitForSignal(isPrivateIp(urlStr), signal);
+      return await waitForSignal(
+        lookupPrivateIpSingleFlight(hostname, urlStr),
+        signal,
+      );
     } catch (error) {
       if (signal.aborted) {
         throw signal.reason ?? error;
@@ -1451,6 +1454,25 @@ Response: ${rawResponseText}`,
 /**
  * Implementation of the WebFetch tool logic
  */
+const inFlightHostLookups = new Map<string, Promise<boolean>>();
+
+function lookupPrivateIpSingleFlight(
+  hostname: string,
+  urlStr: string,
+): Promise<boolean> {
+  const existing = inFlightHostLookups.get(hostname);
+  if (existing) {
+    return existing;
+  }
+  const pending = isPrivateIp(urlStr).finally(() => {
+    if (inFlightHostLookups.get(hostname) === pending) {
+      inFlightHostLookups.delete(hostname);
+    }
+  });
+  inFlightHostLookups.set(hostname, pending);
+  return pending;
+}
+
 export class WebFetchTool extends BaseDeclarativeTool<
   WebFetchToolParams,
   ToolResult

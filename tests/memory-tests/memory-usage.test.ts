@@ -37,6 +37,9 @@ describe('Memory Usage Tests', () => {
       gcCycles: 3,
       gcDelayMs: 100,
       sampleCount: 3,
+      // All scenarios have committed baselines; a missing baseline or
+      // missing telemetry must fail instead of passing silently.
+      requireBaselines: true,
     });
   });
 
@@ -233,6 +236,11 @@ describe('Memory Usage Tests', () => {
       rig = new TestRig();
       rig.setup('memory-large-chat', {
         fakeResponsesPath: sharedActiveResponsesPath,
+        fakeResponsesNonStrict: true,
+        // Disable all tools to prevent the model from emitting tool calls that
+        // would fail in the test environment (the session contains many
+        // list_directory/read_file/run_shell_command calls).
+        settings: { tools: { core: [] } },
       });
 
       const result = await harness.runScenario(
@@ -263,6 +271,7 @@ describe('Memory Usage Tests', () => {
       rig = new TestRig();
       rig.setup('memory-resume-large-chat', {
         fakeResponsesPath: sharedResumeResponsesPath,
+        fakeResponsesNonStrict: true,
       });
 
       const result = await harness.runScenario(
@@ -310,6 +319,7 @@ describe('Memory Usage Tests', () => {
       rig = new TestRig();
       rig.setup('memory-resume-large-chat-msgs', {
         fakeResponsesPath: sharedResumeResponsesPath,
+        fakeResponsesNonStrict: true,
       });
 
       const result = await harness.runScenario(
@@ -367,6 +377,69 @@ async function generateSharedLargeChatData(tempDir: string) {
   const messages = session.messages;
 
   copyFileSync(sourceSessionPath, historyPath);
+
+  // Valid state_snapshot XML for compression Phase 2 (summarization)
+  // Must contain all REQUIRED_STATE_SNAPSHOT_SECTIONS: overall_goal, active_constraints,
+  // key_knowledge, artifact_trail, file_system_state, recent_actions, task_state
+  const validStateSnapshot = `<state_snapshot>
+<overall_goal>Implement Agent Teams feature</overall_goal>
+<active_constraints>Follow TASK-01.md and agent-teams.md specs; maintain Apache-2.0 headers; use zod for validation</active_constraints>
+<key_knowledge>Agent Teams are collections of sub-agents with TEAM.md orchestration; teams live in .m31a/teams/&lt;name&gt;/; agents also registered in global AgentRegistry</key_knowledge>
+<artifact_trail>Created types.ts, teamLoader.ts, teamRegistry.ts; added unit tests</artifact_trail>
+<file_system_state>packages/core/src/agents/ modified</file_system_state>
+<recent_actions>Researched agent loading; created TeamDefinition interface; implemented teamLoader and teamRegistry</recent_actions>
+<task_state>Implementation in progress; unit tests pending</task_state>
+</state_snapshot>`;
+
+  // Compression phases use generateContentStream, even though they consume
+  // the complete result as JSON/sentinel text.
+  const compressionSummarizationResponse = {
+    method: 'generateContentStream',
+    response: [
+      {
+        candidates: [
+          {
+            content: {
+              parts: [{ text: validStateSnapshot }],
+              role: 'model',
+            },
+            finishReason: 'STOP',
+            index: 0,
+          },
+        ],
+        usageMetadata: {
+          promptTokenCount: 100,
+          candidatesTokenCount: 100,
+          totalTokenCount: 200,
+        },
+      },
+    ],
+  };
+
+  // Compression Phase 3: Verification. The sentinel must be returned through
+  // the same streaming method as Phase 2.
+  const compressionVerificationResponse = {
+    method: 'generateContentStream',
+    response: [
+      {
+        candidates: [
+          {
+            content: {
+              parts: [{ text: 'VERIFIED_NO_CHANGES' }],
+              role: 'model',
+            },
+            finishReason: 'STOP',
+            index: 0,
+          },
+        ],
+        usageMetadata: {
+          promptTokenCount: 100,
+          candidatesTokenCount: 10,
+          totalTokenCount: 110,
+        },
+      },
+    ],
+  };
 
   // Generate fake responses for active chat
   const promptsList: string[] = [];
@@ -465,6 +538,14 @@ async function generateSharedLargeChatData(tempDir: string) {
       i = j - 1;
     }
   }
+
+  // Append compression phase responses for active chat (large-chat test triggers compression)
+  activeResponsesStream.write(
+    JSON.stringify(compressionSummarizationResponse) + '\n',
+  );
+  activeResponsesStream.write(
+    JSON.stringify(compressionVerificationResponse) + '\n',
+  );
   activeResponsesStream.end();
 
   // Generate responses for resumed chat
@@ -501,6 +582,14 @@ async function generateSharedLargeChatData(tempDir: string) {
     );
     resumeResponsesStream.write(JSON.stringify(summaryResponse) + '\n');
   }
+
+  // Append compression phase responses for resumed chat (resume tests also trigger compression)
+  resumeResponsesStream.write(
+    JSON.stringify(compressionSummarizationResponse) + '\n',
+  );
+  resumeResponsesStream.write(
+    JSON.stringify(compressionVerificationResponse) + '\n',
+  );
   resumeResponsesStream.end();
 
   // Wait for streams to finish

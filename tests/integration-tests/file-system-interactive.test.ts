@@ -1,7 +1,7 @@
 import { expect, describe, it, beforeEach, afterEach } from 'vitest';
-import { TestRig, skipFlaky } from './test-helper.js';
+import { TestRig, skipFlaky, hasLiveApiKey } from './test-helper.js';
 
-describe.skipIf(skipFlaky)('Interactive file system', () => {
+describe.skipIf(skipFlaky || !hasLiveApiKey)('Interactive file system', () => {
   let rig: TestRig;
 
   beforeEach(() => {

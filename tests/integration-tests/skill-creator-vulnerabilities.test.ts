@@ -61,7 +61,7 @@ describe('skill-creator scripts security and bug fixes', () => {
     );
 
     expect(result.stderr).toContain(
-      'Error: Skill name cannot contain path separators',
+      '[ERROR] Skill name cannot contain path separators',
     );
     const traversalDir = path.join(path.dirname(tempDir), 'traversal-success');
     expect(fs.existsSync(traversalDir)).toBe(false);
@@ -75,7 +75,7 @@ describe('skill-creator scripts security and bug fixes', () => {
       encoding: 'utf8',
     });
 
-    expect(result.stderr).toContain('Error: Path traversal detected');
+    expect(result.stderr).toContain('[ERROR] Path traversal detected');
   });
 
   it('should not crash on empty description in validate_skill.cjs', async () => {

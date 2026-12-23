@@ -125,27 +125,31 @@ function findMismatchedContent(
   return contents.filter((c) => contentExists(result, c) !== shouldExist);
 }
 
-function logContentWarning(
+function contentMismatchError(
   problematicContent: (string | RegExp)[],
   isMissing: boolean,
   originalContent: string | (string | RegExp)[] | null | undefined,
   result: string,
-) {
+  testName: string,
+): Error {
   const message = isMissing
     ? 'LLM did not include expected content in response'
     : 'LLM included forbidden content in response';
-
-  console.warn(
-    `Warning: ${message}: ${problematicContent.join(', ')}.`,
-    'This is not ideal but not a test failure.',
-  );
-
   const label = isMissing ? 'Expected content' : 'Forbidden content';
-  console.warn(`${label}:`, originalContent);
-  console.warn('Actual output:', result);
+  return new Error(
+    `${testName ? `[${testName}] ` : ''}${message}: ${problematicContent.join(', ')}.\n` +
+      `${label}: ${JSON.stringify(originalContent)}\n` +
+      `Actual output:\n${result}`,
+  );
 }
 
-// Helper to check model output and warn about unexpected content
+/**
+ * Assert model output contains/forbids the expected content.
+ *
+ * Fails closed: a mismatch throws instead of only warning, so callers that
+ * ignore the return value cannot silently pass on missing expected output.
+ * Returns `true` when all checks pass (kept for callers that assert on it).
+ */
 export function checkModelOutputContent(
   result: string,
   {
@@ -158,33 +162,37 @@ export function checkModelOutputContent(
     forbiddenContent?: string | (string | RegExp)[] | null;
   } = {},
 ): boolean {
-  let isValid = true;
-
-  // If expectedContent is provided, check for it and warn if missing
   if (expectedContent) {
     const missingContent = findMismatchedContent(result, expectedContent, true);
-
     if (missingContent.length > 0) {
-      logContentWarning(missingContent, true, expectedContent, result);
-      isValid = false;
+      throw contentMismatchError(
+        missingContent,
+        true,
+        expectedContent,
+        result,
+        testName,
+      );
     }
   }
 
-  // If forbiddenContent is provided, check for it and warn if present
   if (forbiddenContent) {
     const foundContent = findMismatchedContent(result, forbiddenContent, false);
-
     if (foundContent.length > 0) {
-      logContentWarning(foundContent, false, forbiddenContent, result);
-      isValid = false;
+      throw contentMismatchError(
+        foundContent,
+        false,
+        forbiddenContent,
+        result,
+        testName,
+      );
     }
   }
 
-  if (isValid && env['VERBOSE'] === 'true') {
+  if (env['VERBOSE'] === 'true') {
     console.log(`${testName}: Model output content checked successfully.`);
   }
 
-  return isValid;
+  return true;
 }
 
 export interface MetricDataPoint {
@@ -675,8 +683,17 @@ export class TestRig {
       }
     }
 
+    const defaultAuthEnv: Record<string, string> =
+      this.fakeResponsesPath &&
+      process.env['REGENERATE_MODEL_GOLDENS'] !== 'true' &&
+      !cleanEnv['NVIDIA_API_KEY'] &&
+      (!extraEnv || !('NVIDIA_API_KEY' in extraEnv))
+        ? { NVIDIA_API_KEY: 'fake-test-key' }
+        : {};
+
     return {
       ...cleanEnv,
+      ...defaultAuthEnv,
       M31A_HOME: this.homeDir!,
       M31A_PTY_INFO: 'child_process',
       M31A_FORCE_FILE_STORAGE: 'true',
@@ -1275,7 +1292,9 @@ export class TestRig {
                     toolRequest: {
                       name: bodyMatch[1],
                       args: obj.attributes.function_args || '{}',
-                      success: obj.attributes.success !== false,
+                      // Fail closed: a missing/non-true success attribute is
+                      // not a successful tool call.
+                      success: obj.attributes.success === true,
                       duration_ms: obj.attributes.duration_ms || 0,
                       prompt_id: obj.attributes.prompt_id,
                     },
@@ -1290,7 +1309,7 @@ export class TestRig {
                   toolRequest: {
                     name: obj.attributes.function_name,
                     args: obj.attributes.function_args,
-                    success: obj.attributes.success,
+                    success: obj.attributes.success === true,
                     duration_ms: obj.attributes.duration_ms,
                     prompt_id: obj.attributes.prompt_id,
                   },
@@ -1490,49 +1509,56 @@ export class TestRig {
   } {
     const snapshots = this._getMemorySnapshots();
     if (snapshots.length === 0) {
-      return {
-        timestamp: Date.now(),
-        heapUsed: 0,
-        heapTotal: 0,
-        rss: 0,
-        external: 0,
-      };
+      // Fail closed: missing telemetry is not zero memory usage. Callers
+      // that legitimately snapshot before the child runs must handle the
+      // empty case explicitly instead of treating it as a measurement.
+      throw new Error(
+        'No memory telemetry snapshots found; memory measurement is unavailable ' +
+          '(missing telemetry must not be reported as zero usage).',
+      );
     }
 
-    if (strategy === 'last') {
-      const last = snapshots[snapshots.length - 1];
-      return {
-        timestamp: last.timestamp,
-        heapUsed: last.heapUsed,
-        heapTotal: last.heapTotal,
-        rss: last.rss,
-        external: last.external,
-      };
-    }
-
-    // Find the snapshot with the highest RSS
-    let peak = snapshots[0];
-    for (const snapshot of snapshots) {
-      if (snapshot.rss > peak.rss) {
-        peak = snapshot;
-      }
-    }
-
-    // Fallback: if we didn't find any RSS but found heap, use the max heap
-    if (peak.rss === 0) {
+    let selected =
+      strategy === 'last' ? snapshots[snapshots.length - 1] : snapshots[0];
+    if (strategy !== 'last') {
+      // Find the snapshot with the highest RSS
       for (const snapshot of snapshots) {
-        if (snapshot.heapUsed > peak.heapUsed) {
-          peak = snapshot;
+        if (snapshot.rss > selected.rss) {
+          selected = snapshot;
+        }
+      }
+
+      // Fallback: if we didn't find any RSS but found heap, use the max heap
+      if (selected.rss === 0) {
+        for (const snapshot of snapshots) {
+          if (snapshot.heapUsed > selected.heapUsed) {
+            selected = snapshot;
+          }
         }
       }
     }
 
+    // Telemetry datapoints are bucketed by exact start time, so the
+    // selected bucket can be partial (e.g. only rss was recorded in that
+    // batch) while an adjacent bucket carries the heap measurement. Fall
+    // back to the largest-heap bucket instead of reporting heapUsed=0 for
+    // a child that did report memory usage.
+    if (selected.heapUsed === 0) {
+      let maxHeap = selected;
+      for (const snapshot of snapshots) {
+        if (snapshot.heapUsed > maxHeap.heapUsed) {
+          maxHeap = snapshot;
+        }
+      }
+      selected = maxHeap;
+    }
+
     return {
-      timestamp: peak.timestamp,
-      heapUsed: peak.heapUsed,
-      heapTotal: peak.heapTotal,
-      rss: peak.rss,
-      external: peak.external,
+      timestamp: selected.timestamp,
+      heapUsed: selected.heapUsed,
+      heapTotal: selected.heapTotal,
+      rss: selected.rss,
+      external: selected.external,
     };
   }
 

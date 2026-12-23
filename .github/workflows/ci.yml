@@ -147,6 +147,131 @@ jobs:
           path: 'packages/*/junit.xml'
           if-no-files-found: 'ignore'
 
+  # INFORMATIONAL: root integration suite (tests/integration-tests). Runs on
+  # every push/PR so results are visible, but the suite is not yet green in
+  # CI (72 pre-existing failures on its first CI run — output-format
+  # expectation drift, browser-agent environment assumptions — none caused
+  # by the #169 changes). Promote to the required gate once it passes here.
+  root-integration:
+    name: 'Root Integration Tests (informational)'
+    runs-on: 'ubuntu-latest'
+    continue-on-error: true
+    timeout-minutes: 90
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # ratchet:actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: 'Set up Node.js'
+        uses: 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' # ratchet:actions/setup-node@v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: 'Install dependencies'
+        run: 'npm ci'
+
+      - name: 'Build and bundle'
+        run: 'npm run build && npm run bundle'
+
+      - name: 'Run root integration suite'
+        env:
+          NO_COLOR: 'true'
+          M31A_TRUST_WORKSPACE: 'true'
+        run: 'npm run test:integration:sandbox:none'
+
+  # INFORMATIONAL: memory benchmarks (tests/memory-tests). Runs on every
+  # push/PR so regressions are visible, but heap baselines vary on shared
+  # runners, so failures do not block the gate.
+  memory-suite:
+    name: 'Memory Benchmarks (informational)'
+    runs-on: 'ubuntu-latest'
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # ratchet:actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: 'Set up Node.js'
+        uses: 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' # ratchet:actions/setup-node@v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: 'Install dependencies'
+        run: 'npm ci'
+
+      - name: 'Build and bundle'
+        run: 'npm run build && npm run bundle'
+
+      - name: 'Run memory suite'
+        env:
+          NO_COLOR: 'true'
+          M31A_TRUST_WORKSPACE: 'true'
+        run: 'npm run test:memory'
+
+  # INFORMATIONAL: ALWAYS_PASSES behavioral evals against a live model.
+  # Scheduled/manual only (needs the NVIDIA_API_KEY secret, unavailable on
+  # fork PRs) and non-blocking because live-model behavior is
+  # nondeterministic. Provider outages inside evals report as skipped,
+  # never as passes.
+  behavioral-evals:
+    name: 'Behavioral Evals ALWAYS_PASSES (informational)'
+    if: "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
+    runs-on: 'ubuntu-latest'
+    continue-on-error: true
+    timeout-minutes: 120
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # ratchet:actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: 'Set up Node.js'
+        uses: 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' # ratchet:actions/setup-node@v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: 'Install dependencies'
+        run: 'npm ci'
+
+      - name: 'Build and bundle'
+        run: 'npm run build && npm run bundle'
+
+      - name: 'Check eval API key'
+        id: 'apikey'
+        env:
+          NVIDIA_API_KEY: '${{ secrets.NVIDIA_API_KEY }}'
+        run: |
+          if [[ -z "${NVIDIA_API_KEY}" ]]; then
+            echo "::warning::NVIDIA_API_KEY secret is not set; behavioral evals were not run (informational job)."
+            echo "present=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "present=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: 'Run ALWAYS_PASSES behavioral evals'
+        if: "steps.apikey.outputs.present == 'true'"
+        env:
+          NO_COLOR: 'true'
+          M31A_TRUST_WORKSPACE: 'true'
+          NVIDIA_API_KEY: '${{ secrets.NVIDIA_API_KEY }}'
+        run: 'npm run test:always_passing_evals'
+
+      - name: 'Upload eval report'
+        if: "${{ always() && steps.apikey.outputs.present == 'true' }}"
+        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2
+        with:
+          name: 'eval-report'
+          path: 'tests/evals/logs/report.json'
+          if-no-files-found: 'ignore'
+
+  # INFORMATIONAL: macOS smoke test. macOS runners are frequently cancelled
+  # before assignment, so this must not block the gate.
   test_macos:
     name: 'Smoke Test (macOS)'
     runs-on: 'macos-latest'
@@ -263,8 +388,11 @@ jobs:
       - name: 'Measure bundle cold --version startup'
         run: 'node -e "const { execFileSync } = require(\"node:child_process\"); const t0 = performance.now(); execFileSync(process.execPath, [\"./bundle/m31a.js\", \"--version\"]); console.log(\"bundle --version ms:\", (performance.now() - t0).toFixed(1));"'
 
+  # INFORMATIONAL: full E2E perf suite. Scheduled/manual only and
+  # non-blocking (benchmarks on shared runners are noisy); the required
+  # perf signal is the perf-regression job above.
   perf-suite:
-    name: 'Full E2E Performance & Memory Benchmarks'
+    name: 'Full E2E Performance & Memory Benchmarks (informational)'
     if: "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
     runs-on: 'ubuntu-latest'
     continue-on-error: true
@@ -340,6 +468,9 @@ jobs:
           npm run validate
           npm run test:ci
 
+  # REQUIRED gate: every job listed here must succeed. Informational jobs
+  # (root-integration, memory-suite, behavioral-evals, perf-suite,
+  # test_macos) are intentionally absent — they run visibly but do not block.
   ci:
     name: 'CI Gate'
     if: '${{ always() }}'
@@ -348,7 +479,6 @@ jobs:
       - 'test'
       - 'integrations'
       - 'perf-regression'
-      - 'test_macos'
       - 'test_windows_sandbox'
     runs-on: 'ubuntu-latest'
     steps:

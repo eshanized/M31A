@@ -100,9 +100,9 @@ describe('JSON output', () => {
     expect(payload.error.type).toBe('Error');
     expect(payload.error.code).toBe(ExitCodes.FATAL_AUTHENTICATION_ERROR);
     expect(payload.error.message).toContain(
-      "enforced authentication type is 'm31a-api-key'",
+      "enforced authentication type is 'nvidia-nim'",
     );
-    expect(payload.error.message).toContain("current type is 'oauth-personal'");
+    expect(payload.error.message).toContain("current type is 'invalid-auth'");
     expect(payload).toHaveProperty('session_id');
     expect(typeof payload.session_id).toBe('string');
     expect(payload.session_id).not.toBe('');
