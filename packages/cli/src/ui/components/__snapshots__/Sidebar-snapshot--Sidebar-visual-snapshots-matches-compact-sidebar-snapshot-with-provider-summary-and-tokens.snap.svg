@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="173" viewBox="0 0 920 173">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="920" height="173" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="2" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="36" y="2" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">M31A</text>
+    <text x="180" y="2" fill="#5ec488" textLength="99" lengthAdjust="spacingAndGlyphs">NIM · key </text>
+    <text x="0" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="19" fill="#383d3b" textLength="261" lengthAdjust="spacingAndGlyphs">─────────────────────────────</text>
+    <text x="0" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="36" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">workspace:</text>
+    <text x="153" y="36" fill="#edf2ee" textLength="126" lengthAdjust="spacingAndGlyphs">/home/.../M31A</text>
+    <text x="0" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="53" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/mode…</text>
+    <text x="81" y="53" fill="#edf2ee" textLength="198" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-ult…</text>
+    <text x="0" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="70" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">context:</text>
+    <text x="153" y="70" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">4.2k / 1m (0%)</text>
+    <text x="0" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">tokens:</text>
+    <text x="180" y="87" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs">4.2k tokens</text>
+    <text x="0" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="104" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">session:</text>
+    <text x="207" y="104" fill="#edf2ee" textLength="72" lengthAdjust="spacingAndGlyphs">12345678</text>
+    <text x="0" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="121" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">think:</text>
+    <text x="216" y="121" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">650 tok</text>
+    <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="138" fill="#8d9893" textLength="45" lengthAdjust="spacingAndGlyphs">keys:</text>
+    <text x="99" y="138" fill="#5ec488" textLength="180" lengthAdjust="spacingAndGlyphs">NIM  · OpenRouter </text>
+  </g>
+</svg>

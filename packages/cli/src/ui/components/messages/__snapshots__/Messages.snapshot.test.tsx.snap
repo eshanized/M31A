@@ -1,0 +1,71 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Message & Tool visual SVG snapshots > matches DiffRenderer snapshot 1`] = `
+"10   export const Sidebar = () => {
+11 -   const compact = false;
+11 +   const compact = terminalHeight < 22;
+12 +   const showLabels = width >= 24;
+13     return null;
+14   };"
+`;
+
+exports[`Message & Tool visual SVG snapshots > matches ErrorMessage, WarningMessage, InfoMessage, and HintMessage snapshots 1`] = `
+" Failed to connect to MCP server 'jira' (timeout).
+"
+`;
+
+exports[`Message & Tool visual SVG snapshots > matches ErrorMessage, WarningMessage, InfoMessage, and HintMessage snapshots 3`] = `
+"
+ Active provider API key is missing; run /auth."
+`;
+
+exports[`Message & Tool visual SVG snapshots > matches ErrorMessage, WarningMessage, InfoMessage, and HintMessage snapshots 5`] = `
+"
+ Saved 12 visual snapshot baselines."
+`;
+
+exports[`Message & Tool visual SVG snapshots > matches ErrorMessage, WarningMessage, InfoMessage, and HintMessage snapshots 7`] = `
+"▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+  Steering Hint: Tip: Press Alt+S to toggle the sidebar.                   
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀"
+`;
+
+exports[`Message & Tool visual SVG snapshots > matches M31aMessage markdown (heading, list, code block, table) snapshot 1`] = `
+" Snapshot Summary
+
+   - Sidebar: full, compact, narrow, short
+   - Dialogs: model, agent, theme, auth
+
+   1 await expect(renderResult).toMatchSvgSnapshot();
+
+  ┌─────────┬─────────┐
+  │ Area    │ Status  │
+  ├─────────┼─────────┤
+  │ Sidebar │ Covered │
+  │ MCP     │ Covered │
+  └─────────┴─────────┘"
+`;
+
+exports[`Message & Tool visual SVG snapshots > matches SubagentProgressDisplay snapshot 1`] = `
+"Running subagent codebase_investigator...
+
+  read_file src/ui/components/Sidebar.tsx
+  Checking responsive width handling in Sidebar."
+`;
+
+exports[`Message & Tool visual SVG snapshots > matches TodoTray checklist snapshot 1`] = `
+"────────────────────────────────────────────────────────────────────────
+ Todo  1/3 completed (Ctrl+T to toggle)
+
+  Audit UI architecture
+  Add SVG snapshots
+  Run typecheck and lint"
+`;
+
+exports[`Message & Tool visual SVG snapshots > matches UserMessage snapshot 1`] = `
+"▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+┃  Audit all UI components and add deterministic visual snapshots.         
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀"
+`;
+
+exports[`Message & Tool visual SVG snapshots > matches streaming M31aMessage pending snapshot 1`] = `" Inspecting generated SVG snapshots for color and truncation fidelity..."`;

@@ -1,0 +1,148 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<App /> shell visual snapshots > matches application shutdown snapshot 1`] = `
+"
+ Session saved. Goodbye!
+"
+`;
+
+exports[`<App /> shell visual snapshots > matches default alternate-buffer startup screen with full Sidebar 1`] = `
+"                                                                                │  M31A          NIM · key 
+                                                                                │ ───────────────────────────
+                                                                                │ workspace
+                                                                                │ /home/dev/workspace/M31A
+                                                                                │ branch               master
+                                                                                │
+                                                                                │ /model
+                                                                                │ nvidia/nemotron-3-ultra-55…
+                                                                                │ context      2.4k / 1m (0%)
+                                                                                │
+                                                                                │  1 M31A.md file
+  M31A v1.2.3  ·  What can I help you build today?                             │
+                                                                                │
+  Act   Auto-Edit   Plan                                   Shift+Tab switch  │
+                                                                                │
+                                                                                │
+                                                                                │
+                                                                                │
+                                                                                │
+                                                                                │
+                                                                                │
+                                                                                │
+                                                                                │
+                                                                                │
+                                                                                │
+                                                                                │ ───────────────────────────
+> Ask M31A anything...                                                          │ turns: 0         Alt+S hide
+"
+`;
+
+exports[`<App /> shell visual snapshots > matches inline buffer with conversation history and compact Sidebar 1`] = `
+"
+                                                                      │  M31A          NIM · key 
+                                                                      │ ───────────────────────────
+                                                                      │ workspace:   /home/.../M31A
+                                                                      │ branch:              master
+                                                                      │ /mode… nvidia/nemotron-3-u…
+> Ask M31A anything...                                                │ context:     2.4k / 1m (0%)"
+`;
+
+exports[`<App /> shell visual snapshots > matches layout with sidebar disabled and notifications visible 1`] = `
+"
+
+
+
+
+     M31A v2.6.3  ·  What can I help you build today?
+
+     Act   Auto-Edit   Plan                                        Shift+Tab switch
+
+
+
+
+
+
+╭────────────────────────────────────────────────────────────────────────────────────────╮
+│ M31A v2.7.0 is available. Run npm update -g @m31a/cli.                                 │
+╰────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+  Workspace config uses a deprecated key.
+
+
+> Ask M31A anything...
+"
+`;
+
+exports[`<App /> shell visual snapshots > matches narrow and short terminal snapshot 1`] = `
+"  M31A v1.2.3
+ What can I help you build today?
+
+  Act   Auto-Edit   Plan
+
+> Ask M31A anything..."
+`;
+
+exports[`<App /> shell visual snapshots > matches pending tool confirmation in app shell 1`] = `
+" M31A v1.2.3
+
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ? Shell  Run unit tests                                                                          │
+│ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ npm test                                                                                     │ │
+│ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
+│ Allow execution of [Shell]?                                                                      │
+│                                                                                                  │
+│  1. Allow once                                                                                  │
+│   2. Allow for this session                                                                      │
+│   3. No, suggest changes (esc)                                                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+> Ask M31A anything...
+"
+`;
+
+exports[`<App /> shell visual snapshots > matches screen-reader layout snapshot 1`] = `
+" M31A v1.2.3
+
+┃  List workspace files
+
+> Ask M31A anything..."
+`;
+
+exports[`<App /> shell visual snapshots > matches streaming response state with dialog hidden 1`] = `
+" M31A v1.2.3
+ Generating visual snapshot tests for all core UI components...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+> Ask M31A anything...
+"
+`;

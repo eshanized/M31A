@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="54" viewBox="0 0 830 54">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="830" height="54" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="9" y="2" fill="#8d9893" textLength="306" lengthAdjust="spacingAndGlyphs">No auto-saved conversations found.</text>
+    <text x="9" y="19" fill="#8d9893" textLength="135" lengthAdjust="spacingAndGlyphs">Press q to exit</text>
+  </g>
+</svg>

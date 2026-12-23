@@ -1,0 +1,222 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<Sidebar /> visual snapshots > matches MCP issue states inside full sidebar 1`] = `
+"│  M31A                    NIM · key 
+│ ─────────────────────────────────────
+│ workspace
+│ /home/dev/workspace/M31A
+│
+│ ─────────────────────────────────────
+│ MCP          0/3 connected · 2 issues
+│
+│ docs                       Connecting
+│ User / Global
+│ Cached capabilities: 0 tools · 0 pro…
+│
+│ jira                     Disconnected
+│ User / Global
+│ Cached capabilities: 0 tools · 0 pro…
+│ OAuth: unauthenticated
+│ Error: Auth expired
+│
+│ legacy              Blocked by policy
+│ User / Global
+│ Blocked by MCP allowlist or policy
+│ Cached capabilities: 0 tools · 0 pro…
+│ /mcp reload · /mcp enable · /mcp dis…
+│
+│  3 MCP servers, 1 Blocked
+│
+│ ─────────────────────────────────────
+│ turns: 0                   Alt+S hide"
+`;
+
+exports[`<Sidebar /> visual snapshots > matches compact sidebar snapshot with provider summary and tokens 1`] = `
+"│  M31A            NIM · key 
+│ ─────────────────────────────
+│ workspace:     /home/.../M31A
+│ /mode… nvidia/nemotron-3-ult…
+│ context:       4.2k / 1m (0%)
+│ tokens:           4.2k tokens
+│ session:             12345678
+│ think:                650 tok
+│ keys:    NIM  · OpenRouter "
+`;
+
+exports[`<Sidebar /> visual snapshots > matches customized sidebar with hidden labels and reordered items 1`] = `
+"│  M31A            NIM · key 
+│ ─────────────────────────────
+│ diff                   +42 -7
+│ session              12345678
+│
+│ workspace
+│ /home/dev/workspace/M31A
+│
+│
+│ ─────────────────────────────
+│ turns: 1           Alt+S hide"
+`;
+
+exports[`<Sidebar /> visual snapshots > matches full sidebar snapshot with active session telemetry and MCP 1`] = `
+"│  M31A                NIM · key 
+│ ─────────────────────────────────
+│ workspace
+│ /home/dev/workspace/M31A
+│ branch  feat/ui-snapshot-coverage
+│
+│ /model
+│ nvidia/nemotron-3-ultra-550b-a55b
+│ context    4.2k / 1m (0%) 1m left
+│ tokens                4.2k tokens
+│ session                  12345678
+│
+│ ─────────────────────────────────
+│ MCP                 1/1 connected
+│
+│ github                  Connected
+│ User / Global
+│ Capabilities: 1 tools · 0 prompt…
+│ /mcp reload · /mcp enable · /mcp…
+│
+│ api keys (1/7)
+│  NVIDIA NIM                key 
+│ Groq                       no key
+│ OpenRouter                 no key
+│ TokenRouter                no key
+│ OrcaRouter                 no key
+│ RapidRouter                no key
+│ Cloudflare Workers AI      no key
+│
+│  1 M31A.md file · 1 MCP server
+│
+│ ─────────────────────────────────
+│ [auto-edit]
+│ think:                    650 tok
+│ turns: 2               Alt+S hide"
+`;
+
+exports[`<Sidebar /> visual snapshots > matches narrow terminal sidebar snapshot with long paths and model ids 1`] = `
+"│  M31A    NIM · key 
+│ ─────────────────────
+│ workspace
+│ /home/.../M31A-cli
+│ bran… feature/very-l…
+│
+│ /model
+│ openrouter/anthropic…
+│ context       128k/1m
+│
+│ api keys (1/7)
+│  NVIDIA NIM    key 
+│ Groq           no key
+│ OpenRouter     no key
+│ TokenRouter    no key
+│ OrcaRouter     no key
+│ RapidRouter    no key
+│ Cloudflare Wo… no key
+│
+│
+│ ─────────────────────
+│ turns: 1   Alt+S hide"
+`;
+
+exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot: missing active API key warning 1`] = `
+"│  M31A            Groq · no key
+│ ───────────────────────────────
+│ workspace
+│ /home/dev/workspace/M31A
+│
+│ /model
+│ llama-3.3-70b-versatile
+│
+│ api keys (0/7)
+│ NVIDIA NIM               no key
+│  Groq                   no key
+│ OpenRouter               no key
+│ TokenRouter              no key
+│ OrcaRouter               no key
+│ RapidRouter              no key
+│ Cloudflare Workers AI    no key
+│
+│
+│ ───────────────────────────────
+│ turns: 0             Alt+S hide"
+`;
+
+exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot: multiple and custom providers 1`] = `
+"│  M31A         Local vLLM · key 
+│ ─────────────────────────────────
+│ workspace
+│ /home/dev/workspace/M31A
+│
+│ /model
+│ qwen/qwen2.5-coder-32b-instruct
+│
+│ api keys (4/8)
+│ NVIDIA NIM                  key 
+│ Groq                        key 
+│ OpenRouter                 no key
+│ TokenRouter                no key
+│ OrcaRouter                 no key
+│ RapidRouter                no key
+│ Cloudflare Workers AI       key 
+│  Local vLLM                key 
+│
+│
+│ ─────────────────────────────────
+│ turns: 0               Alt+S hide"
+`;
+
+exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot: unconfigured setup state 1`] = `
+"│  M31A                    SETUP
+│ ───────────────────────────────
+│ workspace
+│ /home/dev/workspace/M31A
+│
+│ /model
+│ nvidia/nemotron-3-ultra-550b-a…
+│
+│ api keys (0/7)
+│  NVIDIA NIM             no key
+│ Groq                     no key
+│ OpenRouter               no key
+│ TokenRouter              no key
+│ OrcaRouter               no key
+│ RapidRouter              no key
+│ Cloudflare Workers AI    no key
+│
+│
+│ ───────────────────────────────
+│ turns: 0             Alt+S hide"
+`;
+
+exports[`<Sidebar /> visual snapshots > matches runtime modes, approval mode, and skill activity snapshot 1`] = `
+"│  M31A                    NIM · key 
+│ ─────────────────────────────────────
+│ [! shell]
+│ [copy]
+│ [reduced-motion]
+│
+│ workspace
+│ /home/dev/workspace/M31A
+│
+│ tokens                    4.2k tokens
+│ skills
+│ docs-writer · Attached (@skill)
+│ react-patterns · Loaded (agent)
+│
+│
+│ ─────────────────────────────────────
+│ [plan]
+│ think:                        650 tok
+│ turns: 1                   Alt+S hide"
+`;
+
+exports[`<Sidebar /> visual snapshots > matches short terminal sidebar snapshot (height 16) 1`] = `
+"│  M31A          NIM · key 
+│ ───────────────────────────
+│ workspace:   /home/.../M31A
+│ branch:              master
+│ /mode… nvidia/nemotron-3-u…
+│ keys:                 NIM "
+`;

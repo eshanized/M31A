@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="156" viewBox="0 0 830 156">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="830" height="156" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="9" y="2" fill="#8ccf7e" textLength="297" lengthAdjust="spacingAndGlyphs">Chat Sessions (2 total, filtered)</text>
+    <text x="630" y="2" fill="#8d9893" textLength="171" lengthAdjust="spacingAndGlyphs">sorted by date desc</text>
+    <text x="9" y="36" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">Search: </text>
+    <text x="81" y="36" fill="#8ccf7e" textLength="63" lengthAdjust="spacingAndGlyphs">sidebar</text>
+    <text x="144" y="36" fill="#8d9893" textLength="144" lengthAdjust="spacingAndGlyphs"> (Esc to cancel)</text>
+    <text x="27" y="70" fill="#8d9893" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="bold">Index</text>
+    <text x="72" y="70" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs"> │ </text>
+    <text x="99" y="70" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">Msgs</text>
+    <text x="135" y="70" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs"> │ </text>
+    <text x="162" y="70" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs" font-weight="bold">Age</text>
+    <text x="198" y="70" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs"> │ </text>
+    <text x="225" y="70" fill="#8d9893" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="bold">Match</text>
+    <rect x="9" y="85" width="36" height="17" fill="#16242f" />
+    <text x="9" y="87" fill="#6cb4eb" textLength="36" lengthAdjust="spacingAndGlyphs"> #1</text>
+    <rect x="45" y="85" width="27" height="17" fill="#16242f" />
+    <rect x="72" y="85" width="36" height="17" fill="#16242f" />
+    <text x="72" y="87" fill="#6cb4eb" textLength="36" lengthAdjust="spacingAndGlyphs"> │ 8</text>
+    <rect x="108" y="85" width="27" height="17" fill="#16242f" />
+    <rect x="135" y="85" width="54" height="17" fill="#16242f" />
+    <text x="135" y="87" fill="#6cb4eb" textLength="54" lengthAdjust="spacingAndGlyphs"> │ 30m</text>
+    <rect x="189" y="85" width="9" height="17" fill="#16242f" />
+    <rect x="198" y="85" width="405" height="17" fill="#16242f" />
+    <text x="198" y="87" fill="#6cb4eb" textLength="405" lengthAdjust="spacingAndGlyphs"> │ Snapshot audit and sidebar visual coverage</text>
+    <rect x="603" y="85" width="198" height="17" fill="#16242f" />
+    <text x="9" y="104" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">  #2</text>
+    <text x="72" y="104" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs"> │ </text>
+    <text x="99" y="104" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">8</text>
+    <text x="135" y="104" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs"> │ </text>
+    <text x="162" y="104" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs">30m</text>
+    <text x="198" y="104" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs"> │ Fix MCP OAuth refresh bug</text>
+    <text x="9" y="121" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
+  </g>
+</svg>

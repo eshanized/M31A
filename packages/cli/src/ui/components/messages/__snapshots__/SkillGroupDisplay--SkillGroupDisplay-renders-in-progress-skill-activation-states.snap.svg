@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="122" viewBox="0 0 560 122">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="560" height="122" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#ffffff" textLength="540" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="19" fill="#ffffff" textLength="18" lengthAdjust="spacingAndGlyphs">│ </text>
+    <text x="18" y="19" fill="#8ccf7e" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
+    <text x="36" y="19" fill="#edf2ee" textLength="153" lengthAdjust="spacingAndGlyphs" font-weight="bold">Loading 2 skills…</text>
+    <text x="189" y="19" fill="#ffffff" textLength="351" lengthAdjust="spacingAndGlyphs">                                      │</text>
+    <text x="0" y="36" fill="#ffffff" textLength="18" lengthAdjust="spacingAndGlyphs">│ </text>
+    <text x="18" y="36" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">⊶</text>
+    <text x="45" y="36" fill="#edf2ee" textLength="126" lengthAdjust="spacingAndGlyphs" font-weight="bold">react-patterns</text>
+    <text x="171" y="36" fill="#ffffff" textLength="369" lengthAdjust="spacingAndGlyphs">                                        │</text>
+    <text x="0" y="53" fill="#ffffff" textLength="45" lengthAdjust="spacingAndGlyphs">│    </text>
+    <text x="45" y="53" fill="#8d9893" textLength="450" lengthAdjust="spacingAndGlyphs">Loading · Modern React hooks and composition rules</text>
+    <text x="495" y="53" fill="#ffffff" textLength="45" lengthAdjust="spacingAndGlyphs">    │</text>
+    <text x="0" y="70" fill="#ffffff" textLength="18" lengthAdjust="spacingAndGlyphs">│ </text>
+    <text x="18" y="70" fill="#5ec488" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
+    <text x="45" y="70" fill="#edf2ee" textLength="126" lengthAdjust="spacingAndGlyphs" font-weight="bold">security-audit</text>
+    <text x="171" y="70" fill="#ffffff" textLength="369" lengthAdjust="spacingAndGlyphs">                                        │</text>
+    <text x="0" y="87" fill="#ffffff" textLength="45" lengthAdjust="spacingAndGlyphs">│    </text>
+    <text x="45" y="87" fill="#8d9893" textLength="315" lengthAdjust="spacingAndGlyphs">Queued · Defensive review checklist</text>
+    <text x="360" y="87" fill="#ffffff" textLength="180" lengthAdjust="spacingAndGlyphs">                   │</text>
+  </g>
+</svg>

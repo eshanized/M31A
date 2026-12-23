@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="776" height="190" viewBox="0 0 776 190">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="776" height="190" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="9" y="2" fill="#e6c373" textLength="738" lengthAdjust="spacingAndGlyphs">╭────────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="9" y="19" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="738" y="19" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="9" y="36" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="27" y="36" fill="#edf2ee" textLength="378" lengthAdjust="spacingAndGlyphs" font-weight="bold">New or changed workspace policies detected</text>
+    <text x="738" y="36" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="9" y="53" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="27" y="53" fill="#edf2ee" textLength="441" lengthAdjust="spacingAndGlyphs">Location: /home/dev/workspace/M31A/.m31a/policies</text>
+    <text x="738" y="53" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="9" y="70" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="27" y="70" fill="#edf2ee" textLength="414" lengthAdjust="spacingAndGlyphs">Do you want to accept and load these policies?</text>
+    <text x="738" y="70" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="9" y="87" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="738" y="87" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="9" y="104" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <rect x="27" y="102" width="9" height="17" fill="#16242f" />
+    <text x="27" y="104" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
+    <rect x="36" y="102" width="9" height="17" fill="#16242f" />
+    <rect x="45" y="102" width="18" height="17" fill="#16242f" />
+    <text x="45" y="104" fill="#6cb4eb" textLength="18" lengthAdjust="spacingAndGlyphs">1.</text>
+    <rect x="63" y="102" width="9" height="17" fill="#16242f" />
+    <rect x="72" y="102" width="135" height="17" fill="#16242f" />
+    <text x="72" y="104" fill="#6cb4eb" textLength="135" lengthAdjust="spacingAndGlyphs">Accept and Load</text>
+    <rect x="207" y="102" width="522" height="17" fill="#16242f" />
+    <text x="738" y="104" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="9" y="121" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="121" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">2.</text>
+    <text x="72" y="121" fill="#edf2ee" textLength="261" lengthAdjust="spacingAndGlyphs">Ignore (Use Default Policies)</text>
+    <text x="738" y="121" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="9" y="138" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="738" y="138" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="9" y="155" fill="#e6c373" textLength="738" lengthAdjust="spacingAndGlyphs">╰────────────────────────────────────────────────────────────────────────────────╯</text>
+  </g>
+</svg>

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="496" viewBox="0 0 920 496">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="920" height="496" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="2" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="36" y="2" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">M31A</text>
+    <text x="252" y="2" fill="#5ec488" textLength="99" lengthAdjust="spacingAndGlyphs">NIM · key </text>
+    <text x="0" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="19" fill="#383d3b" textLength="333" lengthAdjust="spacingAndGlyphs">─────────────────────────────────────</text>
+    <text x="0" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="36" fill="#8d9893" textLength="81" lengthAdjust="spacingAndGlyphs">workspace</text>
+    <text x="0" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="53" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">/home/dev/workspace/M31A</text>
+    <text x="0" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#383d3b" textLength="333" lengthAdjust="spacingAndGlyphs">─────────────────────────────────────</text>
+    <text x="0" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="104" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs" font-weight="bold">MCP</text>
+    <text x="135" y="104" fill="#e6c373" textLength="216" lengthAdjust="spacingAndGlyphs">0/3 connected · 2 issues</text>
+    <text x="0" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="138" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">docs</text>
+    <text x="261" y="138" fill="#e6c373" textLength="90" lengthAdjust="spacingAndGlyphs">Connecting</text>
+    <text x="0" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="155" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">User / Global</text>
+    <text x="0" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="172" fill="#8d9893" textLength="333" lengthAdjust="spacingAndGlyphs">Cached capabilities: 0 tools · 0 pro…</text>
+    <text x="0" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="206" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">jira</text>
+    <text x="243" y="206" fill="#e57474" textLength="108" lengthAdjust="spacingAndGlyphs">Disconnected</text>
+    <text x="0" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="223" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">User / Global</text>
+    <text x="0" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="240" fill="#8d9893" textLength="333" lengthAdjust="spacingAndGlyphs">Cached capabilities: 0 tools · 0 pro…</text>
+    <text x="0" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="257" fill="#e6c373" textLength="198" lengthAdjust="spacingAndGlyphs">OAuth: unauthenticated</text>
+    <text x="0" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="274" fill="#e57474" textLength="171" lengthAdjust="spacingAndGlyphs">Error: Auth expired</text>
+    <text x="0" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="308" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">legacy</text>
+    <text x="198" y="308" fill="#e6c373" textLength="153" lengthAdjust="spacingAndGlyphs">Blocked by policy</text>
+    <text x="0" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="325" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">User / Global</text>
+    <text x="0" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="342" fill="#e6c373" textLength="306" lengthAdjust="spacingAndGlyphs">Blocked by MCP allowlist or policy</text>
+    <text x="0" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="359" fill="#8d9893" textLength="333" lengthAdjust="spacingAndGlyphs">Cached capabilities: 0 tools · 0 pro…</text>
+    <text x="0" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="376" fill="#8d9893" textLength="333" lengthAdjust="spacingAndGlyphs">/mcp reload · /mcp enable · /mcp dis…</text>
+    <text x="0" y="393" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="410" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="27" y="410" fill="#8d9893" textLength="216" lengthAdjust="spacingAndGlyphs">3 MCP servers, 1 Blocked</text>
+    <text x="0" y="427" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="444" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="444" fill="#383d3b" textLength="333" lengthAdjust="spacingAndGlyphs">─────────────────────────────────────</text>
+    <text x="0" y="461" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="461" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">turns: 0</text>
+    <text x="261" y="461" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">Alt+S hide</text>
+  </g>
+</svg>

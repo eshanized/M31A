@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="139" viewBox="0 0 920 139">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="920" height="139" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#ffffff" textLength="900" lengthAdjust="spacingAndGlyphs">Main conversation content                                                                           </text>
+    <text x="630" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="19" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="666" y="19" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">M31A</text>
+    <text x="792" y="19" fill="#5ec488" textLength="99" lengthAdjust="spacingAndGlyphs">NIM · key </text>
+    <text x="630" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="36" fill="#383d3b" textLength="243" lengthAdjust="spacingAndGlyphs">───────────────────────────</text>
+    <text x="630" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="53" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">workspace:</text>
+    <text x="765" y="53" fill="#edf2ee" textLength="126" lengthAdjust="spacingAndGlyphs">/home/.../M31A</text>
+    <text x="630" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="70" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">branch:</text>
+    <text x="837" y="70" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">master</text>
+    <text x="630" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="87" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/mode…</text>
+    <text x="711" y="87" fill="#edf2ee" textLength="180" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-u…</text>
+    <text x="0" y="104" fill="#ffffff" textLength="630" lengthAdjust="spacingAndGlyphs">&gt; Type your message...                                                </text>
+    <text x="630" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="104" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">context:</text>
+    <text x="765" y="104" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">1.5k / 1m (0%)</text>
+  </g>
+</svg>

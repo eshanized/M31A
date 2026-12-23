@@ -1,0 +1,38 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<RewindConfirmation /> visual snapshots > matches conversation-only rewind confirmation snapshot 1`] = `
+"╭──────────────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│ Confirm Rewind                                                               │
+│                                                                              │
+│ No code changes to revert.                                                   │
+│                                                                              │
+│ Select an action:                                                            │
+│                                                                              │
+│  1. Rewind conversation                                                     │
+│   2. Do nothing (esc)                                                        │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯"
+`;
+
+exports[`<RewindConfirmation /> visual snapshots > matches rewind confirmation with file change stats snapshot 1`] = `
+"╭──────────────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│ Confirm Rewind                                                               │
+│                                                                              │
+│ ┌──────────────────────────────────────────────────────────────────────────┐ │
+│ │ 2 files affected                                                         │ │
+│ │ Lines added: 14 Lines removed: 6 (10m ago)                               │ │
+│ │                                                                          │ │
+│ │  Rewinding does not affect files edited manually or by the shell tool.  │ │
+│ └──────────────────────────────────────────────────────────────────────────┘ │
+│                                                                              │
+│ Select an action:                                                            │
+│                                                                              │
+│  1. Rewind conversation and revert code changes                             │
+│   2. Rewind conversation                                                     │
+│   3. Revert code changes                                                     │
+│   4. Do nothing (esc)                                                        │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯"
+`;

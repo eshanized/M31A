@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="258" viewBox="0 0 560 258">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="560" height="258" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#edf2ee" textLength="378" lengthAdjust="spacingAndGlyphs" font-weight="bold">Which checks should run before committing?</text>
+    <text x="0" y="19" fill="#8d9893" textLength="207" lengthAdjust="spacingAndGlyphs" font-style="italic">(Select all that apply)</text>
+    <rect x="0" y="51" width="9" height="17" fill="#16242f" />
+    <text x="0" y="53" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
+    <rect x="9" y="51" width="9" height="17" fill="#16242f" />
+    <rect x="18" y="51" width="18" height="17" fill="#16242f" />
+    <text x="18" y="53" fill="#6cb4eb" textLength="18" lengthAdjust="spacingAndGlyphs">1.</text>
+    <rect x="36" y="51" width="9" height="17" fill="#16242f" />
+    <rect x="45" y="51" width="27" height="17" fill="#16242f" />
+    <text x="45" y="53" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
+    <rect x="72" y="51" width="90" height="17" fill="#16242f" />
+    <text x="72" y="53" fill="#6cb4eb" textLength="90" lengthAdjust="spacingAndGlyphs"> Typecheck</text>
+    <rect x="162" y="51" width="378" height="17" fill="#16242f" />
+    <rect x="0" y="68" width="81" height="17" fill="#16242f" />
+    <rect x="81" y="68" width="180" height="17" fill="#16242f" />
+    <text x="81" y="70" fill="#8d9893" textLength="180" lengthAdjust="spacingAndGlyphs">Run tsc verification</text>
+    <rect x="261" y="68" width="279" height="17" fill="#16242f" />
+    <text x="18" y="87" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">2.</text>
+    <text x="45" y="87" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
+    <text x="72" y="87" fill="#edf2ee" textLength="45" lengthAdjust="spacingAndGlyphs"> Lint</text>
+    <text x="81" y="104" fill="#8d9893" textLength="144" lengthAdjust="spacingAndGlyphs">Run ESLint rules</text>
+    <text x="18" y="121" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">3.</text>
+    <text x="45" y="121" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
+    <text x="72" y="121" fill="#edf2ee" textLength="153" lengthAdjust="spacingAndGlyphs"> All of the above</text>
+    <text x="81" y="138" fill="#8d9893" textLength="162" lengthAdjust="spacingAndGlyphs">Select all options</text>
+    <text x="18" y="155" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">4.</text>
+    <text x="45" y="155" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
+    <text x="81" y="155" fill="#8d9893" textLength="180" lengthAdjust="spacingAndGlyphs">Enter a custom value</text>
+    <text x="18" y="172" fill="#edf2ee" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="bold"> Done</text>
+    <text x="27" y="189" fill="#8d9893" textLength="144" lengthAdjust="spacingAndGlyphs">Finish selection</text>
+    <text x="0" y="223" fill="#8d9893" textLength="441" lengthAdjust="spacingAndGlyphs">Enter to select · ↑/↓ to navigate · Esc to cancel</text>
+  </g>
+</svg>

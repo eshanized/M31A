@@ -1,0 +1,14 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<PolicyUpdateDialog /> visual snapshots > matches workspace policy update confirmation snapshot 1`] = `
+" ╭────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                │
+ │ New or changed workspace policies detected                                     │
+ │ Location: /home/dev/workspace/M31A/.m31a/policies                              │
+ │ Do you want to accept and load these policies?                                 │
+ │                                                                                │
+ │  1. Accept and Load                                                           │
+ │   2. Ignore (Use Default Policies)                                             │
+ │                                                                                │
+ ╰────────────────────────────────────────────────────────────────────────────────╯"
+`;

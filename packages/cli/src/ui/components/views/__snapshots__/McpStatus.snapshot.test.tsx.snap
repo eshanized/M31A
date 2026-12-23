@@ -1,0 +1,41 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<McpStatus /> visual snapshots > matches empty MCP status view snapshot 1`] = `
+"No MCP servers configured.
+Please view MCP documentation in your browser:
+https://github.com/eshanized/M31A#readme or use the cli /docs command"
+`;
+
+exports[`<McpStatus /> visual snapshots > matches mixed connected, connecting, disconnected error, OAuth, and blocked servers snapshot 1`] = `
+" MCP servers are starting up (1 initializing)...
+Note: First startup may take longer. Tool availability will update automatically.
+
+Configured MCP servers:
+
+ github - Ready (1 tool, 1 prompt, 1 resource) (OAuth)
+GitHub repositories and pull requests
+  Tools:
+  - search_issues
+    Search GitHub issues
+  Prompts:
+  - review_pr
+    Generate structured PR review
+  Resources:
+  - readme (github://org/M31A/README.md)
+    Repository README
+
+ docs - Starting... (first startup may take longer)
+ (tools and prompts will appear when ready)
+Documentation search
+
+ jira - Disconnected (OAuth expired)
+ (1 tools cached)
+  Error: HTTP 401: Token expired
+Issue tracker integration
+  Tools:
+  - find_ticket
+    Lookup ticket by ID
+
+ legacy - Blocked
+"
+`;

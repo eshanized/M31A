@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="416" height="326" viewBox="0 0 416 326">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="416" height="326" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="19" fill="#383d3b" textLength="396" lengthAdjust="spacingAndGlyphs">────────────────────────────────────────────</text>
+    <text x="0" y="36" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs" font-weight="bold">MCP</text>
+    <text x="180" y="36" fill="#e6c373" textLength="216" lengthAdjust="spacingAndGlyphs">0/3 connected · 2 issues</text>
+    <text x="0" y="70" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">docs</text>
+    <text x="306" y="70" fill="#e6c373" textLength="90" lengthAdjust="spacingAndGlyphs">Connecting</text>
+    <text x="0" y="87" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">User / Global</text>
+    <text x="0" y="104" fill="#8d9893" textLength="396" lengthAdjust="spacingAndGlyphs">Cached capabilities: 0 tools · 0 prompts · …</text>
+    <text x="0" y="138" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">jira</text>
+    <text x="288" y="138" fill="#e57474" textLength="108" lengthAdjust="spacingAndGlyphs">Disconnected</text>
+    <text x="0" y="155" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">User / Global</text>
+    <text x="0" y="172" fill="#8d9893" textLength="396" lengthAdjust="spacingAndGlyphs">Cached capabilities: 1 tools · 0 prompts · …</text>
+    <text x="0" y="189" fill="#e57474" textLength="243" lengthAdjust="spacingAndGlyphs">Error: Connection timed out</text>
+    <text x="0" y="223" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">legacy</text>
+    <text x="243" y="223" fill="#e6c373" textLength="153" lengthAdjust="spacingAndGlyphs">Blocked by policy</text>
+    <text x="0" y="240" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">User / Global</text>
+    <text x="0" y="257" fill="#e6c373" textLength="306" lengthAdjust="spacingAndGlyphs">Blocked by MCP allowlist or policy</text>
+    <text x="0" y="274" fill="#8d9893" textLength="396" lengthAdjust="spacingAndGlyphs">Cached capabilities: 0 tools · 0 prompts · …</text>
+    <text x="0" y="291" fill="#8d9893" textLength="396" lengthAdjust="spacingAndGlyphs">/mcp reload · /mcp enable · /mcp disable · …</text>
+  </g>
+</svg>

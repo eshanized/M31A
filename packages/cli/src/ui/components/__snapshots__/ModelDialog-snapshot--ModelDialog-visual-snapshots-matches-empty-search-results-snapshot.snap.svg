@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="326" viewBox="0 0 920 326">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="920" height="326" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#6cb4eb" textLength="864" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="19" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="19" fill="#8ccf7e" textLength="126" lengthAdjust="spacingAndGlyphs" font-weight="bold"> Select Model</text>
+    <text x="756" y="19" fill="#5ec488" textLength="90" lengthAdjust="spacingAndGlyphs">NVIDIA NIM</text>
+    <text x="855" y="19" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="36" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="36" fill="#8d9893" textLength="486" lengthAdjust="spacingAndGlyphs">Active: NVIDIA NIM / Auto · 1M ctx · thinking: default</text>
+    <text x="855" y="36" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="53" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="855" y="53" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="70" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="70" fill="#6cb4eb" textLength="828" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="855" y="70" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="87" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs">&gt; </text>
+    <text x="54" y="87" fill="#ffffff" textLength="162" lengthAdjust="spacingAndGlyphs">zzzz-no-such-model</text>
+    <rect x="216" y="85" width="9" height="17" fill="#ffffff" />
+    <text x="837" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="855" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="104" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="104" fill="#6cb4eb" textLength="828" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────╯</text>
+    <text x="855" y="104" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="121" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="855" y="121" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="138" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="138" fill="#6cb4eb" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="bold">[All]</text>
+    <text x="72" y="138" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs"> Free </text>
+    <text x="135" y="138" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs"> NVIDIA NIM </text>
+    <text x="252" y="138" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs"> Groq </text>
+    <text x="315" y="138" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs"> OpenRouter </text>
+    <text x="432" y="138" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs"> TokenRouter </text>
+    <text x="558" y="138" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs"> OrcaRouter </text>
+    <text x="675" y="138" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs"> RapidRouter </text>
+    <text x="855" y="138" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="155" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="855" y="155" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="172" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="172" fill="#8d9893" textLength="207" lengthAdjust="spacingAndGlyphs"> Cloudflare Workers AI </text>
+    <text x="234" y="172" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs">(/ switch)</text>
+    <text x="855" y="172" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="189" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="855" y="189" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="206" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="206" fill="#8d9893" textLength="603" lengthAdjust="spacingAndGlyphs">No models matching &quot;zzzz-no-such-model&quot;. Press Esc to clear search.</text>
+    <text x="855" y="206" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="223" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="855" y="223" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="240" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="240" fill="#edf2ee" textLength="324" lengthAdjust="spacingAndGlyphs" font-weight="bold">Remember model for future sessions: </text>
+    <text x="342" y="240" fill="#5ec488" textLength="45" lengthAdjust="spacingAndGlyphs">false</text>
+    <text x="387" y="240" fill="#8d9893" textLength="198" lengthAdjust="spacingAndGlyphs"> (Press Tab to toggle)</text>
+    <text x="855" y="240" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="257" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="257" fill="#8d9893" textLength="819" lengthAdjust="spacingAndGlyphs">Enter: Select · ↑↓: Navigate · Ctrl+F / *: Favorite · Ctrl+R: Refresh · Tab: Persist · Esc:</text>
+    <text x="855" y="257" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="274" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="274" fill="#8d9893" textLength="45" lengthAdjust="spacingAndGlyphs">Close</text>
+    <text x="855" y="274" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="291" fill="#6cb4eb" textLength="864" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+  </g>
+</svg>

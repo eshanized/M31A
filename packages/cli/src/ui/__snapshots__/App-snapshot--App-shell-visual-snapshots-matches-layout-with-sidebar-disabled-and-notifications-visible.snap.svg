@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="411" viewBox="0 0 830 411">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="830" height="411" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="36" y="87" fill="#b9eab0" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
+    <text x="54" y="87" fill="#8ccf7e" textLength="9" lengthAdjust="spacingAndGlyphs">M</text>
+    <text x="63" y="87" fill="#77c27e" textLength="9" lengthAdjust="spacingAndGlyphs">3</text>
+    <text x="72" y="87" fill="#62b57d" textLength="9" lengthAdjust="spacingAndGlyphs">1</text>
+    <text x="81" y="87" fill="#4da87d" textLength="9" lengthAdjust="spacingAndGlyphs">A</text>
+    <text x="90" y="87" fill="#8d9893" textLength="396" lengthAdjust="spacingAndGlyphs"> v2.6.3  ·  What can I help you build today?</text>
+    <text x="36" y="121" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="bold"> Act</text>
+    <text x="99" y="121" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs"> Auto-Edit</text>
+    <text x="216" y="121" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs"> Plan</text>
+    <text x="630" y="121" fill="#8d9893" textLength="144" lengthAdjust="spacingAndGlyphs">Shift+Tab switch</text>
+    <text x="0" y="240" fill="#e6c373" textLength="810" lengthAdjust="spacingAndGlyphs">╭────────────────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="257" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="257" fill="#e6c373" textLength="486" lengthAdjust="spacingAndGlyphs">M31A v2.7.0 is available. Run npm update -g @m31a/cli.</text>
+    <text x="801" y="257" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="274" fill="#e6c373" textLength="810" lengthAdjust="spacingAndGlyphs">╰────────────────────────────────────────────────────────────────────────────────────────╯</text>
+    <text x="0" y="325" fill="#e6c373" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="27" y="325" fill="#e6c373" textLength="351" lengthAdjust="spacingAndGlyphs">Workspace config uses a deprecated key.</text>
+    <text x="0" y="376" fill="#ffffff" textLength="810" lengthAdjust="spacingAndGlyphs">&gt; Ask M31A anything...                                                                    </text>
+  </g>
+</svg>

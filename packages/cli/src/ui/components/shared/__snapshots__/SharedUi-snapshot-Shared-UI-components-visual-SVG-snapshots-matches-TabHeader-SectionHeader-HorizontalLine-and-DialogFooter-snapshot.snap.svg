@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="650" height="156" viewBox="0 0 650 156">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="650" height="156" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs">  All │  </text>
+    <text x="108" y="2" fill="#5ec488" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold" text-decoration="underline">Free</text>
+    <text x="144" y="2" fill="#8d9893" textLength="144" lengthAdjust="spacingAndGlyphs"> │  Favorites </text>
+    <text x="0" y="36" fill="#383d3b" textLength="630" lengthAdjust="spacingAndGlyphs">──────────────────────────────────────────────────────────────────────</text>
+    <text x="0" y="53" fill="#8d9893" textLength="630" lengthAdjust="spacingAndGlyphs">──────────────────────────────────────────────────────────────────────</text>
+    <text x="0" y="70" fill="#edf2ee" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="bold">Display Settings</text>
+    <text x="0" y="104" fill="#8d9893" textLength="576" lengthAdjust="spacingAndGlyphs">Enter to apply · Tab to switch focus · Ctrl+F to search · Esc to</text>
+    <text x="0" y="121" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">cancel</text>
+  </g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="704" height="54" viewBox="0 0 704 54">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="704" height="54" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="19" fill="#e6c373" textLength="432" lengthAdjust="spacingAndGlyphs"> Active provider API key is missing; run /auth.</text>
+  </g>
+</svg>
