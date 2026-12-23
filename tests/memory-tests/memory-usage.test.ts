@@ -391,39 +391,54 @@ async function generateSharedLargeChatData(tempDir: string) {
 <task_state>Implementation in progress; unit tests pending</task_state>
 </state_snapshot>`;
 
-  // Compression Phase 2: Summarization (generateContent, non-streaming)
+  // Compression phases use generateContentStream, even though they consume
+  // the complete result as JSON/sentinel text.
   const compressionSummarizationResponse = {
-    method: 'generateContent',
-    response: {
-      candidates: [
-        {
-          content: {
-            parts: [{ text: validStateSnapshot }],
-            role: 'model',
+    method: 'generateContentStream',
+    response: [
+      {
+        candidates: [
+          {
+            content: {
+              parts: [{ text: validStateSnapshot }],
+              role: 'model',
+            },
+            finishReason: 'STOP',
+            index: 0,
           },
-          finishReason: 'STOP',
-          index: 0,
+        ],
+        usageMetadata: {
+          promptTokenCount: 100,
+          candidatesTokenCount: 100,
+          totalTokenCount: 200,
         },
-      ],
-    },
+      },
+    ],
   };
 
-  // Compression Phase 3: Verification (generateContent, non-streaming)
-  // Returns VERIFIED_NO_CHANGES sentinel to indicate first-pass snapshot is good
+  // Compression Phase 3: Verification. The sentinel must be returned through
+  // the same streaming method as Phase 2.
   const compressionVerificationResponse = {
-    method: 'generateContent',
-    response: {
-      candidates: [
-        {
-          content: {
-            parts: [{ text: 'VERIFIED_NO_CHANGES' }],
-            role: 'model',
+    method: 'generateContentStream',
+    response: [
+      {
+        candidates: [
+          {
+            content: {
+              parts: [{ text: 'VERIFIED_NO_CHANGES' }],
+              role: 'model',
+            },
+            finishReason: 'STOP',
+            index: 0,
           },
-          finishReason: 'STOP',
-          index: 0,
+        ],
+        usageMetadata: {
+          promptTokenCount: 100,
+          candidatesTokenCount: 10,
+          totalTokenCount: 110,
         },
-      ],
-    },
+      },
+    ],
   };
 
   // Generate fake responses for active chat
