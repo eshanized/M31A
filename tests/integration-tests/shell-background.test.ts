@@ -74,26 +74,22 @@ describe('shell-background-tools', () => {
 
     const run = await rig.runInteractive({ approvalMode: 'yolo' });
 
-    // 1. Start a background process
-    // We use a command that stays alive for a bit to ensure it shows up in lists
+    // 1. Start a background process and wait for turn 1 to finish listing it
+    // (don't match the echoed user prompt word 'background', which races with
+    // rendering the hook banner before turn 1 settles).
     await run.type(
       "Run 'sleep 10 && echo hello-from-background' in the background.",
     );
     await run.type('\r');
 
-    // Wait for the model's canned response acknowledging the start
-    await run.expectText('background', 30000);
+    // Wait for the model's canned response showing the listed process
+    await run.expectText('Would you like me to read its output?', 30000);
 
-    // 2. List background processes
-    await run.type('List my background processes.');
-    await run.type('\r');
-    // Wait for the model's canned response showing the list
-    await run.expectText('hello-from-background', 30000);
-
-    // 3. Read the output
+    // 2. Read the output (consumes the remaining read_background_output turns)
     await run.type('Read the output of that process.');
     await run.type('\r');
     // Wait for the model's canned response showing the output
+    await run.expectText('The output of the background process is:', 30000);
     await run.expectText('hello-from-background', 30000);
   }, 60000);
 });

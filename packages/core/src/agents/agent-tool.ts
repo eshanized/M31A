@@ -6,6 +6,7 @@ import {
   BaseToolInvocation,
   type ToolCallConfirmationDetails,
   type ExecuteOptions,
+  type ForcedToolDecision,
 } from '../tools/tools.js';
 import {
   MAX_SUBAGENT_DEPTH,
@@ -417,10 +418,24 @@ class DelegateInvocation extends BaseToolInvocation<
 
   override async shouldConfirmExecute(
     abortSignal: AbortSignal,
+    forcedDecision?: ForcedToolDecision,
   ): Promise<ToolCallConfirmationDetails | false> {
     const hintedParams = this.withUserHints(this.previewMappedInputs());
     const invocation = this.buildChildInvocation(hintedParams);
-    return invocation.shouldConfirmExecute(abortSignal);
+    // Evaluate policy against the original invoke_agent params (including
+    // agent_name) before delegating to the child invocation, whose mapped
+    // params replace prompt/agent_name with the child schema's fields.
+    const parentDecision =
+      forcedDecision ?? (await this.getMessageBusDecision(abortSignal));
+    if (parentDecision === 'deny') {
+      throw new Error(
+        `Tool execution for "${this._toolDisplayName || this._toolName}" denied by policy.`,
+      );
+    }
+    if (parentDecision === 'ask_user') {
+      return invocation.shouldConfirmExecute(abortSignal, 'ask_user');
+    }
+    return invocation.shouldConfirmExecute(abortSignal, forcedDecision);
   }
 
   async execute(options: ExecuteOptions): Promise<ToolResult> {
