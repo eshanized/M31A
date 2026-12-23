@@ -119,7 +119,7 @@ describe('useSessionResume', () => {
       );
     });
 
-    it('should not load history if M31A client is not initialized', async () => {
+    it('should reject if M31A client is not initialized', async () => {
       const { result } = await renderHook(() =>
         useSessionResume({
           ...getDefaultProps(),
@@ -144,27 +144,29 @@ describe('useSessionResume', () => {
         filePath: '/path/to/session.json',
       };
 
-      await act(async () => {
-        await result.current.loadHistoryForResume(
-          uiHistory,
-          clientHistory,
-          resumedData,
-        );
-      });
+      await expect(
+        act(async () => {
+          await result.current.loadHistoryForResume(
+            uiHistory,
+            clientHistory,
+            resumedData,
+          );
+        }),
+      ).rejects.toThrow('M31A client is not initialized');
 
       expect(mockHistoryManager.clearItems).not.toHaveBeenCalled();
       expect(mockHistoryManager.addItem).not.toHaveBeenCalled();
       expect(mockM31aClient.resumeChat).not.toHaveBeenCalled();
     });
 
-    it('should emit error and not mutate UI history or directories if getM31aClient returns undefined', async () => {
+    it('should reject without mutating UI history or directories if getM31aClient returns null', async () => {
       const mockAddDirectories = vi.fn();
       const mockWorkspaceContext = {
         addDirectories: mockAddDirectories,
       };
       const configWithoutClient = {
         ...mockConfig,
-        getM31aClient: vi.fn().mockReturnValue(undefined),
+        getM31aClient: vi.fn().mockReturnValue(null),
         getWorkspaceContext: vi.fn().mockReturnValue(mockWorkspaceContext),
       };
 
@@ -194,13 +196,15 @@ describe('useSessionResume', () => {
         filePath: '/path/to/session.json',
       };
 
-      await act(async () => {
-        await result.current.loadHistoryForResume(
-          uiHistory,
-          clientHistory,
-          resumedData,
-        );
-      });
+      await expect(
+        act(async () => {
+          await result.current.loadHistoryForResume(
+            uiHistory,
+            clientHistory,
+            resumedData,
+          );
+        }),
+      ).rejects.toThrow('M31A client is not initialized');
 
       expect(mockHistoryManager.clearItems).not.toHaveBeenCalled();
       expect(mockHistoryManager.addItem).not.toHaveBeenCalled();
@@ -346,14 +350,64 @@ describe('useSessionResume', () => {
         filePath: '/path/to/session.json',
       };
 
-      await act(async () => {
-        await result.current.loadHistoryForResume([], [], resumedData);
-      });
+      await expect(
+        act(async () => {
+          await result.current.loadHistoryForResume([], [], resumedData);
+        }),
+      ).rejects.toThrow('Failed to resume chat');
 
       expect(mockM31aClient.resumeChat).toHaveBeenCalled();
       expect(mockHistoryManager.clearItems).not.toHaveBeenCalled();
       expect(mockHistoryManager.addItem).not.toHaveBeenCalled();
       expect(mockAddDirectories).not.toHaveBeenCalled();
+    });
+
+    it('should reject and restore prior UI history if UI restoration fails', async () => {
+      const previousHistory = [
+        { id: 1, type: 'user', text: 'Previous session' },
+      ] as UseHistoryManagerReturn['history'];
+      mockHistoryManager.history = previousHistory;
+      mockHistoryManager.addItem = vi.fn(() => {
+        throw new Error('UI history restore failed');
+      });
+      const addDirectories = vi.fn();
+      const configWithWorkspace = {
+        ...mockConfig,
+        getWorkspaceContext: vi.fn().mockReturnValue({ addDirectories }),
+      };
+      const { result } = await renderHook(() =>
+        useSessionResume({
+          ...getDefaultProps(),
+          config: configWithWorkspace as unknown as Config,
+        }),
+      );
+      const resumedData: ResumedSessionData = {
+        conversation: {
+          sessionId: 'target-session',
+          projectHash: 'project',
+          startTime: '2025-01-01T00:00:00Z',
+          lastUpdated: '2025-01-01T01:00:00Z',
+          messages: [] as MessageRecord[],
+          directories: ['/restored/dir'],
+        },
+        filePath: '/path/to/session.json',
+      };
+
+      await expect(
+        act(async () => {
+          await result.current.loadHistoryForResume(
+            [{ type: 'user', text: 'Restored session' }],
+            [],
+            resumedData,
+          );
+        }),
+      ).rejects.toThrow('UI history restore failed');
+
+      expect(mockHistoryManager.loadHistory).toHaveBeenCalledWith(
+        previousHistory,
+      );
+      expect(addDirectories).not.toHaveBeenCalled();
+      expect(mockSetQuittingMessages).not.toHaveBeenCalled();
     });
 
     it('should restore directories only after resumeChat succeeds', async () => {
