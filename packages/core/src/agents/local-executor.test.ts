@@ -1262,6 +1262,91 @@ describe('LocalAgentExecutor', () => {
   });
 
   describe('run (Execution Loop and Logic)', () => {
+    it('schedules proactive compaction each turn and clears it when the run ends', async () => {
+      const definition = createTestDefinition();
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
+      const scheduleSpy = vi.spyOn(
+        executor as unknown as {
+          scheduleProactiveCompaction(
+            chat: unknown,
+            promptId: string,
+          ): Promise<void>;
+        },
+        'scheduleProactiveCompaction',
+      );
+      const lifecycle = (
+        executor as unknown as {
+          compactionLifecycle: { clear(): void };
+        }
+      ).compactionLifecycle;
+      const clearSpy = vi.spyOn(lifecycle, 'clear');
+
+      mockModelResponse([
+        {
+          name: COMPLETE_TASK_TOOL_NAME,
+          args: { finalResult: 'done' },
+          id: 'call1',
+        },
+      ]);
+
+      await executor.run({ goal: 'test' }, signal);
+
+      expect(scheduleSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.stringContaining('#0'),
+      );
+      expect(clearSpy).toHaveBeenCalled();
+    });
+
+    it('passes a prepared compaction to the subagent compression service', async () => {
+      const definition = createTestDefinition();
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
+      const preparation = {
+        sessionId: 'test-session',
+        model: 'test-model',
+        summary: '<state_snapshot/>',
+        splitPoint: 1,
+        sourceFingerprint: 'fp',
+        capturedHistoryFingerprint: 'cfp',
+        tokensBefore: 450_000,
+        createdAt: Date.now(),
+      };
+      const lifecycle = (
+        executor as unknown as {
+          compactionLifecycle: {
+            takePrepared(request: unknown): unknown;
+          };
+        }
+      ).compactionLifecycle;
+      const takeSpy = vi
+        .spyOn(lifecycle, 'takePrepared')
+        .mockReturnValue(preparation);
+
+      mockModelResponse([
+        {
+          name: COMPLETE_TASK_TOOL_NAME,
+          args: { finalResult: 'done' },
+          id: 'call1',
+        },
+      ]);
+
+      await executor.run({ goal: 'test' }, signal);
+
+      expect(takeSpy).toHaveBeenCalled();
+      const compressCall = mockCompress.mock.calls.find(
+        (call) => call[7] === preparation,
+      );
+      expect(compressCall).toBeDefined();
+    });
+
     it('should log AgentFinish with error if run throws', async () => {
       const definition = createTestDefinition();
       // Make the definition invalid to cause an error during run

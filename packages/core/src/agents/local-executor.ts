@@ -34,6 +34,7 @@ import {
   COLLAPSE_HISTORY_BYTE_THRESHOLD,
   collapseOlderFunctionResponses,
   DEFAULT_COMPRESSION_TOKEN_THRESHOLD,
+  ProactiveCompactionLifecycle,
 } from '../context/chatCompressionService.js';
 import { MAX_STORED_TOOL_OUTPUT_BYTES } from '../utils/constants.js';
 import {
@@ -185,6 +186,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
   private readonly context: AgentLoopContext;
   private readonly onActivity?: ActivityCallback;
   private readonly compressionService: ChatCompressionService;
+  private readonly compactionLifecycle: ProactiveCompactionLifecycle;
   private readonly parentCallId?: string;
   private hasFailedCompressionAttempt = false;
   private cache: LRUCache<string, string>;
@@ -416,6 +418,9 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     this.resourceRegistry = resourceRegistry;
     this.onActivity = onActivity;
     this.compressionService = new ChatCompressionService();
+    this.compactionLifecycle = new ProactiveCompactionLifecycle(
+      this.compressionService,
+    );
     this.parentCallId = parentCallId;
     this.cache = new LRUCache<string, string>(10);
 
@@ -439,6 +444,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
   ): Promise<AgentTurnResult> {
     const promptId = `${this.agentId}#${turnCounter}`;
 
+    await this.scheduleProactiveCompaction(chat, promptId);
     await this.tryCompressChat(chat, promptId, combinedSignal);
 
     // Allow the agent definition to modify history before the model call
@@ -1046,6 +1052,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       });
       throw error; // Re-throw other errors or external aborts.
     } finally {
+      this.compactionLifecycle.clear();
       try {
         this.context.config
           .getM31aClient?.()
@@ -1071,16 +1078,67 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     }
   }
 
+  private getProactiveCompactionKey(): string {
+    return `subagent:${this.context.config.getSessionId()}:${this.agentId}`;
+  }
+
+  private resolveCompressionModel(): string {
+    const configuredModel = this.definition.modelConfig.model;
+    return !configuredModel || configuredModel === 'inherit'
+      ? resolveInheritedAgentModel(this.context.config)
+      : configuredModel;
+  }
+
+  private async scheduleProactiveCompaction(
+    chat: M31aChat,
+    promptId: string,
+  ): Promise<void> {
+    try {
+      if (this.hasFailedCompressionAttempt) {
+        return;
+      }
+      const model = this.resolveCompressionModel();
+      const threshold =
+        (await this.context.config.getCompressionThreshold()) ??
+        DEFAULT_COMPRESSION_TOKEN_THRESHOLD;
+      const contextOverride = this.context.config.getContextWindowOverride?.();
+      const modelLimit =
+        contextOverride !== undefined
+          ? tokenLimit(model, contextOverride)
+          : tokenLimit(model);
+      const currentHistory = chat.getHistory(false) ?? [];
+      const lastPromptTokenCount = chat.getLastPromptTokenCount?.() ?? 0;
+      const tokenCount =
+        lastPromptTokenCount > 0
+          ? lastPromptTokenCount
+          : estimateTokenCountSync(
+              currentHistory.flatMap((c) => c.parts || []),
+            );
+      this.compactionLifecycle.schedule({
+        key: this.getProactiveCompactionKey(),
+        sessionId: this.context.config.getSessionId(),
+        chat,
+        config: this.context.config,
+        model,
+        promptId,
+        tokenCount,
+        modelLimit,
+        compressionThreshold: threshold,
+      });
+    } catch (error) {
+      debugLogger.debug(
+        'Subagent proactive compaction scheduling failed:',
+        error,
+      );
+    }
+  }
+
   private async tryCompressChat(
     chat: M31aChat,
     prompt_id: string,
     abortSignal?: AbortSignal,
   ): Promise<void> {
-    const configuredModel = this.definition.modelConfig.model;
-    const model =
-      !configuredModel || configuredModel === 'inherit'
-        ? resolveInheritedAgentModel(this.context.config)
-        : configuredModel;
+    const model = this.resolveCompressionModel();
     const threshold =
       (await this.context.config.getCompressionThreshold()) ??
       DEFAULT_COMPRESSION_TOKEN_THRESHOLD;
@@ -1114,15 +1172,42 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       }
     }
 
-    const { newHistory, info } = await this.compressionService.compress(
-      chat,
-      prompt_id,
-      false,
+    const sessionId = this.context.config.getSessionId();
+    const compactionKey = this.getProactiveCompactionKey();
+    const prepared = this.compactionLifecycle.takePrepared({
+      key: compactionKey,
+      sessionId,
       model,
-      this.context.config,
-      this.hasFailedCompressionAttempt,
-      abortSignal,
-    );
+      chat,
+    });
+
+    const { newHistory, info } = prepared
+      ? await this.compressionService.compress(
+          chat,
+          prompt_id,
+          false,
+          model,
+          this.context.config,
+          this.hasFailedCompressionAttempt,
+          abortSignal,
+          prepared,
+        )
+      : await this.compressionService.compress(
+          chat,
+          prompt_id,
+          false,
+          model,
+          this.context.config,
+          this.hasFailedCompressionAttempt,
+          abortSignal,
+        );
+
+    if (
+      info.compressionStatus === CompressionStatus.COMPRESSED ||
+      info.compressionStatus === CompressionStatus.CONTENT_TRUNCATED
+    ) {
+      this.compactionLifecycle.invalidate(compactionKey, 'compaction applied');
+    }
 
     if (
       info.compressionStatus ===
