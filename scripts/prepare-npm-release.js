@@ -131,6 +131,7 @@ const publishPkg = {
   // them as dependencies so the published registry metadata reflects what
   // ships (npm shows 0 dependencies when this field is omitted).
   dependencies: { ...(rootPkg.dependencies || {}) },
+  devDependencies: { ...(rootPkg.devDependencies || {}) },
   optionalDependencies,
 };
 
