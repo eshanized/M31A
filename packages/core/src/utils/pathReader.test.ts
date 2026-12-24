@@ -267,6 +267,44 @@ describe('readPathFromWorkspace', () => {
     expect(result).toEqual(['Cannot display content of binary file: data.bin']);
   });
 
+  it.skipIf(process.platform === 'win32')(
+    'should compute workspace-relative paths when targetDir is a symlink',
+    async () => {
+      const realCwd = path.join(TEST_ROOT, 'real-cwd');
+      const symlinkCwd = path.join(TEST_ROOT, 'link-cwd');
+      mock({
+        [realCwd]: {
+          'data.bin': Buffer.from([0x00, 0x01, 0x02, 0x03]),
+          'ignored.txt': 'ignored content',
+        },
+      });
+      fs.symlinkSync(realCwd, symlinkCwd);
+      try {
+        const mockFileService = {
+          filterFiles: vi.fn((files: string[]) =>
+            files.filter((f) => f !== 'ignored.txt'),
+          ),
+        } as unknown as FileDiscoveryService;
+        const config = createMockConfig(symlinkCwd, [], mockFileService);
+
+        expect(await readPathFromWorkspace('ignored.txt', config)).toEqual([]);
+        expect(mockFileService.filterFiles).toHaveBeenCalledWith(
+          ['ignored.txt'],
+          {
+            respectGitIgnore: true,
+            respectM31aIgnore: true,
+          },
+        );
+        expect(await readPathFromWorkspace('data.bin', config)).toEqual([
+          'Cannot display content of binary file: data.bin',
+        ]);
+      } finally {
+        fs.rmSync(symlinkCwd, { force: true });
+        fs.rmSync(realCwd, { recursive: true, force: true });
+      }
+    },
+  );
+
   it('should read a file from an absolute path if within workspace', async () => {
     const absPath = path.join(OTHER_DIR, 'abs.txt');
     mock({

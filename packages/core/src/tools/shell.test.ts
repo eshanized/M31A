@@ -224,6 +224,11 @@ describe('ShellTool', () => {
         const match = cmd.match(/_bgpids_file=([^\r\n]+)/);
         if (match) {
           extractedTmpFile = match[1].replace(/['"]/g, '');
+          // Simulate the POSIX EXIT trap writing the background PIDs temp file.
+          if (mockPlatform() !== 'win32' && extractedTmpFile) {
+            fs.mkdirSync(path.dirname(extractedTmpFile), { recursive: true });
+            fs.writeFileSync(extractedTmpFile, '');
+          }
         }
         return {
           pid: 12345,

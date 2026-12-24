@@ -698,6 +698,22 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
     },
   );
 
+  async function createShellFixtureExecutable(
+    name: string,
+    scriptBody: string,
+    mode = 0o755,
+  ): Promise<string> {
+    const filePath = path.join(tempDir, name);
+    const content = `#!/bin/sh\n${scriptBody}\n`;
+    await fs.writeFile(filePath, content, { mode });
+    await fs.chmod(filePath, mode);
+    return filePath;
+  }
+
+  function shellSingleQuote(value: string): string {
+    return `'${value.replace(/'/g, "'\\''")}'`;
+  }
+
   // Spawn-backed fixture tests cannot run on Windows: there is no native
   // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
   // and fixture shell scripts cannot be spawned without a shell.
@@ -705,16 +721,13 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
     'enforces wall-clock timeout with SIGTERM-to-SIGKILL escalation',
     async () => {
       const pidFile = path.join(tempDir, 'stubborn.pid');
-      const exe = await createFixtureExecutable(
+      // Use /bin/sh rather than Node so process startup stays well under the
+      // 200ms wall-clock timeout even under heavy parallel CI load.
+      const exe = await createShellFixtureExecutable(
         'lp-ignore-sigterm',
-        `
-      const fs = require('node:fs');
-      fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
-      process.on('SIGTERM', () => {
-        // Intentionally ignore SIGTERM to exercise SIGKILL escalation.
-      });
-      setInterval(() => {}, 1000);
-      `,
+        `echo "$$" > ${shellSingleQuote(pidFile)}
+trap '' TERM
+while :; do sleep 1; done`,
       );
 
       const renderer = new LightpandaRenderer(
@@ -730,7 +743,8 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
         }),
       ).rejects.toMatchObject({ code: 'TIMEOUT' });
 
-      const pid = Number(await fs.readFile(pidFile, 'utf8'));
+      const pid = Number((await fs.readFile(pidFile, 'utf8')).trim());
+      expect(Number.isInteger(pid) && pid > 0).toBe(true);
       expect(() => process.kill(pid, 0)).toThrow();
     },
   );
@@ -742,13 +756,10 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
     'terminates the child process promptly on AbortSignal cancellation',
     async () => {
       const pidFile = path.join(tempDir, 'aborted.pid');
-      const exe = await createFixtureExecutable(
+      const exe = await createShellFixtureExecutable(
         'lp-abortable',
-        `
-      const fs = require('node:fs');
-      fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
-      setInterval(() => {}, 1000);
-      `,
+        `echo "$$" > ${shellSingleQuote(pidFile)}
+while :; do sleep 1; done`,
       );
 
       const renderer = new LightpandaRenderer(
@@ -763,20 +774,27 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
         maxOutputBytes: 50_000,
       });
 
-      // Wait briefly for the child to write its PID before aborting.
-      for (let i = 0; i < 40; i++) {
+      // Wait for the child to write its PID before aborting.
+      let pidFileReady = false;
+      for (let i = 0; i < 160; i++) {
         try {
-          await fs.access(pidFile);
-          break;
+          const content = (await fs.readFile(pidFile, 'utf8')).trim();
+          if (content.length > 0) {
+            pidFileReady = true;
+            break;
+          }
         } catch {
-          await new Promise((r) => setTimeout(r, 25));
+          // PID file not created yet.
         }
+        await new Promise((r) => setTimeout(r, 25));
       }
+      expect(pidFileReady).toBe(true);
       controller.abort(new Error('Caller cancelled'));
 
       await expect(renderPromise).rejects.toMatchObject({ code: 'ABORTED' });
 
-      const pid = Number(await fs.readFile(pidFile, 'utf8'));
+      const pid = Number((await fs.readFile(pidFile, 'utf8')).trim());
+      expect(Number.isInteger(pid) && pid > 0).toBe(true);
       expect(() => process.kill(pid, 0)).toThrow();
     },
   );

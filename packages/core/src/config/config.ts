@@ -1457,20 +1457,23 @@ export class Config implements McpContext, AgentLoopContext {
 
     // Initialize centralized FileDiscoveryService
     const discoverToolsHandle = startupProfiler.start('discover_tools');
-    this.getFileService();
-    if (this.getCheckpointingEnabled()) {
-      await this.getGitService();
+    try {
+      this.getFileService();
+      if (this.getCheckpointingEnabled()) {
+        await this.getGitService();
+      }
+      this.promptRegistry = new PromptRegistry();
+      this.resourceRegistry = new ResourceRegistry();
+
+      this.agentRegistry = new AgentRegistry(this);
+      await this.agentRegistry.initialize();
+
+      coreEvents.on(CoreEvent.AgentsRefreshed, this.onAgentsRefreshed);
+
+      this.toolRegistry = await this.createToolRegistry();
+    } finally {
+      discoverToolsHandle?.end();
     }
-    this.promptRegistry = new PromptRegistry();
-    this.resourceRegistry = new ResourceRegistry();
-
-    this.agentRegistry = new AgentRegistry(this);
-    await this.agentRegistry.initialize();
-
-    coreEvents.on(CoreEvent.AgentsRefreshed, this.onAgentsRefreshed);
-
-    this.toolRegistry = await this.createToolRegistry();
-    discoverToolsHandle?.end();
     this.mcpClientManager = new McpClientManager(
       this.clientVersion,
       this,

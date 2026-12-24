@@ -18,12 +18,14 @@ import { LlmRole } from '../telemetry/llmRole.js';
 import { coreEvents, CoreEvent } from '../utils/events.js';
 
 vi.mock('../mcp/token-storage/hybrid-token-storage.js', () => ({
-  HybridTokenStorage: vi.fn().mockImplementation(() => ({
-    getCredentials: vi.fn().mockResolvedValue(null),
-    setCredentials: vi.fn().mockResolvedValue(undefined),
-    deleteCredentials: vi.fn().mockResolvedValue(undefined),
-    getStorageType: vi.fn().mockResolvedValue('keychain'),
-  })),
+  // Use a class rather than vi.fn().mockImplementation so vi.restoreAllMocks()
+  // in afterEach does not wipe the constructor between tests.
+  HybridTokenStorage: class MockHybridTokenStorage {
+    getCredentials = vi.fn().mockResolvedValue(null);
+    setCredentials = vi.fn().mockResolvedValue(undefined);
+    deleteCredentials = vi.fn().mockResolvedValue(undefined);
+    getStorageType = vi.fn().mockResolvedValue('keychain');
+  },
 }));
 
 describe('Config.selectModel runtime provider switching', () => {
