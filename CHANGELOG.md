@@ -8,6 +8,68 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [v2.6.4] - 2026-12-24
+
+### Added
+
+- **Proactive background compaction (`@m31a/core`):** Integrated
+  `ProactiveCompactionLifecycle` and `CompactionPrecomputer` into the primary
+  agent and local subagent lifecycle (`#254`, `#171`). Compaction summaries are
+  prepared ahead of the synchronous threshold, validated against session, model,
+  and source-history fingerprints before reuse, and fall back to synchronous
+  compression when stale, cancelled, or invalid.
+- **UI visual & SVG snapshot regression coverage (`@m31a/cli`):** Expanded
+  snapshot baselines across `App`, dialogs, `Sidebar`, `McpSidebarSection`,
+  `SessionBrowser`, `AgentsStatus`, `McpStatus`, `SkillsList`, messages,
+  `SkillGroupDisplay`, shared UI components, and layout integration (`#256`).
+
+### Changed
+
+- **Brand logo mark (`assets/`, `docs/public/img/`, `@m31a/devtools`):**
+  Replaced the M31A logo artwork with the provided mark in the brand gradient
+  palette (dark `#FF6458`→`#ED174C`→`#A20F38`, darker light variant, monochrome
+  `currentColor`, white favicon tile), tight-cropped to `viewBox="32 40 82 88"`,
+  added a stroke-fattened small-size treatment below 32 px (`favicon.svg` and
+  `M31aLogo` auto-switch), updated `social-card.svg` with an icon and wordmark
+  lockup, and documented usage rules in `assets/M31A_brand.md` (`#311`).
+- **Filesystem backend routing (`@m31a/core`, `@m31a/cli`):** Extended
+  `FileSystemService` capabilities with explicit `ENOTSUP` errors and routed
+  discovery, search, mutation, and formatting tools (`glob`, `grep`, `ls`,
+  `ripGrep`, `apply-patch`, `edit`, `write-file`, `read-many-files`,
+  `formatterService`) through configured backend boundaries, with corresponding
+  `acpFileSystemService` and `sandboxedFileSystemService` updates and regression
+  tests (`#255`, `#202`).
+- **Test harnesses, benchmarks, and CI hardening (`@m31a/test-utils`,
+  `scripts/`, `.github/workflows/ci.yml`):** Closed remaining false-green paths
+  in `test-rig`, memory/perf harnesses, tracker eval, and regression scripts so
+  missing telemetry, zero measurements, missing Podman success, content
+  mismatches, and empty eval selections fail non-zero (`#253`, `#169`). Updated
+  perf scenarios to report child-process telemetry, refreshed CI memory heap
+  baselines, gated 9 live-API integration suites behind `hasLiveApiKey`, and
+  configured root-integration and macOS smoke CI jobs as informational until
+  green. Added unit tests in `scripts/tests/false-green-helpers.test.ts`.
+
+### Fixed
+
+- **Browser MCP server bundling & delegation policy (`@m31a/core`):** Bundled
+  `chrome-devtools-mcp/build/src/bin/chrome-devtools-mcp-main.js` instead of the
+  library-only `index.js` entrypoint (fixing immediate exit 0 / MCP
+  `-32000 Connection closed` on `browser_agent` invocations), evaluated
+  `invoke_agent` policy against original `{agent_name, prompt}` parameters in
+  `DelegateInvocation.shouldConfirmExecute` before delegating to child
+  invocations, and resolved root integration test failures (`#309`).
+- **Session restoration failure handling (`@m31a/cli`):** Propagated session
+  restoration failures in `useSessionBrowser` and `useSessionResume` with
+  expanded unit coverage (`#307`).
+- **npm release metadata (`scripts/prepare-npm-release.js`):** Included
+  `devDependencies` metadata from the root manifest in generated publish
+  manifests (`#308`).
+- **Git snapshot restore & concurrent DNS lookups (`@m31a/core`):** Updated
+  `GitService.restoreProjectFromSnapshot()` to use `git reset --hard` so
+  `git clean -f -d` no longer deletes restored files, and deduplicated
+  concurrent in-flight DNS/private-IP lookups per hostname in `WebFetchTool`
+  (`#253`).
+
 ## [v2.6.3] - 2026-12-22
 
 ### Changed
