@@ -87,4 +87,38 @@ describe('CodebaseInvestigatorAgent', () => {
     expect(prompt).not.toContain('<scratchpad>');
     expect(prompt).not.toContain('Thinking on Paper');
   });
+
+  it('Test I: stays strictly read-only with bounded limits and unresolved-question output', () => {
+    const agent = CodebaseInvestigatorAgent(config);
+    expect(agent.toolConfig?.tools).toEqual([
+      LS_TOOL_NAME,
+      READ_FILE_TOOL_NAME,
+      GLOB_TOOL_NAME,
+      GREP_TOOL_NAME,
+    ]);
+    expect(agent.runConfig?.maxTurns).toBeLessThanOrEqual(20);
+    expect(agent.runConfig?.maxTimeMinutes).toBeLessThanOrEqual(5);
+
+    const schema = agent.outputConfig?.schema;
+    expect(schema).toBeDefined();
+    const parsed = schema!.parse({
+      SummaryOfFindings: 'Found target files.',
+      ExplorationTrace: ['Used grep to locate header component.'],
+      RelevantLocations: [
+        {
+          FilePath: 'src/Header.tsx',
+          Reasoning: 'Renders logo.',
+          KeySymbols: ['Header'],
+        },
+      ],
+      UnresolvedQuestions: ['Confirm dark-mode logo asset.'],
+      ScopeNote: 'Kept backend API out of scope.',
+    });
+    expect(parsed.UnresolvedQuestions).toEqual([
+      'Confirm dark-mode logo asset.',
+    ]);
+    expect(parsed.ScopeNote).toBe('Kept backend API out of scope.');
+    expect(agent.promptConfig.query).toContain('strictly within the scope');
+    expect(agent.promptConfig.systemPrompt).toContain('UnresolvedQuestions');
+  });
 });
