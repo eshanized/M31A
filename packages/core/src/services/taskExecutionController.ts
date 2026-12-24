@@ -34,7 +34,6 @@ import {
   EDIT_TOOL_NAME,
   WRITE_FILE_TOOL_NAME,
   APPLY_PATCH_TOOL_NAME,
-  EDIT_TOOL_NAMES,
   SHELL_TOOL_NAME,
   EXECUTE_TOOL_NAME,
   WRITE_TODOS_TOOL_NAME,
@@ -44,8 +43,16 @@ import {
   EXIT_PLAN_MODE_TOOL_NAME,
   AGENT_TOOL_NAME,
 } from '../tools/tool-names.js';
+import type { Kind } from '../tools/tools.js';
 import { isSubpath, resolveToRealPath } from '../utils/paths.js';
 import { debugLogger } from '../utils/debugLogger.js';
+import {
+  analyzeReadOnlyShellCommand,
+  analyzeVerificationCommand,
+  classifyToolCapability,
+  parseShellSegments,
+  type VerificationCategory,
+} from './taskShellPolicy.js';
 
 export type TaskIntent =
   | 'answer'
@@ -97,8 +104,25 @@ export interface FailedWriteAttempt {
 
 export interface VerificationResultRecord {
   command: string;
+  executable?: string;
+  args?: string[];
+  cwd?: string;
+  exitCode?: number | null;
+  categories?: VerificationCategory[];
+  qualifiesAsVerification?: boolean;
+  stale?: boolean;
   passed: boolean;
   summary?: string;
+  atMs: number;
+}
+
+export interface OperationResultRecord {
+  command: string;
+  operationKey: string;
+  executable?: string;
+  exitCode?: number | null;
+  succeeded: boolean;
+  error?: string;
   atMs: number;
 }
 
@@ -137,6 +161,8 @@ export interface TaskContract {
   nonGoals: string[];
   acceptanceCriteria: string[];
   requiredVerification: string[];
+  /** Canonical verification categories required after the final mutation. */
+  requiredVerificationCategories: VerificationCategory[];
   researchBudget: ResearchBudget;
   discoveredFiles: string[];
   readRanges: Record<string, string[]>;
@@ -144,6 +170,8 @@ export interface TaskContract {
   modifiedFiles: string[];
   failedWriteAttempts: FailedWriteAttempt[];
   verificationResults: VerificationResultRecord[];
+  /** Operational command outcomes (deploy, publish, release, etc.) for automation tasks. */
+  operationResults: OperationResultRecord[];
   unresolvedQuestions: UnresolvedQuestionRecord[];
   delegatedInvestigations: DelegatedInvestigationRecord[];
   /** Timestamp of the most recent successful file mutation (invalidates earlier verification). */
@@ -223,6 +251,8 @@ export interface ToolOutcomeInput {
   toolName: string;
   args?: Record<string, unknown>;
   success: boolean;
+  exitCode?: number | null;
+  cwd?: string;
   error?: string;
   resultText?: string;
 }
@@ -236,6 +266,7 @@ const MAX_RANGES_PER_FILE = 16;
 const MAX_TRACKED_SEARCHES = 64;
 const MAX_TRACKED_FAILURES = 20;
 const MAX_TRACKED_VERIFICATIONS = 20;
+const MAX_TRACKED_OPERATIONS = 32;
 const MAX_PHASE_HISTORY = 32;
 const DEFAULT_MAX_WATCHDOG_INTERVENTIONS = 2;
 
@@ -325,9 +356,6 @@ const PLANNING_TOOL_NAMES: ReadonlySet<string> = new Set([
   ENTER_PLAN_MODE_TOOL_NAME,
   EXIT_PLAN_MODE_TOOL_NAME,
 ]);
-
-const VERIFICATION_COMMAND_PATTERN =
-  /\b(test|vitest|jest|pytest|mocha|go\s+test|cargo\s+test|build|tsc|typecheck|lint|eslint|check|fmt|format|verify|clippy|ruff|mypy|make\s+test|make\s+check|npm\s+run\s+(test|build|lint|typecheck|check)|pnpm\s+(test|build|lint|typecheck)|yarn\s+(test|build|lint|typecheck))\b/i;
 
 const EXPLICIT_READ_ONLY_PATTERN =
   /\b(don'?t|do\s+not|without|no)\s+(make|making|apply|applying|edit|editing|modify|modifying|write|writing|change|changing)\b|\bread[- ]?only\b|\bjust\s+(explain|analyze|investigate|review|answer|tell\s+me)\b|\bonly\s+(explain|analyze|investigate|review|answer)\b/i;
@@ -741,8 +769,40 @@ function extractDiscoveredFileHints(
   return [...found];
 }
 
-function isVerificationCommand(command: string): boolean {
-  return VERIFICATION_COMMAND_PATTERN.test(command);
+function deriveRequiredVerificationCategories(
+  objective: string,
+  intent: TaskIntent,
+): VerificationCategory[] {
+  if (intent !== 'implementation' && intent !== 'debugging') {
+    return [];
+  }
+  const cats = new Set<VerificationCategory>();
+  if (/\b(build|compile|bundle)\b/i.test(objective)) {
+    cats.add('build');
+  }
+  if (/\b(typecheck|type[- ]check|tsc|mypy|pyright)\b/i.test(objective)) {
+    cats.add('typecheck');
+  }
+  if (/\b(lint|eslint|clippy|ruff|flake8)\b/i.test(objective)) {
+    cats.add('lint');
+  }
+  if (
+    /\b(test|tests|vitest|jest|pytest|mocha|cargo\s+test|go\s+test)\b/i.test(
+      objective,
+    )
+  ) {
+    cats.add('test');
+  }
+  if (cats.size === 0) {
+    cats.add('test');
+  }
+  return [...cats];
+}
+
+function normalizeOperationKey(command: string, executable?: string): string {
+  const normalized = command.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (normalized) return normalized.slice(0, 160);
+  return (executable ?? 'unknown').toLowerCase();
 }
 
 function buildDefaultAcceptanceCriteria(intent: TaskIntent): string[] {
@@ -857,6 +917,7 @@ export class TaskExecutionController {
     nonGoals?: string[];
     acceptanceCriteria?: string[];
     requiredVerification?: string[];
+    requiredVerificationCategories?: VerificationCategory[];
   }): TaskContract {
     const existing = this.tasks.get(input.promptId);
     if (existing) {
@@ -900,6 +961,9 @@ export class TaskExecutionController {
         input.acceptanceCriteria ?? buildDefaultAcceptanceCriteria(intent),
       requiredVerification:
         input.requiredVerification ?? buildDefaultRequiredVerification(intent),
+      requiredVerificationCategories:
+        input.requiredVerificationCategories ??
+        deriveRequiredVerificationCategories(objective, intent),
       researchBudget: createAdaptiveResearchBudget(complexity, intent),
       discoveredFiles: [],
       readRanges: {},
@@ -907,6 +971,7 @@ export class TaskExecutionController {
       modifiedFiles: [],
       failedWriteAttempts: [],
       verificationResults: [],
+      operationResults: [],
       unresolvedQuestions: [],
       delegatedInvestigations: [],
       lastMeaningfulProgressAtMs: now,
@@ -953,13 +1018,15 @@ export class TaskExecutionController {
   }
 
   /**
-   * Authorizes a tool invocation against the intersection of the task-level
-   * `authorizedWriteScope` and the current runtime approval mode.
+   * Capability-aware runtime authorization evaluated against the intersection
+   * of task-level `authorizedWriteScope` and current runtime `ApprovalMode`.
    *
-   * Never grants permissions beyond existing runtime policy; returns
-   * `{ allowed: false, reason }` when a mutating tool violates task scope.
+   * Covers workspace mutations (`replace`, `write_file`, `apply_patch`, and
+   * any `Kind.Edit`/`Delete`/`Move` tool), external mutations (unannotated MCP
+   * tools, `kill_background_process`, opaque execute tools), and shell commands
+   * (strict fail-closed read-only command analysis via M31A's shell parser).
    */
-  checkWriteAuthorization(
+  checkToolAuthorization(
     toolName: string,
     args?: Record<string, unknown>,
     options?: {
@@ -967,9 +1034,18 @@ export class TaskExecutionController {
       approvalMode?: ApprovalMode;
       plansDir?: string;
       projectRoot?: string;
+      toolKind?: Kind;
+      toolAnnotations?: { readOnlyHint?: boolean } | null;
+      isMcpTool?: boolean;
     },
   ): { allowed: true } | { allowed: false; reason: string } {
-    if (!EDIT_TOOL_NAMES.has(toolName)) {
+    const capability = classifyToolCapability(
+      toolName,
+      options?.toolKind,
+      options?.toolAnnotations,
+      options?.isMcpTool,
+    );
+    if (capability === 'read_only' || capability === 'tracker_state') {
       return { allowed: true };
     }
 
@@ -994,6 +1070,27 @@ export class TaskExecutionController {
       return { allowed: true };
     }
 
+    if (capability === 'external_mutation') {
+      return {
+        allowed: false,
+        reason: `Tool '${toolName}' has external side effects and is not permitted for task intent '${task.intent}' (authorized_write_scope=${effectiveScope}).`,
+      };
+    }
+
+    if (capability === 'shell_execution') {
+      const command =
+        typeof args?.['command'] === 'string' ? args['command'] : '';
+      const analysis = analyzeReadOnlyShellCommand(command);
+      if (!analysis.allowed) {
+        return {
+          allowed: false,
+          reason: `${analysis.reason ?? 'Shell command is not permitted.'} (task intent='${task.intent}', authorized_write_scope=${effectiveScope})`,
+        };
+      }
+      return { allowed: true };
+    }
+
+    // workspace_mutation
     if (effectiveScope === 'none') {
       return {
         allowed: false,
@@ -1033,6 +1130,25 @@ export class TaskExecutionController {
       allowed: false,
       reason: `Write tool '${toolName}' is blocked in Plan Mode (authorized_write_scope=plan-only). Ordinary source modifications remain prohibited until plan approval occurs.`,
     };
+  }
+
+  /**
+   * Backward-compatible alias delegating to capability-aware `checkToolAuthorization`.
+   */
+  checkWriteAuthorization(
+    toolName: string,
+    args?: Record<string, unknown>,
+    options?: {
+      promptId?: string;
+      approvalMode?: ApprovalMode;
+      plansDir?: string;
+      projectRoot?: string;
+      toolKind?: Kind;
+      toolAnnotations?: { readOnlyHint?: boolean } | null;
+      isMcpTool?: boolean;
+    },
+  ): { allowed: true } | { allowed: false; reason: string } {
+    return this.checkToolAuthorization(toolName, args, options);
   }
 
   /**
@@ -1087,6 +1203,18 @@ export class TaskExecutionController {
     }
 
     if (task.intent === 'automation') {
+      // Every distinct operational command must succeed on its latest attempt.
+      const latestByOp = new Map<string, OperationResultRecord>();
+      for (const op of task.operationResults) {
+        latestByOp.set(op.operationKey, op);
+      }
+      const failedOp = [...latestByOp.values()].find((op) => !op.succeeded);
+      if (failedOp) {
+        return {
+          ok: false,
+          reason: `Operational command failed (${failedOp.command}${failedOp.exitCode !== undefined && failedOp.exitCode !== null ? `, exit=${failedOp.exitCode}` : ''}); resolve via retry or report a blocker before completing.`,
+        };
+      }
       const latestVerification = task.verificationResults.at(-1);
       if (latestVerification && !latestVerification.passed) {
         return {
@@ -1099,28 +1227,50 @@ export class TaskExecutionController {
     }
 
     // implementation / debugging
-    if (task.modifiedFiles.length === 0) {
+    if (
+      task.modifiedFiles.length === 0 &&
+      task.lastMutationAtMs === undefined
+    ) {
       return {
         ok: false,
         reason: `Task intent '${task.intent}' has not modified any files yet.`,
       };
     }
-    const latestVerification = task.verificationResults.at(-1);
-    if (latestVerification && !latestVerification.passed) {
+
+    const requiredCats =
+      task.requiredVerificationCategories.length > 0
+        ? task.requiredVerificationCategories
+        : (['test'] as VerificationCategory[]);
+    const missingCategories: VerificationCategory[] = [];
+    const failedCategories: VerificationCategory[] = [];
+
+    for (const category of requiredCats) {
+      const matchingPostMutation = task.verificationResults.filter(
+        (v) =>
+          v.qualifiesAsVerification !== false &&
+          v.stale !== true &&
+          (v.categories?.includes(category) ?? false) &&
+          (task.lastMutationAtMs === undefined ||
+            v.atMs >= task.lastMutationAtMs),
+      );
+      const latestForCat = matchingPostMutation.at(-1);
+      if (!latestForCat) {
+        missingCategories.push(category);
+      } else if (!latestForCat.passed) {
+        failedCategories.push(category);
+      }
+    }
+
+    if (failedCategories.length > 0) {
       return {
         ok: false,
-        reason: `Latest verification failed (${latestVerification.command}); cannot complete until verification passes after the final mutation.`,
+        reason: `Required verification failed after the final mutation: ${failedCategories.join(', ')}.`,
       };
     }
-    if (
-      task.lastSuccessfulVerificationAtMs === undefined ||
-      (task.lastMutationAtMs !== undefined &&
-        task.lastSuccessfulVerificationAtMs < task.lastMutationAtMs)
-    ) {
+    if (missingCategories.length > 0) {
       return {
         ok: false,
-        reason:
-          'Post-mutation verification has not passed yet; run required verification after the latest modification before completing.',
+        reason: `Missing required post-mutation verification evidence for: ${missingCategories.join(', ')}.`,
       };
     }
 
@@ -1388,9 +1538,13 @@ export class TaskExecutionController {
             task.modifiedFiles = task.modifiedFiles.slice(-MAX_TRACKED_FILES);
           }
         }
-        // Any mutation invalidates earlier verification evidence.
+        // Any mutation invalidates earlier verification evidence (flag explicitly
+        // to avoid same-millisecond timestamp races).
         task.lastMutationAtMs = now;
         task.lastSuccessfulVerificationAtMs = undefined;
+        for (const record of task.verificationResults) {
+          record.stale = true;
+        }
         task.researchBudget.unproductiveDiscoveryStreak = 0;
         if (
           task.phase === 'classification' ||
@@ -1452,7 +1606,8 @@ export class TaskExecutionController {
       return;
     }
 
-    // 4. Shell / execution tools (verification vs generic execution).
+    // 4. Shell / execution tools (evidence-based verification, automation
+    //    outcome tracking, and shell-mutation invalidation).
     if (toolName === SHELL_TOOL_NAME || toolName === EXECUTE_TOOL_NAME) {
       const command =
         typeof args?.['command'] === 'string'
@@ -1460,10 +1615,57 @@ export class TaskExecutionController {
           : typeof args?.['code'] === 'string'
             ? args['code']
             : toolName;
-      if (isVerificationCommand(command)) {
-        const passed = input.success;
+      const exitCode = input.exitCode;
+      const succeeded =
+        input.success &&
+        (exitCode === undefined || exitCode === null || exitCode === 0);
+
+      const parsedSegs = parseShellSegments(command);
+      const primaryExec = parsedSegs?.[0]?.executable;
+      const opKey = normalizeOperationKey(command, primaryExec);
+
+      // Record structured operational outcome for every shell/execute command.
+      task.operationResults.push({
+        command: truncateText(command, 200),
+        operationKey: opKey,
+        executable: primaryExec,
+        exitCode,
+        succeeded,
+        error: succeeded
+          ? undefined
+          : truncateText(
+              input.error ??
+                (exitCode !== undefined && exitCode !== null
+                  ? `Exited with code ${exitCode}`
+                  : 'Command failed'),
+              200,
+            ),
+        atMs: now,
+      });
+      if (task.operationResults.length > MAX_TRACKED_OPERATIONS) {
+        task.operationResults = task.operationResults.slice(
+          -MAX_TRACKED_OPERATIONS,
+        );
+      }
+
+      const verification =
+        toolName === SHELL_TOOL_NAME
+          ? analyzeVerificationCommand(command)
+          : {
+              qualifiesAsVerification: false,
+              categories: [] as VerificationCategory[],
+            };
+
+      if (verification.qualifiesAsVerification) {
+        const passed = succeeded;
         task.verificationResults.push({
           command: truncateText(command, 200),
+          executable: verification.executable,
+          args: verification.args,
+          cwd: input.cwd,
+          exitCode,
+          categories: verification.categories,
+          qualifiesAsVerification: true,
           passed,
           summary: input.error
             ? truncateText(input.error, 200)
@@ -1487,7 +1689,11 @@ export class TaskExecutionController {
         if (passed) {
           task.lastSuccessfulVerificationAtMs = now;
         }
-        if (task.modifiedFiles.length > 0 && task.phase === 'implementation') {
+        if (
+          (task.modifiedFiles.length > 0 ||
+            task.lastMutationAtMs !== undefined) &&
+          task.phase === 'implementation'
+        ) {
           this.transitionPhase(
             'verification',
             `Running verification: ${truncateText(command, 80)}.`,
@@ -1496,15 +1702,49 @@ export class TaskExecutionController {
         }
         this.markProgress(
           task,
-          `Verification ${passed ? 'passed' : 'failed'}: ${truncateText(command, 80)}.`,
+          `Verification ${passed ? 'passed' : 'failed'} (${verification.categories.join(', ')}): ${truncateText(command, 80)}.`,
           now,
         );
-      } else if (input.success) {
-        this.markProgress(
-          task,
-          `Executed command: ${truncateText(command, 80)}.`,
-          now,
-        );
+        return;
+      }
+
+      // Non-verification shell command: check if it could have mutated workspace state.
+      const readOnlyCheck =
+        toolName === SHELL_TOOL_NAME
+          ? analyzeReadOnlyShellCommand(command)
+          : { allowed: true, segments: [] };
+
+      if (succeeded) {
+        if (!readOnlyCheck.allowed && isMutatingIntent(task.intent)) {
+          // Shell mutation invalidates any prior verification evidence (flag
+          // explicitly to avoid same-millisecond timestamp races).
+          task.lastMutationAtMs = now;
+          task.lastSuccessfulVerificationAtMs = undefined;
+          for (const record of task.verificationResults) {
+            record.stale = true;
+          }
+          if (task.phase === 'verification') {
+            this.transitionPhase(
+              'implementation',
+              `Shell mutation invalidated prior verification: ${truncateText(command, 80)}.`,
+              task.promptId,
+            );
+          }
+          this.markProgress(
+            task,
+            `Shell command executed (may mutate state): ${truncateText(command, 80)}.`,
+            now,
+          );
+        } else {
+          this.markProgress(
+            task,
+            `Executed command: ${truncateText(command, 80)}.`,
+            now,
+          );
+        }
+      } else {
+        task.turnsSinceProgress++;
+        task.updatedAtMs = now;
       }
       return;
     }
@@ -1847,6 +2087,11 @@ export class TaskExecutionController {
       `objective: ${truncateText(task.objective, 320)}`,
       `acceptance_criteria: ${task.acceptanceCriteria.slice(0, 4).join(' | ')}`,
       `required_verification: ${task.requiredVerification.slice(0, 3).join(' | ')}`,
+      ...(task.requiredVerificationCategories.length > 0
+        ? [
+            `required_verification_categories: ${task.requiredVerificationCategories.join(', ')}`,
+          ]
+        : []),
       `verification_status: ${verificationStatus}`,
       `last_progress: ${task.lastMeaningfulProgressSummary}`,
     ];
@@ -1927,6 +2172,9 @@ export class TaskExecutionController {
       nonGoals: [...contract.nonGoals],
       acceptanceCriteria: [...contract.acceptanceCriteria],
       requiredVerification: [...contract.requiredVerification],
+      requiredVerificationCategories: [
+        ...contract.requiredVerificationCategories,
+      ],
       researchBudget: { ...contract.researchBudget },
       discoveredFiles: [...contract.discoveredFiles],
       readRanges: Object.fromEntries(
@@ -1935,7 +2183,12 @@ export class TaskExecutionController {
       seenSearchQueries: [...contract.seenSearchQueries],
       modifiedFiles: [...contract.modifiedFiles],
       failedWriteAttempts: contract.failedWriteAttempts.map((f) => ({ ...f })),
-      verificationResults: contract.verificationResults.map((v) => ({ ...v })),
+      verificationResults: contract.verificationResults.map((v) => ({
+        ...v,
+        ...(v.args ? { args: [...v.args] } : {}),
+        ...(v.categories ? { categories: [...v.categories] } : {}),
+      })),
+      operationResults: contract.operationResults.map((o) => ({ ...o })),
       unresolvedQuestions: contract.unresolvedQuestions.map((q) => ({ ...q })),
       delegatedInvestigations: contract.delegatedInvestigations.map((d) => ({
         ...d,
@@ -1971,6 +2224,7 @@ export function serializeTaskContractBlock(contract: TaskContract): string {
     nonGoals: contract.nonGoals,
     acceptanceCriteria: contract.acceptanceCriteria,
     requiredVerification: contract.requiredVerification,
+    requiredVerificationCategories: contract.requiredVerificationCategories,
     researchBudget: contract.researchBudget,
     discoveredFiles: contract.discoveredFiles.slice(-MAX_TRACKED_FILES),
     readRanges: boundedReadRanges,
@@ -1978,6 +2232,7 @@ export function serializeTaskContractBlock(contract: TaskContract): string {
     modifiedFiles: contract.modifiedFiles.slice(-24),
     failedWriteAttempts: contract.failedWriteAttempts.slice(-10),
     verificationResults: contract.verificationResults.slice(-10),
+    operationResults: contract.operationResults.slice(-MAX_TRACKED_OPERATIONS),
     unresolvedQuestions: contract.unresolvedQuestions.slice(-10),
     delegatedInvestigations: contract.delegatedInvestigations.slice(-10),
     lastMutationAtMs: contract.lastMutationAtMs,
@@ -2088,6 +2343,23 @@ function parseFailedWriteAttempts(value: unknown): FailedWriteAttempt[] {
   return items;
 }
 
+function parseVerificationCategories(value: unknown): VerificationCategory[] {
+  if (!Array.isArray(value)) return [];
+  const valid: VerificationCategory[] = [];
+  for (const item of value) {
+    if (
+      item === 'test' ||
+      item === 'build' ||
+      item === 'typecheck' ||
+      item === 'lint' ||
+      item === 'check'
+    ) {
+      valid.push(item);
+    }
+  }
+  return valid;
+}
+
 function parseVerificationResults(value: unknown): VerificationResultRecord[] {
   if (!Array.isArray(value)) return [];
   const items: VerificationResultRecord[] = [];
@@ -2102,8 +2374,27 @@ function parseVerificationResults(value: unknown): VerificationResultRecord[] {
       typeof atMs === 'number' &&
       Number.isFinite(atMs)
     ) {
+      const categories = parseVerificationCategories(entry['categories']);
+      const exitCode = entry['exitCode'];
+      const rawArgs = entry['args'];
+      const qualifies = entry['qualifiesAsVerification'];
+      const stale = entry['stale'];
       items.push({
         command,
+        executable: readOptionalString(entry, 'executable'),
+        args: Array.isArray(rawArgs)
+          ? rawArgs.filter((a): a is string => typeof a === 'string')
+          : undefined,
+        cwd: readOptionalString(entry, 'cwd'),
+        exitCode:
+          exitCode === null ||
+          (typeof exitCode === 'number' && Number.isFinite(exitCode))
+            ? exitCode
+            : undefined,
+        categories: categories.length > 0 ? categories : undefined,
+        qualifiesAsVerification:
+          typeof qualifies === 'boolean' ? qualifies : undefined,
+        stale: typeof stale === 'boolean' ? stale : undefined,
         passed,
         summary: readOptionalString(entry, 'summary'),
         atMs,
@@ -2111,6 +2402,41 @@ function parseVerificationResults(value: unknown): VerificationResultRecord[] {
     }
   }
   return items;
+}
+
+function parseOperationResults(value: unknown): OperationResultRecord[] {
+  if (!Array.isArray(value)) return [];
+  const items: OperationResultRecord[] = [];
+  for (const entry of value) {
+    if (!isPlainRecord(entry)) continue;
+    const command = readOptionalString(entry, 'command');
+    const operationKey = readOptionalString(entry, 'operationKey');
+    const succeeded = entry['succeeded'];
+    const atMs = entry['atMs'];
+    if (
+      command &&
+      operationKey &&
+      typeof succeeded === 'boolean' &&
+      typeof atMs === 'number' &&
+      Number.isFinite(atMs)
+    ) {
+      const exitCode = entry['exitCode'];
+      items.push({
+        command,
+        operationKey,
+        executable: readOptionalString(entry, 'executable'),
+        exitCode:
+          exitCode === null ||
+          (typeof exitCode === 'number' && Number.isFinite(exitCode))
+            ? exitCode
+            : undefined,
+        succeeded,
+        error: readOptionalString(entry, 'error'),
+        atMs,
+      });
+    }
+  }
+  return items.slice(-MAX_TRACKED_OPERATIONS);
 }
 
 function parseUnresolvedQuestions(value: unknown): UnresolvedQuestionRecord[] {
@@ -2385,6 +2711,12 @@ export function parseTaskContractBlock(text: string): TaskContract | undefined {
     nonGoals: strArr(raw['nonGoals']),
     acceptanceCriteria: strArr(raw['acceptanceCriteria']),
     requiredVerification: strArr(raw['requiredVerification']),
+    requiredVerificationCategories:
+      Array.isArray(raw['requiredVerificationCategories']) &&
+      parseVerificationCategories(raw['requiredVerificationCategories'])
+        .length > 0
+        ? parseVerificationCategories(raw['requiredVerificationCategories'])
+        : deriveRequiredVerificationCategories(objective, intent),
     researchBudget: {
       complexity,
       softDiscoveryLimit: readFiniteNumber(
@@ -2425,6 +2757,7 @@ export function parseTaskContractBlock(text: string): TaskContract | undefined {
     modifiedFiles: strArr(raw['modifiedFiles']),
     failedWriteAttempts: parseFailedWriteAttempts(raw['failedWriteAttempts']),
     verificationResults: parseVerificationResults(raw['verificationResults']),
+    operationResults: parseOperationResults(raw['operationResults']),
     unresolvedQuestions: parseUnresolvedQuestions(raw['unresolvedQuestions']),
     delegatedInvestigations: parseDelegatedInvestigations(
       raw['delegatedInvestigations'],
