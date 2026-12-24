@@ -32,6 +32,18 @@ const CodebaseInvestigationReportSchema = z.object({
       }),
     )
     .describe('A list of relevant files and the key symbols within them.'),
+  UnresolvedQuestions: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'Specific questions that remain unresolved and require further evidence or parent decision.',
+    ),
+  ScopeNote: z
+    .string()
+    .optional()
+    .describe(
+      'Brief statement of what was bounded out of scope or already known to the parent.',
+    ),
 });
 
 /**
@@ -54,9 +66,9 @@ export const CodebaseInvestigatorAgent = (
     promptInheritance: 'shared-core',
     displayName: 'Codebase Investigator Agent',
     description:
-      `The specialized tool for codebase analysis, architectural mapping, and understanding system-wide dependencies. ` +
-      `Invoke this tool for tasks like vague requests, bug root-cause analysis, system refactoring, comprehensive feature implementation or to answer questions about the codebase that require investigation. ` +
-      `It returns a structured report with key file paths, symbols, and actionable architectural insights.`,
+      `The specialized read-only tool for bounded codebase analysis, architectural mapping, and dependency discovery. ` +
+      `Invoke this tool only when localization is genuinely uncertain or multi-subsystem dependencies need mapping — not for simple targeted updates where relevant files can be searched directly. ` +
+      `It returns a structured report with key file paths, symbols, unresolved questions, and actionable insights so the parent agent can decide its next phase.`,
     inputConfig: {
       inputSchema: {
         type: 'object',
@@ -91,8 +103,8 @@ export const CodebaseInvestigatorAgent = (
     },
 
     runConfig: {
-      maxTimeMinutes: 10,
-      maxTurns: 50,
+      maxTimeMinutes: 5,
+      maxTurns: 20,
     },
 
     toolConfig: {
@@ -106,7 +118,7 @@ export const CodebaseInvestigatorAgent = (
     },
 
     promptConfig: {
-      query: `Your task is to do a deep investigation of the codebase to find all relevant files, code locations, architectural mental map and insights to solve  for the following user objective:
+      query: `Investigate the codebase strictly within the scope of the following parent objective. Focus on identifying the relevant files, key symbols, dependencies, and any unresolved questions needed for the parent agent's next phase. Avoid re-reading files the parent already inspected, and stop once sufficient evidence is gathered rather than mapping the entire repository:
 <objective>
 \${objective}
 </objective>`,
