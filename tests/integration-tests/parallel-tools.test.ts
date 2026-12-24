@@ -36,8 +36,11 @@ describe('Parallel Tool Execution Integration', () => {
     const run = await rig.runInteractive({ approvalMode: 'default' });
 
     try {
-      // 1. Trigger the wave
-      await run.type('ok');
+      // 1. Express an explicit implementation directive matching the fixture's
+      //    write_file operation (preserving default approval mode & prompts).
+      await run.type(
+        'Create output.txt with wave2 and read the four text files.',
+      );
       await run.type('\r');
 
       // 3. Wait for the write_file prompt.
