@@ -13,6 +13,7 @@
  * - Deterministic serialization/restoration across context compression and
  *   session continuation.
  */
+import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { ApprovalMode } from '../policy/types.js';
 import {
@@ -33,6 +34,7 @@ import {
   EDIT_TOOL_NAME,
   WRITE_FILE_TOOL_NAME,
   APPLY_PATCH_TOOL_NAME,
+  EDIT_TOOL_NAMES,
   SHELL_TOOL_NAME,
   EXECUTE_TOOL_NAME,
   WRITE_TODOS_TOOL_NAME,
@@ -42,6 +44,7 @@ import {
   EXIT_PLAN_MODE_TOOL_NAME,
   AGENT_TOOL_NAME,
 } from '../tools/tool-names.js';
+import { isSubpath, resolveToRealPath } from '../utils/paths.js';
 import { debugLogger } from '../utils/debugLogger.js';
 
 export type TaskIntent =
@@ -143,6 +146,10 @@ export interface TaskContract {
   verificationResults: VerificationResultRecord[];
   unresolvedQuestions: UnresolvedQuestionRecord[];
   delegatedInvestigations: DelegatedInvestigationRecord[];
+  /** Timestamp of the most recent successful file mutation (invalidates earlier verification). */
+  lastMutationAtMs?: number;
+  /** Timestamp of the most recent passing verification run after the latest mutation. */
+  lastSuccessfulVerificationAtMs?: number;
   lastMeaningfulProgressAtMs: number;
   lastMeaningfulProgressSummary: string;
   turnsSinceProgress: number;
@@ -224,6 +231,8 @@ export const TASK_STATE_OPEN_TAG = '<task_execution_state>';
 export const TASK_STATE_CLOSE_TAG = '</task_execution_state>';
 
 const MAX_TRACKED_FILES = 64;
+const MAX_READ_RANGE_FILES = 64;
+const MAX_RANGES_PER_FILE = 16;
 const MAX_TRACKED_SEARCHES = 64;
 const MAX_TRACKED_FAILURES = 20;
 const MAX_TRACKED_VERIFICATIONS = 20;
@@ -944,6 +953,182 @@ export class TaskExecutionController {
   }
 
   /**
+   * Authorizes a tool invocation against the intersection of the task-level
+   * `authorizedWriteScope` and the current runtime approval mode.
+   *
+   * Never grants permissions beyond existing runtime policy; returns
+   * `{ allowed: false, reason }` when a mutating tool violates task scope.
+   */
+  checkWriteAuthorization(
+    toolName: string,
+    args?: Record<string, unknown>,
+    options?: {
+      promptId?: string;
+      approvalMode?: ApprovalMode;
+      plansDir?: string;
+      projectRoot?: string;
+    },
+  ): { allowed: true } | { allowed: false; reason: string } {
+    if (!EDIT_TOOL_NAMES.has(toolName)) {
+      return { allowed: true };
+    }
+
+    const task = options?.promptId
+      ? (this.tasks.get(options.promptId) ?? this.getActiveTask())
+      : this.getActiveTask();
+    if (!task) {
+      return { allowed: true };
+    }
+
+    const approvalMode = options?.approvalMode ?? ApprovalMode.DEFAULT;
+    const runtimeAllowed = deriveAuthorizedWriteScope(
+      task.intent,
+      approvalMode,
+    );
+    const effectiveScope = clampWriteScope(
+      task.authorizedWriteScope,
+      runtimeAllowed,
+    );
+
+    if (effectiveScope === 'workspace') {
+      return { allowed: true };
+    }
+
+    if (effectiveScope === 'none') {
+      return {
+        allowed: false,
+        reason: `Write tool '${toolName}' is not permitted for read-only task intent '${task.intent}' (authorized_write_scope=none). Complete the request without modifying files, or ask the user to issue an explicit implementation directive.`,
+      };
+    }
+
+    // plan-only: allow edits/writes ONLY to explicit paths that resolve strictly
+    // inside plansDir relative to projectRoot (never auto-prefixing plansDir onto
+    // relative source paths like `src/cache.ts`).
+    const targetPath = extractTargetPath(args);
+    if (
+      targetPath &&
+      options?.plansDir &&
+      options?.projectRoot &&
+      toolName !== APPLY_PATCH_TOOL_NAME
+    ) {
+      const candidatePath = path.isAbsolute(targetPath)
+        ? targetPath
+        : path.resolve(options.projectRoot, targetPath);
+      try {
+        const realPlansDir = resolveToRealPath(options.plansDir);
+        const realTarget = resolveToRealPath(candidatePath);
+        if (isSubpath(realPlansDir, realTarget)) {
+          return { allowed: true };
+        }
+      } catch {
+        // Fall through to deny on unresolvable/invalid paths (fail closed).
+      }
+      return {
+        allowed: false,
+        reason: `Write tool '${toolName}' on '${targetPath}' is blocked in Plan Mode (authorized_write_scope=plan-only). Only plan artifacts inside '${options.plansDir}' may be modified until approval occurs.`,
+      };
+    }
+
+    return {
+      allowed: false,
+      reason: `Write tool '${toolName}' is blocked in Plan Mode (authorized_write_scope=plan-only). Ordinary source modifications remain prohibited until plan approval occurs.`,
+    };
+  }
+
+  /**
+   * Transitions the task to `completed` only when its lifecycle completion
+   * invariants are satisfied:
+   * - `answer` / `research` / `review`: completes once a final response exists.
+   * - `planning`: completes only without unauthorized source modifications.
+   * - `implementation` / `debugging`: requires at least one modification AND
+   *   a passing verification recorded after the latest mutation.
+   * - `automation`: completes unless the latest verification failed.
+   */
+  completeTaskIfReady(
+    promptId?: string,
+    reason = 'Final response delivered with acceptance criteria satisfied.',
+  ): { ok: boolean; reason: string } {
+    const task = promptId ? this.tasks.get(promptId) : this.getActiveTask();
+    if (!task) {
+      return { ok: false, reason: 'No active task contract found.' };
+    }
+    if (task.phase === 'completed') {
+      return { ok: true, reason: 'Task already completed.' };
+    }
+    if (task.phase === 'blocked') {
+      return {
+        ok: false,
+        reason: task.blockerReason ?? 'Task is blocked and cannot complete.',
+      };
+    }
+
+    if (
+      task.intent === 'answer' ||
+      task.intent === 'research' ||
+      task.intent === 'review'
+    ) {
+      const res = this.transitionPhase('completed', reason, task.promptId);
+      return { ok: res.ok, reason: res.reason ?? reason };
+    }
+
+    if (task.intent === 'planning') {
+      if (
+        task.authorizedWriteScope === 'none' &&
+        task.modifiedFiles.length > 0
+      ) {
+        return {
+          ok: false,
+          reason:
+            'Planning task recorded unexpected source modifications and cannot complete cleanly.',
+        };
+      }
+      const res = this.transitionPhase('completed', reason, task.promptId);
+      return { ok: res.ok, reason: res.reason ?? reason };
+    }
+
+    if (task.intent === 'automation') {
+      const latestVerification = task.verificationResults.at(-1);
+      if (latestVerification && !latestVerification.passed) {
+        return {
+          ok: false,
+          reason: `Latest verification failed (${latestVerification.command}); resolve failure or report a blocker before completing.`,
+        };
+      }
+      const res = this.transitionPhase('completed', reason, task.promptId);
+      return { ok: res.ok, reason: res.reason ?? reason };
+    }
+
+    // implementation / debugging
+    if (task.modifiedFiles.length === 0) {
+      return {
+        ok: false,
+        reason: `Task intent '${task.intent}' has not modified any files yet.`,
+      };
+    }
+    const latestVerification = task.verificationResults.at(-1);
+    if (latestVerification && !latestVerification.passed) {
+      return {
+        ok: false,
+        reason: `Latest verification failed (${latestVerification.command}); cannot complete until verification passes after the final mutation.`,
+      };
+    }
+    if (
+      task.lastSuccessfulVerificationAtMs === undefined ||
+      (task.lastMutationAtMs !== undefined &&
+        task.lastSuccessfulVerificationAtMs < task.lastMutationAtMs)
+    ) {
+      return {
+        ok: false,
+        reason:
+          'Post-mutation verification has not passed yet; run required verification after the latest modification before completing.',
+      };
+    }
+
+    const res = this.transitionPhase('completed', reason, task.promptId);
+    return { ok: res.ok, reason: res.reason ?? reason };
+  }
+
+  /**
    * Synchronizes the active task's `authorizedWriteScope` with a runtime
    * approval mode change. Never grants permissions beyond runtime policy.
    */
@@ -1159,6 +1344,26 @@ export class TaskExecutionController {
           `Subagent '${agentName}' completed investigation.`,
           now,
         );
+        // Only validated structured investigator JSON reports qualify for
+        // bounded research extensions; arbitrary prose is never parsed.
+        const findings = extractStructuredInvestigatorFindings(
+          input.resultText,
+        );
+        if (findings && findings.unresolvedQuestions.length > 0) {
+          for (const question of findings.unresolvedQuestions) {
+            const alreadyRecorded = task.unresolvedQuestions.some(
+              (q) => q.question.toLowerCase() === question.toLowerCase(),
+            );
+            if (!alreadyRecorded) {
+              this.recordUnresolvedQuestion(
+                question,
+                findings.scopeNote ??
+                  `Reported by '${agentName}' structured investigation output.`,
+                task.promptId,
+              );
+            }
+          }
+        }
       }
       return;
     }
@@ -1183,6 +1388,9 @@ export class TaskExecutionController {
             task.modifiedFiles = task.modifiedFiles.slice(-MAX_TRACKED_FILES);
           }
         }
+        // Any mutation invalidates earlier verification evidence.
+        task.lastMutationAtMs = now;
+        task.lastSuccessfulVerificationAtMs = undefined;
         task.researchBudget.unproductiveDiscoveryStreak = 0;
         if (
           task.phase === 'classification' ||
@@ -1276,6 +1484,9 @@ export class TaskExecutionController {
           command: truncateText(command, 200),
           passed,
         });
+        if (passed) {
+          task.lastSuccessfulVerificationAtMs = now;
+        }
         if (task.modifiedFiles.length > 0 && task.phase === 'implementation') {
           this.transitionPhase(
             'verification',
@@ -1324,21 +1535,46 @@ export class TaskExecutionController {
         }
       }
 
+      // Operation-level progress tracking (independent of newly discovered paths):
+      // - First-time read of a known file or unseen range counts as progress.
+      // - Repeated reads of an already-read range (or sub-range after 'full') do not.
+      // - read_many_files tracks each individual file header (or include entry).
+      // - New search queries count as progress; repeated identical queries without
+      //   new discovered files do not.
+      let newReadCount = 0;
+      let duplicateReadCount = 0;
+      const recordFileRead = (filePath: string, rangeKey: string) => {
+        const existing = task.readRanges[filePath] ?? [];
+        const alreadyCovered =
+          existing.includes(rangeKey) ||
+          (existing.includes('full') && rangeKey !== 'full');
+        if (alreadyCovered) {
+          duplicateReadCount++;
+          return;
+        }
+        const nextRanges = [...existing, rangeKey].slice(-MAX_RANGES_PER_FILE);
+        task.readRanges[filePath] = nextRanges;
+        // Evict oldest file key if readRanges grows beyond cap.
+        const keys = Object.keys(task.readRanges);
+        if (keys.length > MAX_READ_RANGE_FILES) {
+          delete task.readRanges[keys[0]];
+        }
+        newReadCount++;
+      };
+
       const targetPath = extractTargetPath(args);
-      let isDuplicateRead = false;
       if (toolName === READ_FILE_TOOL_NAME && targetPath) {
-        const rangeKey = extractReadRangeKey(args);
-        const seen = task.readRanges[targetPath] ?? [];
-        if (
-          seen.includes(rangeKey) ||
-          (seen.includes('full') && rangeKey !== 'full')
-        ) {
-          isDuplicateRead = true;
-        } else {
-          task.readRanges[targetPath] = [...seen, rangeKey].slice(-8);
+        recordFileRead(targetPath, extractReadRangeKey(args));
+      } else if (toolName === READ_MANY_FILES_TOOL_NAME) {
+        const manyFiles = extractReadManyFilePaths(args, input.resultText);
+        if (manyFiles.length > 0) {
+          for (const filePath of manyFiles) {
+            recordFileRead(filePath, 'full');
+          }
         }
       }
 
+      let isNewSearchQuery = false;
       let isDuplicateSearch = false;
       if (
         toolName === GREP_TOOL_NAME ||
@@ -1349,6 +1585,7 @@ export class TaskExecutionController {
         if (task.seenSearchQueries.includes(sig)) {
           isDuplicateSearch = true;
         } else {
+          isNewSearchQuery = true;
           task.seenSearchQueries.push(sig);
           if (task.seenSearchQueries.length > MAX_TRACKED_SEARCHES) {
             task.seenSearchQueries.shift();
@@ -1356,13 +1593,20 @@ export class TaskExecutionController {
         }
       }
 
+      const madeNewReadProgress = newReadCount > 0;
+      const madeNewSearchProgress =
+        isNewSearchQuery &&
+        (newlyDiscovered.length > 0 || fileHints.length > 0);
       const madeMeaningfulDiscovery =
-        newlyDiscovered.length > 0 && !isDuplicateRead && !isDuplicateSearch;
+        (madeNewReadProgress && duplicateReadCount === 0) ||
+        madeNewReadProgress ||
+        newlyDiscovered.length > 0 ||
+        (madeNewSearchProgress && !isDuplicateSearch);
 
       if (madeMeaningfulDiscovery) {
-        // After a mutating task already has sufficient discovered files and is
-        // past its soft budget, even finding *another* distinct file counts
-        // toward soft-budget saturation rather than resetting indefinitely.
+        // After a mutating task already has sufficient discovered context and is
+        // past its soft budget, additional discovery still advances budget
+        // saturation rather than deferring implementation indefinitely.
         if (
           isMutatingIntent(task.intent) &&
           task.modifiedFiles.length === 0 &&
@@ -1373,11 +1617,10 @@ export class TaskExecutionController {
         } else {
           task.researchBudget.unproductiveDiscoveryStreak = 0;
         }
-        this.markProgress(
-          task,
-          `Discovered ${newlyDiscovered.length} new file(s) via ${toolName}: ${newlyDiscovered.slice(0, 3).join(', ')}.`,
-          now,
-        );
+        const summary = madeNewReadProgress
+          ? `Read ${newReadCount} unseen file/range(s) via ${toolName}${targetPath ? `: ${targetPath}` : ''}.`
+          : `Discovered ${newlyDiscovered.length} new file(s) via ${toolName}: ${newlyDiscovered.slice(0, 3).join(', ')}.`;
+        this.markProgress(task, summary, now);
       } else {
         task.researchBudget.unproductiveDiscoveryStreak++;
         task.turnsSinceProgress++;
@@ -1583,6 +1826,17 @@ export class TaskExecutionController {
     if (!task) return '';
 
     const budget = task.researchBudget;
+    const verificationStatus =
+      task.lastSuccessfulVerificationAtMs !== undefined &&
+      (task.lastMutationAtMs === undefined ||
+        task.lastSuccessfulVerificationAtMs >= task.lastMutationAtMs)
+        ? 'passed (current)'
+        : task.verificationResults.at(-1)?.passed === false
+          ? `failed (${task.verificationResults.at(-1)!.command})`
+          : task.modifiedFiles.length > 0
+            ? 'pending post-mutation verification'
+            : 'not yet run';
+
     const lines = [
       `task_id: ${task.taskId}`,
       `intent: ${task.intent}`,
@@ -1591,6 +1845,9 @@ export class TaskExecutionController {
       `complexity: ${budget.complexity}`,
       `research_budget: ${budget.discoveryCallsUsed}/${budget.softDiscoveryLimit} soft (${budget.hardDiscoveryLimit} hard)`,
       `objective: ${truncateText(task.objective, 320)}`,
+      `acceptance_criteria: ${task.acceptanceCriteria.slice(0, 4).join(' | ')}`,
+      `required_verification: ${task.requiredVerification.slice(0, 3).join(' | ')}`,
+      `verification_status: ${verificationStatus}`,
       `last_progress: ${task.lastMeaningfulProgressSummary}`,
     ];
     if (task.discoveredFiles.length > 0) {
@@ -1692,8 +1949,19 @@ export class TaskExecutionController {
  * Serializes a TaskContract into a `<task_execution_state>` block.
  */
 export function serializeTaskContractBlock(contract: TaskContract): string {
+  const boundedReadRanges: Record<string, string[]> = {};
+  const rangeKeys = Object.keys(contract.readRanges).slice(
+    -MAX_READ_RANGE_FILES,
+  );
+  for (const key of rangeKeys) {
+    const ranges = contract.readRanges[key];
+    if (Array.isArray(ranges) && ranges.length > 0) {
+      boundedReadRanges[key] = ranges.slice(-MAX_RANGES_PER_FILE);
+    }
+  }
+
   const payload = {
-    version: 1,
+    version: 2,
     taskId: contract.taskId,
     promptId: contract.promptId,
     objective: truncateText(contract.objective, 1000),
@@ -1704,12 +1972,16 @@ export function serializeTaskContractBlock(contract: TaskContract): string {
     acceptanceCriteria: contract.acceptanceCriteria,
     requiredVerification: contract.requiredVerification,
     researchBudget: contract.researchBudget,
-    discoveredFiles: contract.discoveredFiles.slice(-24),
+    discoveredFiles: contract.discoveredFiles.slice(-MAX_TRACKED_FILES),
+    readRanges: boundedReadRanges,
+    seenSearchQueries: contract.seenSearchQueries.slice(-MAX_TRACKED_SEARCHES),
     modifiedFiles: contract.modifiedFiles.slice(-24),
     failedWriteAttempts: contract.failedWriteAttempts.slice(-10),
     verificationResults: contract.verificationResults.slice(-10),
     unresolvedQuestions: contract.unresolvedQuestions.slice(-10),
     delegatedInvestigations: contract.delegatedInvestigations.slice(-10),
+    lastMutationAtMs: contract.lastMutationAtMs,
+    lastSuccessfulVerificationAtMs: contract.lastSuccessfulVerificationAtMs,
     lastMeaningfulProgressAtMs: contract.lastMeaningfulProgressAtMs,
     lastMeaningfulProgressSummary: contract.lastMeaningfulProgressSummary,
     turnsSinceProgress: contract.turnsSinceProgress,
@@ -1893,6 +2165,146 @@ function parseDelegatedInvestigations(
   return items;
 }
 
+function extractReadManyFilePaths(
+  args?: Record<string, unknown>,
+  resultText?: string,
+): string[] {
+  const found = new Set<string>();
+  if (resultText) {
+    const lines = resultText.split(/\r?\n/);
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (
+        trimmed.startsWith('--- ') &&
+        trimmed.endsWith(' ---') &&
+        trimmed.length > 8
+      ) {
+        const candidate = trimmed.slice(4, -4).trim();
+        if (candidate && candidate.length < 300) {
+          found.add(candidate);
+        }
+      }
+    }
+  }
+  if (found.size === 0 && Array.isArray(args?.['include'])) {
+    for (const item of args['include']) {
+      if (typeof item === 'string' && item.trim()) {
+        found.add(item.trim());
+      }
+    }
+  }
+  return [...found];
+}
+
+export interface StructuredInvestigatorFindings {
+  summaryOfFindings: string;
+  unresolvedQuestions: string[];
+  scopeNote?: string;
+}
+
+/**
+ * Strictly extracts validated `UnresolvedQuestions` from a completed
+ * `codebase_investigator` JSON report. Rejects failed, blocked, or
+ * non-JSON natural-language outputs so prose can never trigger extensions.
+ */
+export function extractStructuredInvestigatorFindings(
+  resultText: string | undefined,
+): StructuredInvestigatorFindings | undefined {
+  if (!resultText) return undefined;
+  const trimmed = resultText.trim();
+  if (!trimmed) return undefined;
+
+  // Reject failed, blocked, or incomplete subagent envelopes explicitly.
+  if (
+    trimmed.includes('did not complete successfully.') ||
+    trimmed.includes('failed. Error:') ||
+    trimmed.includes('BLOCKED pending user clarification')
+  ) {
+    return undefined;
+  }
+
+  let jsonCandidate: string | undefined;
+  const resultMarker = '\nResult:\n';
+  const markerIdx = trimmed.indexOf(resultMarker);
+  if (trimmed.includes('completed successfully.') && markerIdx !== -1) {
+    jsonCandidate = trimmed.slice(markerIdx + resultMarker.length).trim();
+  } else if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    jsonCandidate = trimmed;
+  }
+  if (!jsonCandidate) return undefined;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonCandidate);
+  } catch {
+    return undefined;
+  }
+  if (!isPlainRecord(parsed)) return undefined;
+
+  const summaryOfFindings = readOptionalString(parsed, 'SummaryOfFindings');
+  const relevantLocations = parsed['RelevantLocations'];
+  if (!summaryOfFindings || !Array.isArray(relevantLocations)) {
+    return undefined;
+  }
+
+  const rawQuestions = parsed['UnresolvedQuestions'];
+  const unresolvedQuestions = Array.isArray(rawQuestions)
+    ? rawQuestions
+        .filter((q): q is string => typeof q === 'string' && Boolean(q.trim()))
+        .map((q) => truncateText(q, 300))
+        .slice(0, 8)
+    : [];
+
+  return {
+    summaryOfFindings: truncateText(summaryOfFindings, 300),
+    unresolvedQuestions,
+    scopeNote: readOptionalString(parsed, 'ScopeNote'),
+  };
+}
+
+function parseReadRanges(value: unknown): Record<string, string[]> {
+  if (!isPlainRecord(value)) return {};
+  const result: Record<string, string[]> = {};
+  let fileCount = 0;
+  for (const [filePath, rawRanges] of Object.entries(value)) {
+    if (fileCount >= MAX_READ_RANGE_FILES) break;
+    if (!filePath.trim() || !Array.isArray(rawRanges)) continue;
+    const validRanges = rawRanges
+      .filter(
+        (item): item is string =>
+          typeof item === 'string' &&
+          item.trim().length > 0 &&
+          item.length <= 64,
+      )
+      .slice(-MAX_RANGES_PER_FILE);
+    if (validRanges.length > 0) {
+      result[filePath] = validRanges;
+      fileCount++;
+    }
+  }
+  return result;
+}
+
+function parseSeenSearchQueries(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (item): item is string =>
+        typeof item === 'string' &&
+        item.trim().length > 0 &&
+        item.length <= 300,
+    )
+    .slice(-MAX_TRACKED_SEARCHES);
+}
+
+function readOptionalFiniteNumber(
+  record: Record<string, unknown>,
+  key: string,
+): number | undefined {
+  const val = record[key];
+  return typeof val === 'number' && Number.isFinite(val) ? val : undefined;
+}
+
 function parsePhaseHistory(value: unknown): PhaseTransitionRecord[] {
   if (!Array.isArray(value)) return [];
   const items: PhaseTransitionRecord[] = [];
@@ -2007,15 +2419,20 @@ export function parseTaskContractBlock(text: string): TaskContract | undefined {
         defaultBudget.maxJustifiedExtensions,
       ),
     },
-    discoveredFiles: strArr(raw['discoveredFiles']),
-    readRanges: {},
-    seenSearchQueries: [],
+    discoveredFiles: strArr(raw['discoveredFiles']).slice(-MAX_TRACKED_FILES),
+    readRanges: parseReadRanges(raw['readRanges']),
+    seenSearchQueries: parseSeenSearchQueries(raw['seenSearchQueries']),
     modifiedFiles: strArr(raw['modifiedFiles']),
     failedWriteAttempts: parseFailedWriteAttempts(raw['failedWriteAttempts']),
     verificationResults: parseVerificationResults(raw['verificationResults']),
     unresolvedQuestions: parseUnresolvedQuestions(raw['unresolvedQuestions']),
     delegatedInvestigations: parseDelegatedInvestigations(
       raw['delegatedInvestigations'],
+    ),
+    lastMutationAtMs: readOptionalFiniteNumber(raw, 'lastMutationAtMs'),
+    lastSuccessfulVerificationAtMs: readOptionalFiniteNumber(
+      raw,
+      'lastSuccessfulVerificationAtMs',
     ),
     lastMeaningfulProgressAtMs: readFiniteNumber(
       raw,
