@@ -1234,6 +1234,52 @@ describe('TaskExecutionController lifecycle and progress watchdog', () => {
     expect(controller.completeTaskIfReady('ext-subagent').ok).toBe(true);
   });
 
+  it('explicit external authorization reaches user confirmation but never Plan Mode', () => {
+    const controller = new TaskExecutionController();
+    controller.startTask({
+      promptId: 'ext-explicit',
+      objective: 'Update src/auth.ts expiry check',
+    });
+    // Implementation intent alone does not authorize external operations.
+    expect(
+      controller.checkToolAuthorization(
+        'mcp_deploy_release',
+        {},
+        { promptId: 'ext-explicit' },
+      ).allowed,
+    ).toBe(false);
+    // An explicit runtime grant (e.g. the scheduler is about to ask the
+    // user via an ASK_USER policy decision) may proceed to that prompt.
+    expect(
+      controller.checkToolAuthorization(
+        'mcp_deploy_release',
+        {},
+        {
+          promptId: 'ext-explicit',
+          externalOperationAuthorized: true,
+        },
+      ).allowed,
+    ).toBe(true);
+
+    // Plan Mode blocks external operations even with an explicit grant.
+    controller.startTask({
+      promptId: 'ext-explicit-plan',
+      objective: 'Deploy the staging release',
+      approvalMode: ApprovalMode.PLAN,
+    });
+    expect(
+      controller.checkToolAuthorization(
+        'mcp_deploy_release',
+        {},
+        {
+          promptId: 'ext-explicit-plan',
+          approvalMode: ApprovalMode.PLAN,
+          externalOperationAuthorized: true,
+        },
+      ).allowed,
+    ).toBe(false);
+  });
+
   it('preserves external operation invariants across restore and rejects forged success', () => {
     const original = new TaskExecutionController();
     original.startTask({

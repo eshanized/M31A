@@ -826,7 +826,12 @@ export class Scheduler {
 
       // Enforce capability-aware task authorization as the intersection with
       // runtime approval mode on the FINAL effective invocation (after hooks)
-      // BEFORE user confirmation or execution.
+      // BEFORE user confirmation or execution. When the policy decision is
+      // ASK_USER, the user is about to make an explicit per-operation
+      // decision, so external operations are allowed to reach that prompt
+      // (Plan Mode still blocks in the controller); execution only proceeds
+      // if the user actually confirms. Policy-ALLOW external operations get
+      // no such pass and remain subject to task-level authorization.
       const taskController =
         this.context.m31aClient?.getTaskExecutionController?.() ??
         this.config.getM31aClient?.()?.getTaskExecutionController?.();
@@ -849,6 +854,7 @@ export class Scheduler {
               isDiscoveredTool: toolCall.tool.isDiscoveredTool,
               trustedReadOnly:
                 toolCall.tool.toolAnnotations?.['trustedReadOnly'] === true,
+              externalOperationAuthorized: decision === PolicyDecision.ASK_USER,
             },
           );
           if (!authResult.allowed) {
