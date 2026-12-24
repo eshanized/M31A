@@ -723,4 +723,260 @@ describe('TaskExecutionController lifecycle and progress watchdog', () => {
     expect(controller.completeTaskIfReady('l-impl').ok).toBe(true);
     expect(impl.phase).toBe('completed');
   });
+
+  it('rejects fake verification, enforces required categories, invalidates on shell mutation, and tracks automation retries', () => {
+    const controller = new TaskExecutionController();
+
+    // 1. Fake verification commands cannot satisfy completion.
+    const impl = controller.startTask({
+      promptId: 'ev-impl',
+      objective: 'Update Header.tsx, run build and test.',
+    });
+    expect(impl.requiredVerificationCategories).toEqual(
+      expect.arrayContaining(['build', 'test']),
+    );
+    controller.recordToolOutcome(
+      {
+        toolName: EDIT_TOOL_NAME,
+        args: { file_path: 'src/Header.tsx' },
+        success: true,
+      },
+      'ev-impl',
+    );
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'echo test' },
+        success: true,
+        resultText: 'test',
+      },
+      'ev-impl',
+    );
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'echo "All tests passed"' },
+        success: true,
+        resultText: 'All tests passed',
+      },
+      'ev-impl',
+    );
+    expect(impl.verificationResults).toHaveLength(0);
+    expect(controller.completeTaskIfReady('ev-impl').ok).toBe(false);
+
+    // 2. Passing test alone cannot substitute for required build.
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test' },
+        success: true,
+        exitCode: 0,
+      },
+      'ev-impl',
+    );
+    expect(controller.completeTaskIfReady('ev-impl').ok).toBe(false);
+
+    // 3. Passing build + failing test exit code (even with "passed" output) blocks completion.
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm run build' },
+        success: true,
+        exitCode: 0,
+      },
+      'ev-impl',
+    );
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test' },
+        success: true,
+        exitCode: 1,
+        resultText: '1 suite passed, 1 failed',
+      },
+      'ev-impl',
+    );
+    expect(controller.completeTaskIfReady('ev-impl').ok).toBe(false);
+
+    // 4. Both pass -> shell mutation invalidates both -> re-verify unlocks completion.
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test' },
+        success: true,
+        exitCode: 0,
+      },
+      'ev-impl',
+    );
+    expect(controller.completeTaskIfReady('ev-impl').ok).toBe(true);
+
+    // 5. Automation: failed deploy prevents completion until retry succeeds.
+    const auto = controller.startTask({
+      promptId: 'ev-auto',
+      objective: 'Deploy the staging release.',
+    });
+    expect(auto.intent).toBe('automation');
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'deploy-cli staging' },
+        success: false,
+        exitCode: 2,
+        error: 'Network timeout',
+      },
+      'ev-auto',
+    );
+    expect(controller.completeTaskIfReady('ev-auto').ok).toBe(false);
+
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'deploy-cli staging' },
+        success: true,
+        exitCode: 0,
+      },
+      'ev-auto',
+    );
+    expect(controller.completeTaskIfReady('ev-auto').ok).toBe(true);
+    expect(auto.phase).toBe('completed');
+  });
+
+  it('shell mutation after passing verification invalidates evidence until re-verified', () => {
+    const controller = new TaskExecutionController();
+    const task = controller.startTask({
+      promptId: 'ev-shell-mut',
+      objective: 'Update config.ts and verify tests.',
+    });
+    controller.recordToolOutcome(
+      {
+        toolName: EDIT_TOOL_NAME,
+        args: { file_path: 'src/config.ts' },
+        success: true,
+      },
+      'ev-shell-mut',
+    );
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test' },
+        success: true,
+        exitCode: 0,
+      },
+      'ev-shell-mut',
+    );
+    // Permitted shell mutation invalidates prior verification.
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: "sed -i 's/1/2/' src/config.ts" },
+        success: true,
+        exitCode: 0,
+      },
+      'ev-shell-mut',
+    );
+    expect(task.lastSuccessfulVerificationAtMs).toBeUndefined();
+    expect(controller.completeTaskIfReady('ev-shell-mut').ok).toBe(false);
+
+    // Re-running verification restores completion eligibility.
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test' },
+        success: true,
+        exitCode: 0,
+      },
+      'ev-shell-mut',
+    );
+    expect(controller.completeTaskIfReady('ev-shell-mut').ok).toBe(true);
+  });
+
+  it('preserves structured verification evidence and automation outcomes across v2 restore', () => {
+    const original = new TaskExecutionController();
+    original.startTask({
+      promptId: 'ev-restore-impl',
+      objective: 'Update parser and make sure build and tests pass.',
+    });
+    original.recordToolOutcome(
+      {
+        toolName: EDIT_TOOL_NAME,
+        args: { file_path: 'src/parser.ts' },
+        success: true,
+      },
+      'ev-restore-impl',
+    );
+    original.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test' },
+        success: true,
+        exitCode: 0,
+      },
+      'ev-restore-impl',
+    );
+    const implSnapshot = original.serializeStateBlock('ev-restore-impl');
+
+    const restoredImpl = new TaskExecutionController();
+    const restoredTask = restoredImpl.restoreFromText(
+      implSnapshot,
+      ApprovalMode.DEFAULT,
+    );
+    expect(restoredTask).toBeDefined();
+    expect(restoredTask?.requiredVerificationCategories).toContain('build');
+    expect(restoredTask?.requiredVerificationCategories).toContain('test');
+    expect(restoredTask?.verificationResults[0]?.categories).toEqual(['test']);
+    expect(restoredTask?.verificationResults[0]?.qualifiesAsVerification).toBe(
+      true,
+    );
+    expect(restoredTask?.verificationResults[0]?.exitCode).toBe(0);
+    // Still missing required build after restore.
+    expect(restoredImpl.completeTaskIfReady('ev-restore-impl').ok).toBe(false);
+
+    restoredImpl.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm run build' },
+        success: true,
+        exitCode: 0,
+      },
+      'ev-restore-impl',
+    );
+    expect(restoredImpl.completeTaskIfReady('ev-restore-impl').ok).toBe(true);
+
+    // Automation failure persists across restore until retry succeeds.
+    original.startTask({
+      promptId: 'ev-restore-auto',
+      objective: 'Deploy the production release.',
+    });
+    original.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'deploy-cli prod' },
+        success: false,
+        exitCode: 1,
+        error: 'Auth expired',
+      },
+      'ev-restore-auto',
+    );
+    const autoSnapshot = original.serializeStateBlock('ev-restore-auto');
+
+    const restoredAuto = new TaskExecutionController();
+    const autoTask = restoredAuto.restoreFromText(
+      autoSnapshot,
+      ApprovalMode.DEFAULT,
+    );
+    expect(autoTask?.operationResults).toHaveLength(1);
+    expect(autoTask?.operationResults[0]?.succeeded).toBe(false);
+    expect(restoredAuto.completeTaskIfReady('ev-restore-auto').ok).toBe(false);
+
+    restoredAuto.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'deploy-cli prod' },
+        success: true,
+        exitCode: 0,
+      },
+      'ev-restore-auto',
+    );
+    expect(restoredAuto.completeTaskIfReady('ev-restore-auto').ok).toBe(true);
+  });
 });
