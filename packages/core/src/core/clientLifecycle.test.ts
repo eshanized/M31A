@@ -212,11 +212,68 @@ describe('M31aClient structured task lifecycle integration', () => {
     )) {
       finalEvents.push(event.type);
     }
-    expect(task!.phase).toBe('verification');
+    expect(task!.phase).toBe('completed');
     expect(task!.verificationResults).toHaveLength(1);
     expect(task!.verificationResults[0].passed).toBe(true);
     expect(finalEvents).toContain(M31aEventType.Content);
 
+    client.dispose();
+  });
+
+  it('completes simple answer tasks cleanly on final response (Test K)', async () => {
+    const fakeGen = {
+      generateContent: vi.fn(),
+      generateContentStream: vi.fn().mockResolvedValueOnce(
+        (async function* () {
+          yield makeResponse([{ text: 'Routing selects the active model.' }]);
+        })(),
+      ),
+      countTokens: vi.fn().mockResolvedValue({ totalTokens: 20 }),
+      embedContent: vi.fn(),
+    } as unknown as ContentGenerator;
+
+    const config = makeFakeConfig({ approvalMode: ApprovalMode.DEFAULT });
+    vi.spyOn(config, 'getContentGenerator').mockReturnValue(fakeGen);
+    vi.spyOn(config, 'getSkipNextSpeakerCheck').mockReturnValue(true);
+    vi.spyOn(config, 'getAgentRegistry').mockReturnValue({
+      getDefinition: vi.fn().mockReturnValue(undefined),
+      getAllDefinitions: vi.fn().mockReturnValue([]),
+    } as unknown as ReturnType<typeof config.getAgentRegistry>);
+    vi.spyOn(config, 'getSkillManager').mockReturnValue({
+      getSkills: vi.fn().mockReturnValue([]),
+    } as unknown as ReturnType<typeof config.getSkillManager>);
+    const mockToolRegistry = {
+      getFunctionDeclarations: vi.fn().mockReturnValue([]),
+      getAllToolNames: vi.fn().mockReturnValue([]),
+      getAllTools: vi.fn().mockReturnValue([]),
+      getTool: vi.fn().mockReturnValue(undefined),
+      getToolCallingCapabilityForModel: vi.fn().mockReturnValue('supported'),
+    };
+    Object.defineProperty(config, 'toolRegistry', {
+      value: mockToolRegistry,
+      configurable: true,
+    });
+    const loopContext = Object.assign(Object.create(config), {
+      config,
+      toolRegistry: mockToolRegistry,
+      promptRegistry: config.getPromptRegistry(),
+      resourceRegistry: config.getResourceRegistry(),
+      messageBus: config.getMessageBus(),
+    });
+
+    const client = new M31aClient(loopContext);
+    await client.initialize();
+    for await (const _e of client.sendMessageStream(
+      'Explain how model routing works',
+      new AbortController().signal,
+      'prompt-ans-1',
+    )) {
+      // consume stream
+    }
+    const task = client.getTaskExecutionController().getTask('prompt-ans-1');
+    expect(task?.intent).toBe('answer');
+    expect(task?.authorizedWriteScope).toBe('none');
+    expect(task?.phase).toBe('completed');
     client.dispose();
   });
 });
