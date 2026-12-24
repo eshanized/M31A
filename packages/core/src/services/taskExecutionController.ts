@@ -1,0 +1,2081 @@
+/**
+ * Structured task execution lifecycle controller for the primary agent.
+ *
+ * Provides:
+ * - Typed per-task contract (`TaskContract`) scoped by `promptId`.
+ * - Deterministic local intent classification from authoritative user text
+ *   (never from attached skill instructions).
+ * - Validated execution phase transitions with observable events.
+ * - Runtime-authoritative `authorizedWriteScope` that the model cannot widen.
+ * - Adaptive research budgets proportional to task complexity & intent.
+ * - Semantic progress tracking (productive vs unproductive discovery, write
+ *   failures, verification results, active long-running execution immunity).
+ * - Deterministic serialization/restoration across context compression and
+ *   session continuation.
+ */
+import { randomUUID } from 'node:crypto';
+import { ApprovalMode } from '../policy/types.js';
+import {
+  READ_FILE_TOOL_NAME,
+  READ_MANY_FILES_TOOL_NAME,
+  GREP_TOOL_NAME,
+  GLOB_TOOL_NAME,
+  LS_TOOL_NAME,
+  IMPACT_ANALYSIS_TOOL_NAME,
+  LSP_TOOL_NAME,
+  GET_INTERNAL_DOCS_TOOL_NAME,
+  LIST_MCP_RESOURCES_TOOL_NAME,
+  READ_MCP_RESOURCE_TOOL_NAME,
+  WEB_FETCH_TOOL_NAME,
+  SESSION_SEARCH_TOOL_NAME,
+  GIT_STATUS_TOOL_NAME,
+  GIT_DIFF_TOOL_NAME,
+  EDIT_TOOL_NAME,
+  WRITE_FILE_TOOL_NAME,
+  APPLY_PATCH_TOOL_NAME,
+  SHELL_TOOL_NAME,
+  EXECUTE_TOOL_NAME,
+  WRITE_TODOS_TOOL_NAME,
+  TRACKER_CREATE_TASK_TOOL_NAME,
+  TRACKER_UPDATE_TASK_TOOL_NAME,
+  ENTER_PLAN_MODE_TOOL_NAME,
+  EXIT_PLAN_MODE_TOOL_NAME,
+  AGENT_TOOL_NAME,
+} from '../tools/tool-names.js';
+import { debugLogger } from '../utils/debugLogger.js';
+
+export type TaskIntent =
+  | 'answer'
+  | 'research'
+  | 'implementation'
+  | 'debugging'
+  | 'review'
+  | 'planning'
+  | 'automation';
+
+export type ExecutionPhase =
+  | 'classification'
+  | 'research'
+  | 'strategy'
+  | 'implementation'
+  | 'verification'
+  | 'completed'
+  | 'blocked';
+
+export type TaskComplexity = 'small' | 'moderate' | 'large';
+
+export type AuthorizedWriteScope = 'none' | 'plan-only' | 'workspace';
+
+export interface ResearchBudget {
+  complexity: TaskComplexity;
+  /** Soft discovery limit: nudge mutating tasks toward strategy/implementation. */
+  softDiscoveryLimit: number;
+  /** Hard discovery limit: block/force explicit reassessment if exhausted. */
+  hardDiscoveryLimit: number;
+  /** Consecutive unproductive discovery calls before stagnation triggers. */
+  stagnationThreshold: number;
+  /** Total discovery tool calls executed for this task. */
+  discoveryCallsUsed: number;
+  /** Consecutive discovery calls yielding no new task-relevant progress. */
+  unproductiveDiscoveryStreak: number;
+  /** Extra discovery extensions granted for documented unresolved questions. */
+  justifiedExtensions: number;
+  /** Maximum extensions allowed to keep research bounded. */
+  maxJustifiedExtensions: number;
+}
+
+export interface FailedWriteAttempt {
+  toolName: string;
+  target?: string;
+  error: string;
+  count: number;
+  lastAtMs: number;
+}
+
+export interface VerificationResultRecord {
+  command: string;
+  passed: boolean;
+  summary?: string;
+  atMs: number;
+}
+
+export interface UnresolvedQuestionRecord {
+  question: string;
+  reason: string;
+  recordedAtMs: number;
+}
+
+export interface DelegatedInvestigationRecord {
+  agentName: string;
+  status: 'running' | 'completed' | 'failed';
+  summary?: string;
+  startedAtMs: number;
+  finishedAtMs?: number;
+}
+
+export interface PhaseTransitionRecord {
+  from: ExecutionPhase;
+  to: ExecutionPhase;
+  reason: string;
+  timestampMs: number;
+}
+
+export interface TaskContract {
+  readonly taskId: string;
+  readonly promptId: string;
+  readonly objective: string;
+  readonly intent: TaskIntent;
+  phase: ExecutionPhase;
+  /**
+   * Authoritative projection of runtime write permissions. Cannot be widened
+   * by model output or restored compression snapshots.
+   */
+  authorizedWriteScope: AuthorizedWriteScope;
+  nonGoals: string[];
+  acceptanceCriteria: string[];
+  requiredVerification: string[];
+  researchBudget: ResearchBudget;
+  discoveredFiles: string[];
+  readRanges: Record<string, string[]>;
+  seenSearchQueries: string[];
+  modifiedFiles: string[];
+  failedWriteAttempts: FailedWriteAttempt[];
+  verificationResults: VerificationResultRecord[];
+  unresolvedQuestions: UnresolvedQuestionRecord[];
+  delegatedInvestigations: DelegatedInvestigationRecord[];
+  lastMeaningfulProgressAtMs: number;
+  lastMeaningfulProgressSummary: string;
+  turnsSinceProgress: number;
+  watchdogInterventions: number;
+  maxWatchdogInterventions: number;
+  blockerReason?: string;
+  phaseHistory: PhaseTransitionRecord[];
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export type WatchdogAction =
+  | { kind: 'none' }
+  | { kind: 'nudge'; reason: string; message: string }
+  | { kind: 'block'; reason: string; message: string };
+
+export type TaskExecutionEvent =
+  | { type: 'task_created'; contract: TaskContract }
+  | {
+      type: 'phase_transition';
+      taskId: string;
+      promptId: string;
+      from: ExecutionPhase;
+      to: ExecutionPhase;
+      reason: string;
+    }
+  | {
+      type: 'invalid_transition';
+      taskId: string;
+      promptId: string;
+      from: ExecutionPhase;
+      to: ExecutionPhase;
+      reason: string;
+    }
+  | {
+      type: 'research_extension';
+      taskId: string;
+      promptId: string;
+      question: string;
+      newSoftLimit: number;
+      newHardLimit: number;
+    }
+  | {
+      type: 'watchdog_intervention';
+      taskId: string;
+      promptId: string;
+      phase: ExecutionPhase;
+      action: 'nudge' | 'block';
+      reason: string;
+      interventionCount: number;
+    }
+  | {
+      type: 'write_outcome';
+      taskId: string;
+      promptId: string;
+      toolName: string;
+      target?: string;
+      success: boolean;
+      error?: string;
+    }
+  | {
+      type: 'verification_outcome';
+      taskId: string;
+      promptId: string;
+      command: string;
+      passed: boolean;
+    };
+
+export interface ToolOutcomeInput {
+  callId?: string;
+  toolName: string;
+  args?: Record<string, unknown>;
+  success: boolean;
+  error?: string;
+  resultText?: string;
+}
+
+export const TASK_STATE_OPEN_TAG = '<task_execution_state>';
+export const TASK_STATE_CLOSE_TAG = '</task_execution_state>';
+
+const MAX_TRACKED_FILES = 64;
+const MAX_TRACKED_SEARCHES = 64;
+const MAX_TRACKED_FAILURES = 20;
+const MAX_TRACKED_VERIFICATIONS = 20;
+const MAX_PHASE_HISTORY = 32;
+const DEFAULT_MAX_WATCHDOG_INTERVENTIONS = 2;
+
+const ALLOWED_PHASE_TRANSITIONS: Record<
+  ExecutionPhase,
+  readonly ExecutionPhase[]
+> = {
+  classification: [
+    'research',
+    'strategy',
+    'implementation',
+    'completed',
+    'blocked',
+  ],
+  research: [
+    'strategy',
+    'implementation',
+    'verification',
+    'completed',
+    'blocked',
+  ],
+  strategy: [
+    'research',
+    'implementation',
+    'verification',
+    'completed',
+    'blocked',
+  ],
+  implementation: [
+    'research',
+    'strategy',
+    'verification',
+    'completed',
+    'blocked',
+  ],
+  verification: ['research', 'implementation', 'completed', 'blocked'],
+  blocked: [
+    'research',
+    'strategy',
+    'implementation',
+    'verification',
+    'completed',
+  ],
+  completed: [],
+};
+
+const READ_ONLY_INTENTS: ReadonlySet<TaskIntent> = new Set([
+  'answer',
+  'research',
+  'review',
+  'planning',
+]);
+
+const MUTATING_INTENTS: ReadonlySet<TaskIntent> = new Set([
+  'implementation',
+  'debugging',
+  'automation',
+]);
+
+const DISCOVERY_TOOL_NAMES: ReadonlySet<string> = new Set([
+  READ_FILE_TOOL_NAME,
+  READ_MANY_FILES_TOOL_NAME,
+  GREP_TOOL_NAME,
+  GLOB_TOOL_NAME,
+  LS_TOOL_NAME,
+  IMPACT_ANALYSIS_TOOL_NAME,
+  LSP_TOOL_NAME,
+  GET_INTERNAL_DOCS_TOOL_NAME,
+  LIST_MCP_RESOURCES_TOOL_NAME,
+  READ_MCP_RESOURCE_TOOL_NAME,
+  WEB_FETCH_TOOL_NAME,
+  SESSION_SEARCH_TOOL_NAME,
+  GIT_STATUS_TOOL_NAME,
+  GIT_DIFF_TOOL_NAME,
+]);
+
+const WRITE_TOOL_NAMES: ReadonlySet<string> = new Set([
+  EDIT_TOOL_NAME,
+  WRITE_FILE_TOOL_NAME,
+  APPLY_PATCH_TOOL_NAME,
+]);
+
+const PLANNING_TOOL_NAMES: ReadonlySet<string> = new Set([
+  WRITE_TODOS_TOOL_NAME,
+  TRACKER_CREATE_TASK_TOOL_NAME,
+  TRACKER_UPDATE_TASK_TOOL_NAME,
+  ENTER_PLAN_MODE_TOOL_NAME,
+  EXIT_PLAN_MODE_TOOL_NAME,
+]);
+
+const VERIFICATION_COMMAND_PATTERN =
+  /\b(test|vitest|jest|pytest|mocha|go\s+test|cargo\s+test|build|tsc|typecheck|lint|eslint|check|fmt|format|verify|clippy|ruff|mypy|make\s+test|make\s+check|npm\s+run\s+(test|build|lint|typecheck|check)|pnpm\s+(test|build|lint|typecheck)|yarn\s+(test|build|lint|typecheck))\b/i;
+
+const EXPLICIT_READ_ONLY_PATTERN =
+  /\b(don'?t|do\s+not|without|no)\s+(make|making|apply|applying|edit|editing|modify|modifying|write|writing|change|changing)\b|\bread[- ]?only\b|\bjust\s+(explain|analyze|investigate|review|answer|tell\s+me)\b|\bonly\s+(explain|analyze|investigate|review|answer)\b/i;
+
+const PLANNING_PATTERN =
+  /\b(create|write|draft|make|propose|prepare|produce)\s+(an?\s+)?(implementation\s+)?(plan|design\s+doc|rfc|proposal|roadmap|architecture\s+plan)\b|\bplan\s+out\b|\bwithout\s+implementing\b/i;
+
+const REVIEW_PATTERN =
+  /\b(review|critique|audit|inspect)\s+(this|the|my|our)?\s*(pr|pull\s+request|diff|commit|patch|code|changes|branch|file|module|implementation)\b/i;
+
+const REVIEW_FIX_REQUEST_PATTERN =
+  /\b(and\s+(fix|update|patch|apply|edit|implement)|also\s+fix|fix\s+(it|them|any|the\s+issues))\b/i;
+
+const DEBUGGING_PATTERN =
+  /\b(debug|fix|resolve|troubleshoot|diagnose\s+and\s+fix|patch)\b.*\b(bug|error|crash|fail|failing|failure|broken|issue|regression|exception|timeout|hang|stall|loop|leak)\b|\b(bug|error|crash|failing|broken|regression|exception|timeout|hang|stall)\b.*\b(fix|resolve|repair|solve)\b|\bfix\s+(this|the|a|my|our)\b/i;
+
+const IMPLEMENTATION_PATTERN =
+  /\b(implement|update|add|create|build|refactor|rename|replace|remove|delete|migrate|convert|wire\s+up|hook\s+up|integrate|enable|disable|support|change|modify|edit|rewrite|polish|redesign|upgrade|bump|apply|insert|append|fix|patch|write)\b/i;
+
+const AUTOMATION_PATTERN =
+  /\b(run|execute|deploy|publish|release|install|uninstall|start|stop|restart|trigger|sync|upload|download|push|commit|tag|format|lint)\b/i;
+
+const RESEARCH_PATTERN =
+  /\b(investigate|analyz[e]|analyse|explore|trace|find\s+out|research|map\s+out|understand\s+how|look\s+into|root\s+cause|compare|benchmark|measure)\b/i;
+
+const ANSWER_PATTERN =
+  /^\s*(what|how|why|where|when|who|which|can\s+you\s+explain|explain|describe|summarize|list|show\s+me\s+how|tell\s+me|is\s+there|does\s+|do\s+|are\s+)/i;
+
+const LARGE_COMPLEXITY_PATTERN =
+  /\b(architecture|architectural|migration|migrate|cross[- ]cutting|system[- ]wide|entire\s+(repo|codebase|app|project)|multiple\s+packages|monorepo|end[- ]to[- ]end|lifecycle|rewrite|overhaul|redesign|comprehensive|full[- ]stack)\b/i;
+
+const SMALL_COMPLEXITY_PATTERN =
+  /\b(typo|one[- ]line|single\s+file|comment|rename\s+\w+|logo|copy|wording|text|color|font|label|button|constant|version\s+bump|small\s+fix|minor\s+change|quick\s+update)\b/i;
+
+/**
+ * Computes whether a task intent is inherently read-only.
+ */
+export function isReadOnlyIntent(intent: TaskIntent): boolean {
+  return READ_ONLY_INTENTS.has(intent);
+}
+
+/**
+ * Computes whether a task intent authorizes mutations when runtime policy permits.
+ */
+export function isMutatingIntent(intent: TaskIntent): boolean {
+  return MUTATING_INTENTS.has(intent);
+}
+
+/**
+ * Deterministically classifies a user directive from authoritative user text.
+ * Never consumes attached skill instructions.
+ */
+export function classifyTaskIntent(
+  userText: string,
+  approvalMode: ApprovalMode = ApprovalMode.DEFAULT,
+): TaskIntent {
+  const text = userText.trim();
+  if (!text) return 'answer';
+
+  // 1. Explicit read-only directives override action verbs.
+  if (EXPLICIT_READ_ONLY_PATTERN.test(text)) {
+    if (PLANNING_PATTERN.test(text)) return 'planning';
+    if (REVIEW_PATTERN.test(text)) return 'review';
+    if (RESEARCH_PATTERN.test(text)) return 'research';
+    return 'answer';
+  }
+
+  // 2. Plan-only requests stay in planning mode unless implementation is requested.
+  if (
+    PLANNING_PATTERN.test(text) &&
+    !/\b(and\s+implement|then\s+implement|also\s+implement|and\s+build)\b/i.test(
+      text,
+    )
+  ) {
+    return 'planning';
+  }
+
+  // 3. Review requests stay read-only unless fixes are explicitly requested.
+  if (REVIEW_PATTERN.test(text) && !REVIEW_FIX_REQUEST_PATTERN.test(text)) {
+    return 'review';
+  }
+
+  // 4. Question/inquiry prefix with no explicit mutation clause after a comma/semicolon.
+  const isPureQuestion =
+    ANSWER_PATTERN.test(text) &&
+    !text.includes('\n') &&
+    text.endsWith('?') &&
+    !/\b(please\s+)?(implement|update|fix|edit|modify|add|remove|create|refactor)\b/i.test(
+      text,
+    );
+  if (isPureQuestion) {
+    if (RESEARCH_PATTERN.test(text)) return 'research';
+    return 'answer';
+  }
+
+  // 5. Explicit Plan Mode does not erase the user's underlying intent if they
+  // asked to implement — write scope will separately cap mutations to 'plan-only'.
+  void approvalMode;
+
+  // 6. Debugging directives (reproduce + isolate + fix).
+  if (DEBUGGING_PATTERN.test(text)) {
+    return 'debugging';
+  }
+
+  // 7. Implementation directives (including indirect lead-in like
+  // "We have not updated X, you update X").
+  if (IMPLEMENTATION_PATTERN.test(text)) {
+    // Guard against "explain how to implement X" or "why did we update X".
+    if (
+      /^\s*(how\s+(do|can|should|would)\s+|explain\s+how|why\s+(did|does|is|was)|describe\s+how|can\s+you\s+explain)/i.test(
+        text,
+      ) &&
+      !/[;,.\n]\s*(please\s+|you\s+)?(implement|update|fix|edit|modify|add|remove|create|change|replace|refactor)\b/i.test(
+        text,
+      )
+    ) {
+      return 'answer';
+    }
+    // Guard against "investigate why X happened" without an implementation ask.
+    if (
+      /^\s*(investigate|analyze|analyse|research|trace|explore)\b/i.test(
+        text,
+      ) &&
+      !/\b(and\s+(fix|implement|update|patch|change|edit|refactor)|then\s+(fix|implement|update))\b/i.test(
+        text,
+      )
+    ) {
+      return 'research';
+    }
+    return 'implementation';
+  }
+
+  // 8. Operational / automation directives.
+  if (AUTOMATION_PATTERN.test(text)) {
+    return 'automation';
+  }
+
+  // 9. Research / investigation inquiries.
+  if (RESEARCH_PATTERN.test(text)) {
+    return 'research';
+  }
+
+  // 10. Default fallback: answer (read-only).
+  return 'answer';
+}
+
+/**
+ * Estimates task complexity from the user's authoritative prompt text.
+ */
+export function estimateTaskComplexity(
+  userText: string,
+  intent: TaskIntent,
+): TaskComplexity {
+  const text = userText.trim();
+  const hasMultipleClauses =
+    (text.match(/^\s*(?:[-*]|\d+\.)\s+/gm) ?? []).length >= 3 ||
+    text.length > 1200;
+
+  if (LARGE_COMPLEXITY_PATTERN.test(text) || hasMultipleClauses) {
+    return 'large';
+  }
+  if (
+    SMALL_COMPLEXITY_PATTERN.test(text) &&
+    text.length < 400 &&
+    !hasMultipleClauses
+  ) {
+    return 'small';
+  }
+  if (intent === 'answer') {
+    return 'small';
+  }
+  return 'moderate';
+}
+
+/**
+ * Creates an adaptive research budget proportional to complexity and intent.
+ * Read-only tasks receive generous limits and never get pushed to mutate files.
+ */
+export function createAdaptiveResearchBudget(
+  complexity: TaskComplexity,
+  intent: TaskIntent,
+): ResearchBudget {
+  if (isReadOnlyIntent(intent)) {
+    switch (complexity) {
+      case 'small':
+        return {
+          complexity,
+          softDiscoveryLimit: 12,
+          hardDiscoveryLimit: 24,
+          stagnationThreshold: 4,
+          discoveryCallsUsed: 0,
+          unproductiveDiscoveryStreak: 0,
+          justifiedExtensions: 0,
+          maxJustifiedExtensions: 2,
+        };
+      case 'moderate':
+        return {
+          complexity,
+          softDiscoveryLimit: 20,
+          hardDiscoveryLimit: 40,
+          stagnationThreshold: 5,
+          discoveryCallsUsed: 0,
+          unproductiveDiscoveryStreak: 0,
+          justifiedExtensions: 0,
+          maxJustifiedExtensions: 2,
+        };
+      case 'large':
+        return {
+          complexity,
+          softDiscoveryLimit: 32,
+          hardDiscoveryLimit: 60,
+          stagnationThreshold: 6,
+          discoveryCallsUsed: 0,
+          unproductiveDiscoveryStreak: 0,
+          justifiedExtensions: 0,
+          maxJustifiedExtensions: 3,
+        };
+      default:
+        return {
+          complexity: 'moderate',
+          softDiscoveryLimit: 20,
+          hardDiscoveryLimit: 40,
+          stagnationThreshold: 5,
+          discoveryCallsUsed: 0,
+          unproductiveDiscoveryStreak: 0,
+          justifiedExtensions: 0,
+          maxJustifiedExtensions: 2,
+        };
+    }
+  }
+
+  switch (complexity) {
+    case 'small':
+      return {
+        complexity,
+        softDiscoveryLimit: 6,
+        hardDiscoveryLimit: 12,
+        stagnationThreshold: 3,
+        discoveryCallsUsed: 0,
+        unproductiveDiscoveryStreak: 0,
+        justifiedExtensions: 0,
+        maxJustifiedExtensions: 2,
+      };
+    case 'moderate':
+      return {
+        complexity,
+        softDiscoveryLimit: 12,
+        hardDiscoveryLimit: 22,
+        stagnationThreshold: 4,
+        discoveryCallsUsed: 0,
+        unproductiveDiscoveryStreak: 0,
+        justifiedExtensions: 0,
+        maxJustifiedExtensions: 2,
+      };
+    case 'large':
+      return {
+        complexity,
+        softDiscoveryLimit: 20,
+        hardDiscoveryLimit: 36,
+        stagnationThreshold: 5,
+        discoveryCallsUsed: 0,
+        unproductiveDiscoveryStreak: 0,
+        justifiedExtensions: 0,
+        maxJustifiedExtensions: 3,
+      };
+    default:
+      return {
+        complexity: 'moderate',
+        softDiscoveryLimit: 12,
+        hardDiscoveryLimit: 22,
+        stagnationThreshold: 4,
+        discoveryCallsUsed: 0,
+        unproductiveDiscoveryStreak: 0,
+        justifiedExtensions: 0,
+        maxJustifiedExtensions: 2,
+      };
+  }
+}
+
+/**
+ * Computes runtime-authoritative write scope from approval mode + task intent.
+ * A task contract can only narrow scope, never widen it beyond runtime policy.
+ */
+export function deriveAuthorizedWriteScope(
+  intent: TaskIntent,
+  approvalMode: ApprovalMode = ApprovalMode.DEFAULT,
+): AuthorizedWriteScope {
+  if (approvalMode === ApprovalMode.PLAN) {
+    return 'plan-only';
+  }
+  if (isReadOnlyIntent(intent)) {
+    return 'none';
+  }
+  return 'workspace';
+}
+
+function clampWriteScope(
+  requested: AuthorizedWriteScope,
+  runtimeAllowed: AuthorizedWriteScope,
+): AuthorizedWriteScope {
+  const rank: Record<AuthorizedWriteScope, number> = {
+    none: 0,
+    'plan-only': 1,
+    workspace: 2,
+  };
+  return rank[requested] <= rank[runtimeAllowed] ? requested : runtimeAllowed;
+}
+
+function extractTargetPath(args?: Record<string, unknown>): string | undefined {
+  if (!args) return undefined;
+  for (const key of [
+    'file_path',
+    'absolute_path',
+    'path',
+    'dir_path',
+    'target',
+  ]) {
+    const val = args[key];
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return undefined;
+}
+
+function extractReadRangeKey(args?: Record<string, unknown>): string {
+  if (!args) return 'full';
+  const start = args['start_line'] ?? args['offset'];
+  const end = args['end_line'] ?? args['limit'];
+  if (start !== undefined || end !== undefined) {
+    return `${String(start ?? '')}:${String(end ?? '')}`;
+  }
+  return 'full';
+}
+
+function readTrimmedLowerString(
+  record: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const val = record[key];
+  return typeof val === 'string' ? val.trim().toLowerCase() : undefined;
+}
+
+function extractSearchSignature(
+  toolName: string,
+  args?: Record<string, unknown>,
+): string {
+  if (!args) return toolName;
+  const pattern =
+    readTrimmedLowerString(args, 'pattern') ??
+    readTrimmedLowerString(args, 'query') ??
+    '';
+  const include =
+    readTrimmedLowerString(args, 'include_pattern') ??
+    readTrimmedLowerString(args, 'path') ??
+    '';
+  return `${toolName}:${pattern}:${include}`;
+}
+
+function extractDiscoveredFileHints(
+  toolName: string,
+  args?: Record<string, unknown>,
+  resultText?: string,
+): string[] {
+  const found = new Set<string>();
+  const direct = extractTargetPath(args);
+  if (
+    direct &&
+    (toolName === READ_FILE_TOOL_NAME ||
+      toolName === LS_TOOL_NAME ||
+      toolName === IMPACT_ANALYSIS_TOOL_NAME ||
+      toolName === LSP_TOOL_NAME)
+  ) {
+    found.add(direct);
+  }
+  if (Array.isArray(args?.['include'])) {
+    for (const item of args['include']) {
+      if (typeof item === 'string' && item.trim()) found.add(item.trim());
+    }
+  }
+  if (
+    resultText &&
+    (toolName === GLOB_TOOL_NAME || toolName === GREP_TOOL_NAME)
+  ) {
+    const lines = resultText.split(/\r?\n/);
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('No files') || line.startsWith('Found ')) {
+        continue;
+      }
+      // Match simple path prefixes from grep ("path/to/file.ts:12:...") or glob lines.
+      const colonIdx = line.indexOf(':');
+      const candidate =
+        toolName === GREP_TOOL_NAME && colonIdx > 0
+          ? line.slice(0, colonIdx).trim()
+          : line;
+      if (
+        candidate.length > 0 &&
+        candidate.length < 240 &&
+        !candidate.includes('  ') &&
+        (candidate.includes('/') ||
+          candidate.includes('\\') ||
+          /\.[a-z0-9]{1,8}$/i.test(candidate))
+      ) {
+        found.add(candidate);
+        if (found.size >= 24) break;
+      }
+    }
+  }
+  return [...found];
+}
+
+function isVerificationCommand(command: string): boolean {
+  return VERIFICATION_COMMAND_PATTERN.test(command);
+}
+
+function buildDefaultAcceptanceCriteria(intent: TaskIntent): string[] {
+  switch (intent) {
+    case 'implementation':
+      return [
+        'Requested changes implemented within authorized scope.',
+        'Relevant verification executed and passed after the final mutation.',
+      ];
+    case 'debugging':
+      return [
+        'Root cause identified from observable evidence.',
+        'Minimal fix applied within authorized scope.',
+        'Relevant verification confirms the issue is resolved.',
+      ];
+    case 'automation':
+      return ['Requested authorized operations executed and outcome reported.'];
+    case 'planning':
+      return [
+        'Grounded implementation plan produced without unintended edits.',
+      ];
+    case 'review':
+      return ['Evidence-grounded review findings reported without edits.'];
+    case 'research':
+      return [
+        'Relevant evidence collected and conclusions with unknowns reported.',
+      ];
+    case 'answer':
+      return ['Question answered accurately based on available evidence.'];
+    default:
+      return ['Task outcome verified against user request.'];
+  }
+}
+
+function buildDefaultNonGoals(
+  intent: TaskIntent,
+  writeScope: AuthorizedWriteScope,
+): string[] {
+  if (writeScope === 'none' || isReadOnlyIntent(intent)) {
+    return ['Do not modify source files unless explicitly requested.'];
+  }
+  if (writeScope === 'plan-only') {
+    return [
+      'Do not modify source files while in Plan Mode; plan documents only.',
+    ];
+  }
+  return ['Do not make unrelated edits outside the user objective.'];
+}
+
+function buildDefaultRequiredVerification(intent: TaskIntent): string[] {
+  if (isReadOnlyIntent(intent)) {
+    return ['Ground claims in inspected file paths and observed output.'];
+  }
+  if (intent === 'automation') {
+    return ['Verify exit status and observable output of executed operations.'];
+  }
+  return ['Run targeted tests, typecheck, or build proportionate to changes.'];
+}
+
+function truncateText(value: string, maxChars: number): string {
+  const trimmed = value.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  return `${trimmed.slice(0, Math.max(0, maxChars - 3))}...`;
+}
+
+/**
+ * Coordinates structured per-task execution contracts, phase transitions,
+ * adaptive research budgets, and semantic progress monitoring.
+ */
+export class TaskExecutionController {
+  private readonly tasks = new Map<string, TaskContract>();
+  private activePromptId: string | undefined;
+  /** In-flight tool calls (exempts active long-running builds/tests from stall). */
+  private readonly activeToolCalls = new Map<
+    string,
+    { toolName: string; startedAtMs: number }
+  >();
+  /** Maps callId -> request metadata so FunctionResponse turns correlate cleanly. */
+  private readonly pendingToolCalls = new Map<
+    string,
+    { toolName: string; args?: Record<string, unknown>; startedAtMs: number }
+  >();
+  private readonly listeners = new Set<(event: TaskExecutionEvent) => void>();
+
+  onEvent(listener: (event: TaskExecutionEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit(event: TaskExecutionEvent): void {
+    for (const listener of this.listeners) {
+      try {
+        listener(event);
+      } catch (err) {
+        debugLogger.debug('TaskExecutionController listener error:', err);
+      }
+    }
+  }
+
+  /**
+   * Starts or retrieves the task contract for a prompt.
+   * Multiple distinct `promptId`s remain strictly isolated.
+   */
+  startTask(input: {
+    promptId: string;
+    objective: string;
+    approvalMode?: ApprovalMode;
+    complexityOverride?: TaskComplexity;
+    intentOverride?: TaskIntent;
+    nonGoals?: string[];
+    acceptanceCriteria?: string[];
+    requiredVerification?: string[];
+  }): TaskContract {
+    const existing = this.tasks.get(input.promptId);
+    if (existing) {
+      this.activePromptId = input.promptId;
+      // Always re-clamp write scope to current runtime approval mode.
+      const runtimeScope = deriveAuthorizedWriteScope(
+        existing.intent,
+        input.approvalMode ?? ApprovalMode.DEFAULT,
+      );
+      existing.authorizedWriteScope = clampWriteScope(
+        existing.authorizedWriteScope,
+        runtimeScope,
+      );
+      return existing;
+    }
+
+    const now = Date.now();
+    const approvalMode = input.approvalMode ?? ApprovalMode.DEFAULT;
+    const objective = truncateText(input.objective, 4000);
+    const intent =
+      input.intentOverride ?? classifyTaskIntent(objective, approvalMode);
+    const complexity =
+      input.complexityOverride ?? estimateTaskComplexity(objective, intent);
+    const authorizedWriteScope = deriveAuthorizedWriteScope(
+      intent,
+      approvalMode,
+    );
+    const initialPhase: ExecutionPhase =
+      intent === 'answer' ? 'classification' : 'research';
+
+    const contract: TaskContract = {
+      taskId: `task_${randomUUID().slice(0, 12)}`,
+      promptId: input.promptId,
+      objective,
+      intent,
+      phase: initialPhase,
+      authorizedWriteScope,
+      nonGoals:
+        input.nonGoals ?? buildDefaultNonGoals(intent, authorizedWriteScope),
+      acceptanceCriteria:
+        input.acceptanceCriteria ?? buildDefaultAcceptanceCriteria(intent),
+      requiredVerification:
+        input.requiredVerification ?? buildDefaultRequiredVerification(intent),
+      researchBudget: createAdaptiveResearchBudget(complexity, intent),
+      discoveredFiles: [],
+      readRanges: {},
+      seenSearchQueries: [],
+      modifiedFiles: [],
+      failedWriteAttempts: [],
+      verificationResults: [],
+      unresolvedQuestions: [],
+      delegatedInvestigations: [],
+      lastMeaningfulProgressAtMs: now,
+      lastMeaningfulProgressSummary: `Task classified as ${intent} (${complexity} complexity, scope=${authorizedWriteScope}).`,
+      turnsSinceProgress: 0,
+      watchdogInterventions: 0,
+      maxWatchdogInterventions: DEFAULT_MAX_WATCHDOG_INTERVENTIONS,
+      phaseHistory: [
+        {
+          from: 'classification',
+          to: initialPhase,
+          reason: `Initial classification: ${intent} (${complexity})`,
+          timestampMs: now,
+        },
+      ],
+      createdAtMs: now,
+      updatedAtMs: now,
+    };
+
+    this.tasks.set(input.promptId, contract);
+    this.activePromptId = input.promptId;
+    this.activeToolCalls.clear();
+    this.pendingToolCalls.clear();
+
+    debugLogger.debug(
+      `[TaskExecution] created task=${contract.taskId} prompt=${contract.promptId} intent=${intent} complexity=${complexity} phase=${initialPhase} writeScope=${authorizedWriteScope}`,
+    );
+    this.emit({ type: 'task_created', contract: this.cloneContract(contract) });
+    return contract;
+  }
+
+  getActiveTask(): TaskContract | undefined {
+    return this.activePromptId
+      ? this.tasks.get(this.activePromptId)
+      : undefined;
+  }
+
+  getTask(promptId: string): TaskContract | undefined {
+    return this.tasks.get(promptId);
+  }
+
+  hasActiveToolExecution(): boolean {
+    return this.activeToolCalls.size > 0;
+  }
+
+  /**
+   * Synchronizes the active task's `authorizedWriteScope` with a runtime
+   * approval mode change. Never grants permissions beyond runtime policy.
+   */
+  syncApprovalMode(approvalMode: ApprovalMode): void {
+    const task = this.getActiveTask();
+    if (!task) return;
+    task.authorizedWriteScope = deriveAuthorizedWriteScope(
+      task.intent,
+      approvalMode,
+    );
+    task.updatedAtMs = Date.now();
+  }
+
+  /**
+   * Attempts a validated phase transition on the active (or specified) task.
+   */
+  transitionPhase(
+    to: ExecutionPhase,
+    reason: string,
+    promptId?: string,
+  ): {
+    ok: boolean;
+    from?: ExecutionPhase;
+    to?: ExecutionPhase;
+    reason?: string;
+  } {
+    const task = promptId ? this.tasks.get(promptId) : this.getActiveTask();
+    if (!task) {
+      return { ok: false, reason: 'No active task contract found.' };
+    }
+    const from = task.phase;
+    if (from === to) {
+      return { ok: true, from, to, reason };
+    }
+
+    const allowed = ALLOWED_PHASE_TRANSITIONS[from];
+    if (!allowed.includes(to)) {
+      const rejectReason = `Invalid transition from '${from}' to '${to}': ${reason}`;
+      debugLogger.warn(
+        `[TaskExecution] rejected invalid transition task=${task.taskId} ${from}->${to}: ${reason}`,
+      );
+      this.emit({
+        type: 'invalid_transition',
+        taskId: task.taskId,
+        promptId: task.promptId,
+        from,
+        to,
+        reason: rejectReason,
+      });
+      return { ok: false, from, to, reason: rejectReason };
+    }
+
+    const now = Date.now();
+    task.phase = to;
+    task.updatedAtMs = now;
+    if (to === 'blocked') {
+      task.blockerReason = reason;
+    } else if (from === 'blocked') {
+      task.blockerReason = undefined;
+    }
+    task.phaseHistory.push({ from, to, reason, timestampMs: now });
+    if (task.phaseHistory.length > MAX_PHASE_HISTORY) {
+      task.phaseHistory = task.phaseHistory.slice(-MAX_PHASE_HISTORY);
+    }
+
+    debugLogger.debug(
+      `[TaskExecution] phase task=${task.taskId} ${from}->${to}: ${reason}`,
+    );
+    this.emit({
+      type: 'phase_transition',
+      taskId: task.taskId,
+      promptId: task.promptId,
+      from,
+      to,
+      reason,
+    });
+    return { ok: true, from, to, reason };
+  }
+
+  /**
+   * Records a genuine unresolved technical question and, if within bounds,
+   * grants a bounded research budget extension.
+   */
+  recordUnresolvedQuestion(
+    question: string,
+    reason: string,
+    promptId?: string,
+  ): boolean {
+    const task = promptId ? this.tasks.get(promptId) : this.getActiveTask();
+    if (!task) return false;
+    const now = Date.now();
+    const cleanQ = truncateText(question, 300);
+    const cleanR = truncateText(reason, 300);
+    if (!cleanQ) return false;
+
+    const alreadyRecorded = task.unresolvedQuestions.some(
+      (q) => q.question.toLowerCase() === cleanQ.toLowerCase(),
+    );
+    if (!alreadyRecorded) {
+      task.unresolvedQuestions.push({
+        question: cleanQ,
+        reason: cleanR,
+        recordedAtMs: now,
+      });
+      this.markProgress(task, `Recorded unresolved question: ${cleanQ}`, now);
+    }
+
+    const budget = task.researchBudget;
+    if (budget.justifiedExtensions < budget.maxJustifiedExtensions) {
+      const extension = budget.complexity === 'small' ? 3 : 5;
+      budget.justifiedExtensions++;
+      budget.softDiscoveryLimit += extension;
+      budget.hardDiscoveryLimit += extension;
+      budget.unproductiveDiscoveryStreak = 0;
+      task.updatedAtMs = now;
+      this.emit({
+        type: 'research_extension',
+        taskId: task.taskId,
+        promptId: task.promptId,
+        question: cleanQ,
+        newSoftLimit: budget.softDiscoveryLimit,
+        newHardLimit: budget.hardDiscoveryLimit,
+      });
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
+   * Marks a tool call as started/in-flight so long-running commands, builds,
+   * tests, or user approvals are never misclassified as stalled.
+   */
+  recordToolStart(
+    callId: string,
+    toolName: string,
+    args?: Record<string, unknown>,
+  ): void {
+    const now = Date.now();
+    this.activeToolCalls.set(callId, { toolName, startedAtMs: now });
+    this.pendingToolCalls.set(callId, { toolName, args, startedAtMs: now });
+
+    const task = this.getActiveTask();
+    if (task && toolName === AGENT_TOOL_NAME) {
+      const agentName =
+        typeof args?.['agent_name'] === 'string'
+          ? args['agent_name']
+          : 'subagent';
+      task.delegatedInvestigations.push({
+        agentName,
+        status: 'running',
+        startedAtMs: now,
+      });
+      task.updatedAtMs = now;
+    }
+  }
+
+  /**
+   * Correlates a returning tool response by `callId` (used when `processTurn`
+   * receives `functionResponse` parts).
+   */
+  consumePendingToolCall(
+    callId: string,
+  ):
+    | { toolName: string; args?: Record<string, unknown>; startedAtMs: number }
+    | undefined {
+    const entry = this.pendingToolCalls.get(callId);
+    if (entry) {
+      this.pendingToolCalls.delete(callId);
+    }
+    this.activeToolCalls.delete(callId);
+    return entry;
+  }
+
+  /**
+   * Records a completed tool outcome and updates discovery budget, progress
+   * state, write failures, verification results, and phase transitions.
+   */
+  recordToolOutcome(input: ToolOutcomeInput, promptId?: string): void {
+    const now = Date.now();
+    if (input.callId) {
+      this.activeToolCalls.delete(input.callId);
+      this.pendingToolCalls.delete(input.callId);
+    }
+
+    const task = promptId ? this.tasks.get(promptId) : this.getActiveTask();
+    if (!task) return;
+
+    const toolName = input.toolName;
+    const args = input.args;
+
+    // 1. Subagent delegation outcome.
+    if (toolName === AGENT_TOOL_NAME) {
+      const agentName =
+        typeof args?.['agent_name'] === 'string'
+          ? args['agent_name']
+          : 'subagent';
+      const entry = [...task.delegatedInvestigations]
+        .reverse()
+        .find((d) => d.status === 'running' && d.agentName === agentName);
+      if (entry) {
+        entry.status = input.success ? 'completed' : 'failed';
+        entry.finishedAtMs = now;
+        entry.summary = input.error
+          ? truncateText(input.error, 240)
+          : input.resultText
+            ? truncateText(input.resultText, 240)
+            : undefined;
+      }
+      if (input.success) {
+        this.markProgress(
+          task,
+          `Subagent '${agentName}' completed investigation.`,
+          now,
+        );
+      }
+      return;
+    }
+
+    // 2. Write / edit tool outcomes.
+    if (WRITE_TOOL_NAMES.has(toolName)) {
+      const target = extractTargetPath(args);
+      this.emit({
+        type: 'write_outcome',
+        taskId: task.taskId,
+        promptId: task.promptId,
+        toolName,
+        target,
+        success: input.success,
+        error: input.error,
+      });
+
+      if (input.success) {
+        if (target && !task.modifiedFiles.includes(target)) {
+          task.modifiedFiles.push(target);
+          if (task.modifiedFiles.length > MAX_TRACKED_FILES) {
+            task.modifiedFiles = task.modifiedFiles.slice(-MAX_TRACKED_FILES);
+          }
+        }
+        task.researchBudget.unproductiveDiscoveryStreak = 0;
+        if (
+          task.phase === 'classification' ||
+          task.phase === 'research' ||
+          task.phase === 'strategy' ||
+          task.phase === 'verification'
+        ) {
+          this.transitionPhase(
+            'implementation',
+            `Applied edit via ${toolName}${target ? ` on ${target}` : ''}.`,
+            task.promptId,
+          );
+        }
+        this.markProgress(
+          task,
+          `Modified ${target ?? 'file'} via ${toolName}.`,
+          now,
+        );
+      } else {
+        const errorText = truncateText(input.error ?? 'Write failed', 240);
+        const existingFailure = task.failedWriteAttempts.find(
+          (f) =>
+            f.toolName === toolName &&
+            f.target === target &&
+            f.error === errorText,
+        );
+        if (existingFailure) {
+          existingFailure.count++;
+          existingFailure.lastAtMs = now;
+        } else {
+          task.failedWriteAttempts.push({
+            toolName,
+            target,
+            error: errorText,
+            count: 1,
+            lastAtMs: now,
+          });
+          if (task.failedWriteAttempts.length > MAX_TRACKED_FAILURES) {
+            task.failedWriteAttempts =
+              task.failedWriteAttempts.slice(-MAX_TRACKED_FAILURES);
+          }
+        }
+        task.turnsSinceProgress++;
+        task.updatedAtMs = now;
+      }
+      return;
+    }
+
+    // 3. Planning tool outcomes.
+    if (PLANNING_TOOL_NAMES.has(toolName) && input.success) {
+      if (task.phase === 'classification' || task.phase === 'research') {
+        this.transitionPhase(
+          'strategy',
+          `Plan/todos updated via ${toolName}.`,
+          task.promptId,
+        );
+      }
+      this.markProgress(task, `Updated plan/state via ${toolName}.`, now);
+      return;
+    }
+
+    // 4. Shell / execution tools (verification vs generic execution).
+    if (toolName === SHELL_TOOL_NAME || toolName === EXECUTE_TOOL_NAME) {
+      const command =
+        typeof args?.['command'] === 'string'
+          ? args['command']
+          : typeof args?.['code'] === 'string'
+            ? args['code']
+            : toolName;
+      if (isVerificationCommand(command)) {
+        const passed = input.success;
+        task.verificationResults.push({
+          command: truncateText(command, 200),
+          passed,
+          summary: input.error
+            ? truncateText(input.error, 200)
+            : input.resultText
+              ? truncateText(input.resultText, 200)
+              : undefined,
+          atMs: now,
+        });
+        if (task.verificationResults.length > MAX_TRACKED_VERIFICATIONS) {
+          task.verificationResults = task.verificationResults.slice(
+            -MAX_TRACKED_VERIFICATIONS,
+          );
+        }
+        this.emit({
+          type: 'verification_outcome',
+          taskId: task.taskId,
+          promptId: task.promptId,
+          command: truncateText(command, 200),
+          passed,
+        });
+        if (task.modifiedFiles.length > 0 && task.phase === 'implementation') {
+          this.transitionPhase(
+            'verification',
+            `Running verification: ${truncateText(command, 80)}.`,
+            task.promptId,
+          );
+        }
+        this.markProgress(
+          task,
+          `Verification ${passed ? 'passed' : 'failed'}: ${truncateText(command, 80)}.`,
+          now,
+        );
+      } else if (input.success) {
+        this.markProgress(
+          task,
+          `Executed command: ${truncateText(command, 80)}.`,
+          now,
+        );
+      }
+      return;
+    }
+
+    // 5. Discovery tools (bounded adaptive research tracking).
+    if (DISCOVERY_TOOL_NAMES.has(toolName)) {
+      task.researchBudget.discoveryCallsUsed++;
+
+      if (!input.success) {
+        task.researchBudget.unproductiveDiscoveryStreak++;
+        task.turnsSinceProgress++;
+        task.updatedAtMs = now;
+        return;
+      }
+
+      const fileHints = extractDiscoveredFileHints(
+        toolName,
+        args,
+        input.resultText,
+      );
+      const newlyDiscovered = fileHints.filter(
+        (f) => !task.discoveredFiles.includes(f),
+      );
+      for (const f of newlyDiscovered) {
+        task.discoveredFiles.push(f);
+        if (task.discoveredFiles.length > MAX_TRACKED_FILES) {
+          task.discoveredFiles.shift();
+        }
+      }
+
+      const targetPath = extractTargetPath(args);
+      let isDuplicateRead = false;
+      if (toolName === READ_FILE_TOOL_NAME && targetPath) {
+        const rangeKey = extractReadRangeKey(args);
+        const seen = task.readRanges[targetPath] ?? [];
+        if (
+          seen.includes(rangeKey) ||
+          (seen.includes('full') && rangeKey !== 'full')
+        ) {
+          isDuplicateRead = true;
+        } else {
+          task.readRanges[targetPath] = [...seen, rangeKey].slice(-8);
+        }
+      }
+
+      let isDuplicateSearch = false;
+      if (
+        toolName === GREP_TOOL_NAME ||
+        toolName === GLOB_TOOL_NAME ||
+        toolName === SESSION_SEARCH_TOOL_NAME
+      ) {
+        const sig = extractSearchSignature(toolName, args);
+        if (task.seenSearchQueries.includes(sig)) {
+          isDuplicateSearch = true;
+        } else {
+          task.seenSearchQueries.push(sig);
+          if (task.seenSearchQueries.length > MAX_TRACKED_SEARCHES) {
+            task.seenSearchQueries.shift();
+          }
+        }
+      }
+
+      const madeMeaningfulDiscovery =
+        newlyDiscovered.length > 0 && !isDuplicateRead && !isDuplicateSearch;
+
+      if (madeMeaningfulDiscovery) {
+        // After a mutating task already has sufficient discovered files and is
+        // past its soft budget, even finding *another* distinct file counts
+        // toward soft-budget saturation rather than resetting indefinitely.
+        if (
+          isMutatingIntent(task.intent) &&
+          task.modifiedFiles.length === 0 &&
+          task.researchBudget.discoveryCallsUsed >
+            task.researchBudget.softDiscoveryLimit
+        ) {
+          task.researchBudget.unproductiveDiscoveryStreak++;
+        } else {
+          task.researchBudget.unproductiveDiscoveryStreak = 0;
+        }
+        this.markProgress(
+          task,
+          `Discovered ${newlyDiscovered.length} new file(s) via ${toolName}: ${newlyDiscovered.slice(0, 3).join(', ')}.`,
+          now,
+        );
+      } else {
+        task.researchBudget.unproductiveDiscoveryStreak++;
+        task.turnsSinceProgress++;
+        task.updatedAtMs = now;
+      }
+    }
+  }
+
+  /**
+   * Records a turn that ended with no tool calls (e.g., model continuation).
+   */
+  recordContinuationWithoutProgress(promptId?: string): void {
+    const task = promptId ? this.tasks.get(promptId) : this.getActiveTask();
+    if (!task) return;
+    if (this.hasActiveToolExecution()) return;
+    task.turnsSinceProgress++;
+    task.updatedAtMs = Date.now();
+  }
+
+  /**
+   * Evaluates whether the active task is experiencing semantic stagnation or
+   * has exhausted its adaptive research budget.
+   *
+   * Safety guarantees:
+   * - Never triggers while an active tool execution (build/test/shell) or
+   *   approval wait is in flight.
+   * - Never pushes read-only tasks (`answer`, `research`, `review`, `planning`)
+   *   or Plan Mode tasks to edit source files.
+   * - Never executes a write operation automatically.
+   */
+  evaluateProgress(promptId?: string): WatchdogAction {
+    const task = promptId ? this.tasks.get(promptId) : this.getActiveTask();
+    if (!task) return { kind: 'none' };
+
+    if (task.phase === 'completed' || task.phase === 'blocked') {
+      return { kind: 'none' };
+    }
+
+    // Never flag legitimate in-flight builds, tests, shells, or approvals.
+    if (this.hasActiveToolExecution()) {
+      return { kind: 'none' };
+    }
+
+    const budget = task.researchBudget;
+    const isMutating = isMutatingIntent(task.intent);
+    const canEditWorkspace =
+      isMutating && task.authorizedWriteScope === 'workspace';
+    const hasModifiedFiles = task.modifiedFiles.length > 0;
+
+    // 1. Repeated identical write failure detection (exact-retry guard).
+    const repeatedWriteFailure = task.failedWriteAttempts.find(
+      (f) => f.count >= 2,
+    );
+    if (repeatedWriteFailure) {
+      const reason = `Repeated failed write via ${repeatedWriteFailure.toolName}${repeatedWriteFailure.target ? ` on ${repeatedWriteFailure.target}` : ''} (${repeatedWriteFailure.count}x): ${repeatedWriteFailure.error}`;
+      return this.buildWatchdogAction(
+        task,
+        reason,
+        `Do not retry the same failing write unchanged. Diagnose the error (${repeatedWriteFailure.error}), choose a materially different approach, or report a clear blocker.`,
+      );
+    }
+
+    // 2. Hard research budget exhausted without entering implementation / completing.
+    if (
+      budget.discoveryCallsUsed >= budget.hardDiscoveryLimit &&
+      !hasModifiedFiles
+    ) {
+      const reason = canEditWorkspace
+        ? `Research budget exhausted (${budget.discoveryCallsUsed}/${budget.hardDiscoveryLimit} discovery calls) without beginning implementation.`
+        : `Research budget exhausted (${budget.discoveryCallsUsed}/${budget.hardDiscoveryLimit} discovery calls) without concluding.`;
+      const message = this.formatBlockerMessage(task, reason);
+      this.transitionPhase('blocked', reason, task.promptId);
+      task.watchdogInterventions++;
+      this.emit({
+        type: 'watchdog_intervention',
+        taskId: task.taskId,
+        promptId: task.promptId,
+        phase: task.phase,
+        action: 'block',
+        reason,
+        interventionCount: task.watchdogInterventions,
+      });
+      return { kind: 'block', reason, message };
+    }
+
+    // 3. Semantic research stagnation (repeated reads/searches/soft-budget drift).
+    const stagnatedDiscovery =
+      budget.unproductiveDiscoveryStreak >= budget.stagnationThreshold;
+    const pastSoftBudgetWithoutEdit =
+      canEditWorkspace &&
+      !hasModifiedFiles &&
+      (task.phase === 'research' || task.phase === 'strategy') &&
+      budget.discoveryCallsUsed >= budget.softDiscoveryLimit;
+
+    if (stagnatedDiscovery || pastSoftBudgetWithoutEdit) {
+      const reason = pastSoftBudgetWithoutEdit
+        ? `Adaptive research budget reached (${budget.discoveryCallsUsed}/${budget.softDiscoveryLimit} soft discovery calls) for an implementation task with ${task.discoveredFiles.length} file(s) discovered and no edits yet.`
+        : `Semantic research stagnation detected (${budget.unproductiveDiscoveryStreak} consecutive discovery operations without new task-relevant findings).`;
+
+      const guidance = canEditWorkspace
+        ? `Transition out of '${task.phase}' into strategy/implementation using the files already discovered (${task.discoveredFiles.slice(0, 8).join(', ') || 'none listed'}), OR explicitly state the single unresolved technical question/blocker that prevents editing.`
+        : `Synthesize your findings and answer the user's request based on observed evidence (${task.discoveredFiles.slice(0, 8).join(', ') || 'none listed'}), OR state the exact blocker and remaining unknown.`;
+
+      return this.buildWatchdogAction(task, reason, guidance);
+    }
+
+    // 4. Repeated model continuations without measurable progress.
+    if (task.turnsSinceProgress >= 4 && !hasModifiedFiles) {
+      const reason = `No meaningful progress recorded for ${task.turnsSinceProgress} consecutive turn(s) in phase '${task.phase}'.`;
+      const guidance = canEditWorkspace
+        ? `Stop expanding read-only context. Either make the requested change within authorized scope or report the concrete blocker preventing progress.`
+        : `Stop looping without new findings. Summarize observed evidence and conclude, or report the concrete blocker.`;
+      return this.buildWatchdogAction(task, reason, guidance);
+    }
+
+    return { kind: 'none' };
+  }
+
+  private buildWatchdogAction(
+    task: TaskContract,
+    reason: string,
+    guidance: string,
+  ): WatchdogAction {
+    task.watchdogInterventions++;
+    task.updatedAtMs = Date.now();
+
+    if (task.watchdogInterventions > task.maxWatchdogInterventions) {
+      const blockReason = `${reason} Recovery exhausted after ${task.watchdogInterventions - 1} corrective intervention(s).`;
+      this.transitionPhase('blocked', blockReason, task.promptId);
+      this.emit({
+        type: 'watchdog_intervention',
+        taskId: task.taskId,
+        promptId: task.promptId,
+        phase: task.phase,
+        action: 'block',
+        reason: blockReason,
+        interventionCount: task.watchdogInterventions,
+      });
+      return {
+        kind: 'block',
+        reason: blockReason,
+        message: this.formatBlockerMessage(task, blockReason),
+      };
+    }
+
+    // Reset streak slightly after nudging so the model gets one clean turn to act.
+    task.researchBudget.unproductiveDiscoveryStreak = Math.max(
+      0,
+      task.researchBudget.unproductiveDiscoveryStreak - 2,
+    );
+    task.turnsSinceProgress = 0;
+
+    this.emit({
+      type: 'watchdog_intervention',
+      taskId: task.taskId,
+      promptId: task.promptId,
+      phase: task.phase,
+      action: 'nudge',
+      reason,
+      interventionCount: task.watchdogInterventions,
+    });
+
+    const message = [
+      `System [Execution Watchdog]: ${reason}`,
+      `- Task intent: ${task.intent} | Phase: ${task.phase} | Authorized write scope: ${task.authorizedWriteScope}`,
+      `- Objective: ${truncateText(task.objective, 240)}`,
+      `- Last meaningful progress: ${task.lastMeaningfulProgressSummary}`,
+      `- Required next step: ${guidance}`,
+    ].join('\n');
+
+    return { kind: 'nudge', reason, message };
+  }
+
+  private formatBlockerMessage(task: TaskContract, reason: string): string {
+    return [
+      `Task execution stopped in phase 'blocked'.`,
+      `Reason: ${reason}`,
+      `Objective: ${truncateText(task.objective, 240)}`,
+      `Intent: ${task.intent} | Authorized write scope: ${task.authorizedWriteScope}`,
+      `Discovered files (${task.discoveredFiles.length}): ${task.discoveredFiles.slice(0, 10).join(', ') || 'none'}`,
+      `Modified files (${task.modifiedFiles.length}): ${task.modifiedFiles.slice(0, 10).join(', ') || 'none'}`,
+      `Last meaningful progress: ${task.lastMeaningfulProgressSummary}`,
+    ].join('\n');
+  }
+
+  private markProgress(
+    task: TaskContract,
+    summary: string,
+    nowMs: number,
+  ): void {
+    task.lastMeaningfulProgressAtMs = nowMs;
+    task.lastMeaningfulProgressSummary = truncateText(summary, 280);
+    task.turnsSinceProgress = 0;
+    task.updatedAtMs = nowMs;
+  }
+
+  /**
+   * Produces a concise prompt context summary for `PromptProvider` (no private
+   * chain-of-thought, safe for model context).
+   */
+  formatContextSummary(promptId?: string): string {
+    const task = promptId ? this.tasks.get(promptId) : this.getActiveTask();
+    if (!task) return '';
+
+    const budget = task.researchBudget;
+    const lines = [
+      `task_id: ${task.taskId}`,
+      `intent: ${task.intent}`,
+      `phase: ${task.phase}`,
+      `authorized_write_scope: ${task.authorizedWriteScope}`,
+      `complexity: ${budget.complexity}`,
+      `research_budget: ${budget.discoveryCallsUsed}/${budget.softDiscoveryLimit} soft (${budget.hardDiscoveryLimit} hard)`,
+      `objective: ${truncateText(task.objective, 320)}`,
+      `last_progress: ${task.lastMeaningfulProgressSummary}`,
+    ];
+    if (task.discoveredFiles.length > 0) {
+      lines.push(
+        `discovered_files: ${task.discoveredFiles.slice(0, 12).join(', ')}`,
+      );
+    }
+    if (task.modifiedFiles.length > 0) {
+      lines.push(
+        `modified_files: ${task.modifiedFiles.slice(0, 12).join(', ')}`,
+      );
+    }
+    if (task.unresolvedQuestions.length > 0) {
+      lines.push(
+        `unresolved_questions: ${task.unresolvedQuestions
+          .slice(-3)
+          .map((q) => q.question)
+          .join(' | ')}`,
+      );
+    }
+    if (task.blockerReason) {
+      lines.push(`blocker: ${task.blockerReason}`);
+    }
+    return lines.join('\n');
+  }
+
+  /**
+   * Serializes the active task contract into a deterministic XML envelope for
+   * context compression and session continuation.
+   */
+  serializeStateBlock(promptId?: string): string {
+    const task = promptId ? this.tasks.get(promptId) : this.getActiveTask();
+    if (!task) return '';
+    return serializeTaskContractBlock(task);
+  }
+
+  /**
+   * Restores a serialized `<task_execution_state>` block from compressed history
+   * or resumed session data while strictly clamping `authorizedWriteScope` to
+   * the current runtime approval mode.
+   */
+  restoreFromText(
+    text: string,
+    currentApprovalMode: ApprovalMode = ApprovalMode.DEFAULT,
+  ): TaskContract | undefined {
+    const parsed = parseTaskContractBlock(text);
+    if (!parsed) return undefined;
+
+    const runtimeAllowed = deriveAuthorizedWriteScope(
+      parsed.intent,
+      currentApprovalMode,
+    );
+    parsed.authorizedWriteScope = clampWriteScope(
+      parsed.authorizedWriteScope,
+      runtimeAllowed,
+    );
+    parsed.updatedAtMs = Date.now();
+
+    this.tasks.set(parsed.promptId, parsed);
+    this.activePromptId = parsed.promptId;
+    return parsed;
+  }
+
+  /**
+   * Clears in-memory tasks (e.g., on full chat reset).
+   */
+  reset(): void {
+    this.tasks.clear();
+    this.activePromptId = undefined;
+    this.activeToolCalls.clear();
+    this.pendingToolCalls.clear();
+  }
+
+  private cloneContract(contract: TaskContract): TaskContract {
+    return {
+      ...contract,
+      nonGoals: [...contract.nonGoals],
+      acceptanceCriteria: [...contract.acceptanceCriteria],
+      requiredVerification: [...contract.requiredVerification],
+      researchBudget: { ...contract.researchBudget },
+      discoveredFiles: [...contract.discoveredFiles],
+      readRanges: Object.fromEntries(
+        Object.entries(contract.readRanges).map(([k, v]) => [k, [...v]]),
+      ),
+      seenSearchQueries: [...contract.seenSearchQueries],
+      modifiedFiles: [...contract.modifiedFiles],
+      failedWriteAttempts: contract.failedWriteAttempts.map((f) => ({ ...f })),
+      verificationResults: contract.verificationResults.map((v) => ({ ...v })),
+      unresolvedQuestions: contract.unresolvedQuestions.map((q) => ({ ...q })),
+      delegatedInvestigations: contract.delegatedInvestigations.map((d) => ({
+        ...d,
+      })),
+      phaseHistory: contract.phaseHistory.map((p) => ({ ...p })),
+    };
+  }
+}
+
+/**
+ * Serializes a TaskContract into a `<task_execution_state>` block.
+ */
+export function serializeTaskContractBlock(contract: TaskContract): string {
+  const payload = {
+    version: 1,
+    taskId: contract.taskId,
+    promptId: contract.promptId,
+    objective: truncateText(contract.objective, 1000),
+    intent: contract.intent,
+    phase: contract.phase,
+    authorizedWriteScope: contract.authorizedWriteScope,
+    nonGoals: contract.nonGoals,
+    acceptanceCriteria: contract.acceptanceCriteria,
+    requiredVerification: contract.requiredVerification,
+    researchBudget: contract.researchBudget,
+    discoveredFiles: contract.discoveredFiles.slice(-24),
+    modifiedFiles: contract.modifiedFiles.slice(-24),
+    failedWriteAttempts: contract.failedWriteAttempts.slice(-10),
+    verificationResults: contract.verificationResults.slice(-10),
+    unresolvedQuestions: contract.unresolvedQuestions.slice(-10),
+    delegatedInvestigations: contract.delegatedInvestigations.slice(-10),
+    lastMeaningfulProgressAtMs: contract.lastMeaningfulProgressAtMs,
+    lastMeaningfulProgressSummary: contract.lastMeaningfulProgressSummary,
+    turnsSinceProgress: contract.turnsSinceProgress,
+    watchdogInterventions: contract.watchdogInterventions,
+    maxWatchdogInterventions: contract.maxWatchdogInterventions,
+    blockerReason: contract.blockerReason,
+    phaseHistory: contract.phaseHistory.slice(-12),
+    createdAtMs: contract.createdAtMs,
+    updatedAtMs: contract.updatedAtMs,
+  };
+  return `${TASK_STATE_OPEN_TAG}\n${JSON.stringify(payload)}\n${TASK_STATE_CLOSE_TAG}`;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseTaskIntent(value: unknown): TaskIntent | undefined {
+  switch (value) {
+    case 'answer':
+    case 'research':
+    case 'implementation':
+    case 'debugging':
+    case 'review':
+    case 'planning':
+    case 'automation':
+      return value;
+    default:
+      return undefined;
+  }
+}
+
+function parseExecutionPhase(value: unknown): ExecutionPhase | undefined {
+  switch (value) {
+    case 'classification':
+    case 'research':
+    case 'strategy':
+    case 'implementation':
+    case 'verification':
+    case 'completed':
+    case 'blocked':
+      return value;
+    default:
+      return undefined;
+  }
+}
+
+function parseAuthorizedWriteScope(
+  value: unknown,
+): AuthorizedWriteScope | undefined {
+  switch (value) {
+    case 'none':
+    case 'plan-only':
+    case 'workspace':
+      return value;
+    default:
+      return undefined;
+  }
+}
+
+function readOptionalString(
+  record: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const val = record[key];
+  return typeof val === 'string' ? val : undefined;
+}
+
+function readFiniteNumber(
+  record: Record<string, unknown>,
+  key: string,
+  fallback: number,
+): number {
+  const val = record[key];
+  return typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+}
+
+function parseFailedWriteAttempts(value: unknown): FailedWriteAttempt[] {
+  if (!Array.isArray(value)) return [];
+  const items: FailedWriteAttempt[] = [];
+  for (const entry of value) {
+    if (!isPlainRecord(entry)) continue;
+    const toolName = readOptionalString(entry, 'toolName');
+    const error = readOptionalString(entry, 'error');
+    const count = entry['count'];
+    const lastAtMs = entry['lastAtMs'];
+    if (
+      toolName &&
+      error &&
+      typeof count === 'number' &&
+      Number.isFinite(count) &&
+      typeof lastAtMs === 'number' &&
+      Number.isFinite(lastAtMs)
+    ) {
+      items.push({
+        toolName,
+        target: readOptionalString(entry, 'target'),
+        error,
+        count,
+        lastAtMs,
+      });
+    }
+  }
+  return items;
+}
+
+function parseVerificationResults(value: unknown): VerificationResultRecord[] {
+  if (!Array.isArray(value)) return [];
+  const items: VerificationResultRecord[] = [];
+  for (const entry of value) {
+    if (!isPlainRecord(entry)) continue;
+    const command = readOptionalString(entry, 'command');
+    const passed = entry['passed'];
+    const atMs = entry['atMs'];
+    if (
+      command &&
+      typeof passed === 'boolean' &&
+      typeof atMs === 'number' &&
+      Number.isFinite(atMs)
+    ) {
+      items.push({
+        command,
+        passed,
+        summary: readOptionalString(entry, 'summary'),
+        atMs,
+      });
+    }
+  }
+  return items;
+}
+
+function parseUnresolvedQuestions(value: unknown): UnresolvedQuestionRecord[] {
+  if (!Array.isArray(value)) return [];
+  const items: UnresolvedQuestionRecord[] = [];
+  for (const entry of value) {
+    if (!isPlainRecord(entry)) continue;
+    const question = readOptionalString(entry, 'question');
+    const reason = readOptionalString(entry, 'reason');
+    const recordedAtMs = entry['recordedAtMs'];
+    if (
+      question &&
+      reason &&
+      typeof recordedAtMs === 'number' &&
+      Number.isFinite(recordedAtMs)
+    ) {
+      items.push({ question, reason, recordedAtMs });
+    }
+  }
+  return items;
+}
+
+function parseDelegatedInvestigations(
+  value: unknown,
+): DelegatedInvestigationRecord[] {
+  if (!Array.isArray(value)) return [];
+  const items: DelegatedInvestigationRecord[] = [];
+  for (const entry of value) {
+    if (!isPlainRecord(entry)) continue;
+    const agentName = readOptionalString(entry, 'agentName');
+    const status = entry['status'];
+    const startedAtMs = entry['startedAtMs'];
+    if (
+      agentName &&
+      (status === 'running' || status === 'completed' || status === 'failed') &&
+      typeof startedAtMs === 'number' &&
+      Number.isFinite(startedAtMs)
+    ) {
+      const finishedAtMs = entry['finishedAtMs'];
+      items.push({
+        agentName,
+        status,
+        summary: readOptionalString(entry, 'summary'),
+        startedAtMs,
+        finishedAtMs:
+          typeof finishedAtMs === 'number' && Number.isFinite(finishedAtMs)
+            ? finishedAtMs
+            : undefined,
+      });
+    }
+  }
+  return items;
+}
+
+function parsePhaseHistory(value: unknown): PhaseTransitionRecord[] {
+  if (!Array.isArray(value)) return [];
+  const items: PhaseTransitionRecord[] = [];
+  for (const entry of value) {
+    if (!isPlainRecord(entry)) continue;
+    const from = parseExecutionPhase(entry['from']);
+    const to = parseExecutionPhase(entry['to']);
+    const reason = readOptionalString(entry, 'reason');
+    const timestampMs = entry['timestampMs'];
+    if (
+      from &&
+      to &&
+      reason &&
+      typeof timestampMs === 'number' &&
+      Number.isFinite(timestampMs)
+    ) {
+      items.push({ from, to, reason, timestampMs });
+    }
+  }
+  return items;
+}
+
+/**
+ * Parses a `<task_execution_state>` block produced by `serializeTaskContractBlock`.
+ */
+export function parseTaskContractBlock(text: string): TaskContract | undefined {
+  const startIdx = text.lastIndexOf(TASK_STATE_OPEN_TAG);
+  if (startIdx === -1) return undefined;
+  const bodyStart = startIdx + TASK_STATE_OPEN_TAG.length;
+  const endIdx = text.indexOf(TASK_STATE_CLOSE_TAG, bodyStart);
+  if (endIdx === -1) return undefined;
+
+  const jsonText = text.slice(bodyStart, endIdx).trim();
+  if (!jsonText) return undefined;
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(jsonText);
+  } catch {
+    return undefined;
+  }
+  if (!isPlainRecord(raw)) {
+    return undefined;
+  }
+
+  const intent = parseTaskIntent(raw['intent']);
+  const phase = parseExecutionPhase(raw['phase']);
+  const scope = parseAuthorizedWriteScope(raw['authorizedWriteScope']);
+  const taskId = readOptionalString(raw, 'taskId');
+  const promptId = readOptionalString(raw, 'promptId');
+  const objective = readOptionalString(raw, 'objective');
+
+  if (!taskId || !promptId || !objective || !intent || !phase || !scope) {
+    return undefined;
+  }
+
+  const budgetRaw = isPlainRecord(raw['researchBudget'])
+    ? raw['researchBudget']
+    : {};
+  const complexity: TaskComplexity =
+    budgetRaw['complexity'] === 'small' || budgetRaw['complexity'] === 'large'
+      ? budgetRaw['complexity']
+      : 'moderate';
+  const defaultBudget = createAdaptiveResearchBudget(complexity, intent);
+
+  const strArr = (v: unknown) =>
+    Array.isArray(v)
+      ? v.filter((item): item is string => typeof item === 'string')
+      : [];
+
+  return {
+    taskId,
+    promptId,
+    objective,
+    intent,
+    phase,
+    authorizedWriteScope: scope,
+    nonGoals: strArr(raw['nonGoals']),
+    acceptanceCriteria: strArr(raw['acceptanceCriteria']),
+    requiredVerification: strArr(raw['requiredVerification']),
+    researchBudget: {
+      complexity,
+      softDiscoveryLimit: readFiniteNumber(
+        budgetRaw,
+        'softDiscoveryLimit',
+        defaultBudget.softDiscoveryLimit,
+      ),
+      hardDiscoveryLimit: readFiniteNumber(
+        budgetRaw,
+        'hardDiscoveryLimit',
+        defaultBudget.hardDiscoveryLimit,
+      ),
+      stagnationThreshold: readFiniteNumber(
+        budgetRaw,
+        'stagnationThreshold',
+        defaultBudget.stagnationThreshold,
+      ),
+      discoveryCallsUsed: readFiniteNumber(budgetRaw, 'discoveryCallsUsed', 0),
+      unproductiveDiscoveryStreak: readFiniteNumber(
+        budgetRaw,
+        'unproductiveDiscoveryStreak',
+        0,
+      ),
+      justifiedExtensions: readFiniteNumber(
+        budgetRaw,
+        'justifiedExtensions',
+        0,
+      ),
+      maxJustifiedExtensions: readFiniteNumber(
+        budgetRaw,
+        'maxJustifiedExtensions',
+        defaultBudget.maxJustifiedExtensions,
+      ),
+    },
+    discoveredFiles: strArr(raw['discoveredFiles']),
+    readRanges: {},
+    seenSearchQueries: [],
+    modifiedFiles: strArr(raw['modifiedFiles']),
+    failedWriteAttempts: parseFailedWriteAttempts(raw['failedWriteAttempts']),
+    verificationResults: parseVerificationResults(raw['verificationResults']),
+    unresolvedQuestions: parseUnresolvedQuestions(raw['unresolvedQuestions']),
+    delegatedInvestigations: parseDelegatedInvestigations(
+      raw['delegatedInvestigations'],
+    ),
+    lastMeaningfulProgressAtMs: readFiniteNumber(
+      raw,
+      'lastMeaningfulProgressAtMs',
+      Date.now(),
+    ),
+    lastMeaningfulProgressSummary:
+      readOptionalString(raw, 'lastMeaningfulProgressSummary') ??
+      'Restored from compressed task state.',
+    turnsSinceProgress: readFiniteNumber(raw, 'turnsSinceProgress', 0),
+    watchdogInterventions: readFiniteNumber(raw, 'watchdogInterventions', 0),
+    maxWatchdogInterventions: readFiniteNumber(
+      raw,
+      'maxWatchdogInterventions',
+      DEFAULT_MAX_WATCHDOG_INTERVENTIONS,
+    ),
+    blockerReason: readOptionalString(raw, 'blockerReason'),
+    phaseHistory: parsePhaseHistory(raw['phaseHistory']),
+    createdAtMs: readFiniteNumber(raw, 'createdAtMs', Date.now()),
+    updatedAtMs: readFiniteNumber(raw, 'updatedAtMs', Date.now()),
+  };
+}
+
+/**
+ * Appends a deterministic `<task_execution_state>` block to a compression
+ * summary unless one is already present.
+ */
+export function appendTaskStatePreservation(
+  summary: string,
+  stateBlock?: string,
+): string {
+  const block = stateBlock?.trim();
+  if (!block) return summary;
+  if (summary.includes(TASK_STATE_OPEN_TAG)) return summary;
+  return summary.trim() ? `${summary.trim()}\n\n${block}` : block;
+}
+
+/**
+ * Finds the most recent `<task_execution_state>...</task_execution_state>`
+ * block in a conversation history slice so compression/truncation paths can
+ * re-attach it deterministically regardless of summarizer fidelity.
+ */
+export function extractLatestTaskStateBlockFromHistory(
+  history: ReadonlyArray<{ parts?: Array<{ text?: string }> }>,
+): string | undefined {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const parts = history[i]?.parts;
+    if (!parts) continue;
+    for (let j = parts.length - 1; j >= 0; j--) {
+      const text = parts[j]?.text;
+      if (!text) continue;
+      const startIdx = text.lastIndexOf(TASK_STATE_OPEN_TAG);
+      if (startIdx === -1) continue;
+      const endIdx = text.indexOf(
+        TASK_STATE_CLOSE_TAG,
+        startIdx + TASK_STATE_OPEN_TAG.length,
+      );
+      if (endIdx !== -1) {
+        return text.slice(startIdx, endIdx + TASK_STATE_CLOSE_TAG.length);
+      }
+    }
+  }
+  return undefined;
+}
