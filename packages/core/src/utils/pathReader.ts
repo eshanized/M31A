@@ -104,9 +104,22 @@ export async function readPathFromWorkspace(
           isFile: false,
           isDirectory: (await fs.stat(absolutePath)).isDirectory(),
         });
+  const rawTargetDir = config.getTargetDir();
+  let targetDir = rawTargetDir;
+  const targetCaps = getFileSystemCapabilities(fileSystemService, rawTargetDir);
+  if (targetCaps.stat && typeof fileSystemService.stat === 'function') {
+    try {
+      targetDir =
+        typeof fileSystemService.resolveRealPath === 'function'
+          ? await fileSystemService.resolveRealPath(rawTargetDir)
+          : await fs.realpath(rawTargetDir);
+    } catch {
+      // Keep raw targetDir when canonicalization is unavailable.
+    }
+  }
   const isWorkspacePath = workspace.isPathWithinWorkspace(absolutePath);
   const filteringRoot = isWorkspacePath
-    ? config.getTargetDir()
+    ? targetDir
     : stats.isDirectory
       ? absolutePath
       : path.dirname(absolutePath);
@@ -150,7 +163,7 @@ export async function readPathFromWorkspace(
       allParts.push({ text: `--- ${relativePathForDisplay} ---\n` });
       const result = await processSingleFileContent(
         filePath,
-        config.getTargetDir(),
+        targetDir,
         config.getFileSystemService(),
       );
       allParts.push(result.llmContent);
@@ -172,7 +185,7 @@ export async function readPathFromWorkspace(
 
   const result = await processSingleFileContent(
     absolutePath,
-    config.getTargetDir(),
+    targetDir,
     config.getFileSystemService(),
   );
   return [result.llmContent];

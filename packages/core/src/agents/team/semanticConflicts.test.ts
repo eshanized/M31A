@@ -135,14 +135,21 @@ describe('expandOwnedSourceFiles', () => {
   it.skipIf(process.platform === 'win32')(
     'reports unreadable directories and skips socket entries without following them',
     async () => {
-      const root = await makeRoot();
+      // macOS limits sockaddr_un.sun_path to 104 bytes (including NUL).
+      // os.tmpdir() on macOS (/var/folders/.../T) is too long for nested socket paths.
+      const socketTempBase =
+        process.platform === 'darwin' ? '/tmp' : os.tmpdir();
+      const root = await fs.realpath(
+        await fs.mkdtemp(path.join(socketTempBase, 'm31a-sc-')),
+      );
+      temporaryRoots.push(root);
       const unreadable = path.join(root, 'unreadable');
-      const socketDirectory = path.join(root, 'socket-directory');
+      const socketDirectory = path.join(root, 'sock');
       await fs.mkdir(unreadable);
       await fs.mkdir(socketDirectory);
       await fs.chmod(unreadable, 0o000);
 
-      const socketPath = path.join(socketDirectory, 'agent.sock');
+      const socketPath = path.join(socketDirectory, 'a.sock');
       const server = net.createServer();
       await new Promise<void>((resolve, reject) => {
         server.once('error', reject);
@@ -153,18 +160,16 @@ describe('expandOwnedSourceFiles', () => {
         const unreadableResult = await expandOwnedSourceFiles(root, [
           'unreadable',
         ]);
-        const socketResult = await expandOwnedSourceFiles(root, [
-          'socket-directory',
-        ]);
+        const socketResult = await expandOwnedSourceFiles(root, ['sock']);
         const directSocketResult = await expandOwnedSourceFiles(root, [
-          'socket-directory/agent.sock',
+          'sock/a.sock',
         ]);
         expect(unreadableResult.unresolvedPaths).toContain('unreadable');
         expect(socketResult.files).toEqual([]);
         expect(socketResult.unresolvedPaths).toEqual([]);
         expect(directSocketResult.files).toEqual([]);
         expect(directSocketResult.unresolvedPaths).toEqual([
-          path.join('socket-directory', 'agent.sock'),
+          path.join('sock', 'a.sock'),
         ]);
       } finally {
         await fs.chmod(unreadable, 0o700);

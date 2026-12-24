@@ -11,7 +11,9 @@ describe('ExecuteTool (codemode VM sandbox)', () => {
   let mockConfig: Config;
 
   beforeEach(async () => {
-    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-codemode-'));
+    tempDir = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-codemode-')),
+    );
     await fs.mkdir(path.join(tempDir, 'src'), { recursive: true });
     await fs.writeFile(
       path.join(tempDir, 'src', 'a.ts'),

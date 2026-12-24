@@ -73,116 +73,79 @@ export class BuiltinCommandLoader implements ICommandLoader {
    */
   async loadCommands(_signal: AbortSignal): Promise<SlashCommand[]> {
     const handle = startupProfiler.start('load_builtin_commands');
-
-    const packageSearchDir = path.dirname(fileURLToPath(import.meta.url));
-    const isNightlyBuild = await isNightly(packageSearchDir);
-    const addDebugToChatResumeSubCommands = (
-      subCommands: SlashCommand[] | undefined,
-    ): SlashCommand[] | undefined => {
-      if (!subCommands) {
-        return subCommands;
-      }
-
-      const withNestedCompatibility = subCommands.map((subCommand) => {
-        if (subCommand.name !== 'checkpoints') {
-          return subCommand;
+    try {
+      const packageSearchDir = path.dirname(fileURLToPath(import.meta.url));
+      const isNightlyBuild = await isNightly(packageSearchDir);
+      const addDebugToChatResumeSubCommands = (
+        subCommands: SlashCommand[] | undefined,
+      ): SlashCommand[] | undefined => {
+        if (!subCommands) {
+          return subCommands;
         }
 
-        return {
-          ...subCommand,
-          subCommands: addDebugToChatResumeSubCommands(subCommand.subCommands),
-        };
-      });
+        const withNestedCompatibility = subCommands.map((subCommand) => {
+          if (subCommand.name !== 'checkpoints') {
+            return subCommand;
+          }
 
-      if (!isNightlyBuild) {
-        return withNestedCompatibility;
-      }
+          return {
+            ...subCommand,
+            subCommands: addDebugToChatResumeSubCommands(
+              subCommand.subCommands,
+            ),
+          };
+        });
 
-      return withNestedCompatibility.some(
-        (cmd) => cmd.name === debugCommand.name,
-      )
-        ? withNestedCompatibility
-        : [
-            ...withNestedCompatibility,
-            { ...debugCommand, suggestionGroup: 'checkpoints' },
-          ];
-    };
+        if (!isNightlyBuild) {
+          return withNestedCompatibility;
+        }
 
-    const chatResumeSubCommands = addDebugToChatResumeSubCommands(
-      chatCommand.subCommands,
-    );
+        return withNestedCompatibility.some(
+          (cmd) => cmd.name === debugCommand.name,
+        )
+          ? withNestedCompatibility
+          : [
+              ...withNestedCompatibility,
+              { ...debugCommand, suggestionGroup: 'checkpoints' },
+            ];
+      };
 
-    const allDefinitions: Array<SlashCommand | null> = [
-      aboutCommand,
-      ...(this.config?.isAgentsEnabled() ? [agentsCommand] : []),
-      authCommand,
-      bugCommand,
-      bugMemoryCommand,
-      {
-        ...chatCommand,
-        subCommands: chatResumeSubCommands,
-      },
-      clearCommand,
-      contextWindowCommand,
-      commandsCommand,
-      compressCommand,
-      copyCommand,
-      docsCommand,
-      exportSessionCommand,
-      directoryCommand,
-      editorCommand,
-      helpCommand,
-      sidebarCommand,
-      shortcutsCommand,
-      ...(this.config?.getEnableHooksUI() ? [hooksCommand] : []),
-      rewindCommand,
-      impactCommand,
-      initCommand,
-      ...(this.config?.getMcpEnabled() === false
-        ? [
-            {
-              name: 'mcp',
-              description:
-                'Manage configured Model Context Protocol (MCP) servers',
-              kind: CommandKind.BUILT_IN,
-              autoExecute: true,
-              subCommands: [],
-              action: async (
-                _context: CommandContext,
-              ): Promise<MessageActionReturn> => ({
-                type: 'message',
-                messageType: 'error',
-                content: getAdminErrorMessage('MCP', this.config ?? undefined),
-              }),
-            },
-          ]
-        : [mcpCommand]),
-      memoryCommand(this.config),
-      modelCommand,
-      paletteCommand,
-      ...(this.config?.getFolderTrust() ? [permissionsCommand] : []),
-      ...(this.config?.isPlanEnabled() ? [planCommand] : []),
-      policiesCommand,
-      privacyCommand,
-      ...(isDevelopment ? [profileCommand] : []),
-      quitCommand,
-      restoreCommand(this.config),
-      {
-        ...resumeCommand,
-        subCommands: addDebugToChatResumeSubCommands(resumeCommand.subCommands),
-      },
-      opencodeCommand,
-      stashCommand,
-      statsCommand,
-      themeCommand,
-      thinkingCommand,
-      toolsCommand,
-      ...(this.config?.isSkillsSupportEnabled()
-        ? this.config?.getSkillManager()?.isAdminEnabled() === false
+      const chatResumeSubCommands = addDebugToChatResumeSubCommands(
+        chatCommand.subCommands,
+      );
+
+      const allDefinitions: Array<SlashCommand | null> = [
+        aboutCommand,
+        ...(this.config?.isAgentsEnabled() ? [agentsCommand] : []),
+        authCommand,
+        bugCommand,
+        bugMemoryCommand,
+        {
+          ...chatCommand,
+          subCommands: chatResumeSubCommands,
+        },
+        clearCommand,
+        contextWindowCommand,
+        commandsCommand,
+        compressCommand,
+        copyCommand,
+        docsCommand,
+        exportSessionCommand,
+        directoryCommand,
+        editorCommand,
+        helpCommand,
+        sidebarCommand,
+        shortcutsCommand,
+        ...(this.config?.getEnableHooksUI() ? [hooksCommand] : []),
+        rewindCommand,
+        impactCommand,
+        initCommand,
+        ...(this.config?.getMcpEnabled() === false
           ? [
               {
-                name: 'skills',
-                description: 'Manage agent skills',
+                name: 'mcp',
+                description:
+                  'Manage configured Model Context Protocol (MCP) servers',
                 kind: CommandKind.BUILT_IN,
                 autoExecute: true,
                 subCommands: [],
@@ -192,22 +155,68 @@ export class BuiltinCommandLoader implements ICommandLoader {
                   type: 'message',
                   messageType: 'error',
                   content: getAdminErrorMessage(
-                    'Agent skills',
+                    'MCP',
                     this.config ?? undefined,
                   ),
                 }),
               },
             ]
-          : [skillsCommand]
-        : []),
-      settingsCommand,
-      tasksCommand,
-      vimCommand,
-      setupGithubCommand,
-      terminalSetupCommand,
-      ...(this.config?.isVoiceModeEnabled() ? [voiceCommand] : []),
-    ];
-    handle?.end();
-    return allDefinitions.filter((cmd): cmd is SlashCommand => cmd !== null);
+          : [mcpCommand]),
+        memoryCommand(this.config),
+        modelCommand,
+        paletteCommand,
+        ...(this.config?.getFolderTrust() ? [permissionsCommand] : []),
+        ...(this.config?.isPlanEnabled() ? [planCommand] : []),
+        policiesCommand,
+        privacyCommand,
+        ...(isDevelopment ? [profileCommand] : []),
+        quitCommand,
+        restoreCommand(this.config),
+        {
+          ...resumeCommand,
+          subCommands: addDebugToChatResumeSubCommands(
+            resumeCommand.subCommands,
+          ),
+        },
+        opencodeCommand,
+        stashCommand,
+        statsCommand,
+        themeCommand,
+        thinkingCommand,
+        toolsCommand,
+        ...(this.config?.isSkillsSupportEnabled()
+          ? this.config?.getSkillManager()?.isAdminEnabled() === false
+            ? [
+                {
+                  name: 'skills',
+                  description: 'Manage agent skills',
+                  kind: CommandKind.BUILT_IN,
+                  autoExecute: true,
+                  subCommands: [],
+                  action: async (
+                    _context: CommandContext,
+                  ): Promise<MessageActionReturn> => ({
+                    type: 'message',
+                    messageType: 'error',
+                    content: getAdminErrorMessage(
+                      'Agent skills',
+                      this.config ?? undefined,
+                    ),
+                  }),
+                },
+              ]
+            : [skillsCommand]
+          : []),
+        settingsCommand,
+        tasksCommand,
+        vimCommand,
+        setupGithubCommand,
+        terminalSetupCommand,
+        ...(this.config?.isVoiceModeEnabled() ? [voiceCommand] : []),
+      ];
+      return allDefinitions.filter((cmd): cmd is SlashCommand => cmd !== null);
+    } finally {
+      handle?.end();
+    }
   }
 }

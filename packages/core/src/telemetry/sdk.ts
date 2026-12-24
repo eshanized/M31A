@@ -75,7 +75,10 @@ class DiagLoggerAdapter {
   }
 }
 
-diag.setLogger(new DiagLoggerAdapter(), DiagLogLevel.INFO);
+diag.setLogger(new DiagLoggerAdapter(), {
+  logLevel: DiagLogLevel.INFO,
+  suppressOverrideMessage: true,
+});
 
 let sdk: NodeSDK | undefined;
 let spanProcessor: BatchSpanProcessor | undefined;

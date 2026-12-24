@@ -247,7 +247,7 @@ describe('filesystem backend routing (#202)', () => {
 
   it('routes ls, glob, read_many_files, grep, write_file, edit, and apply_patch through a backend-only workspace absent from host', async () => {
     const virtualRoot = path.join(
-      os.tmpdir(),
+      fs.realpathSync(os.tmpdir()),
       `m31a-virtual-only-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     expect(fs.existsSync(virtualRoot)).toBe(false);
@@ -424,8 +424,12 @@ describe('filesystem backend routing (#202)', () => {
   });
 
   it('blocks symlink escapes and skips oversized files in grep JS fallback', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-grep-sec-'));
-    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-grep-ext-'));
+    const tmpDir = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-grep-sec-')),
+    );
+    const outsideDir = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-grep-ext-')),
+    );
     try {
       const secretFile = path.join(outsideDir, 'secret.txt');
       fs.writeFileSync(secretFile, 'TOP_SECRET_TOKEN\n', 'utf8');

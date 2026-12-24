@@ -33,6 +33,7 @@ const mockCreateWriteStream = vi.hoisted(() => vi.fn());
 const mockStatSync = vi.hoisted(() => vi.fn());
 const mockFstatSync = vi.hoisted(() => vi.fn());
 const mockCloseSync = vi.hoisted(() => vi.fn());
+const mockRealpathSync = vi.hoisted(() => vi.fn());
 const mockGetPty = vi.hoisted(() => vi.fn());
 const mockSerializeTerminalToObject = vi.hoisted(() => vi.fn());
 const mockResolveExecutable = vi.hoisted(() => vi.fn());
@@ -67,12 +68,14 @@ vi.mock('node:fs', async (importOriginal) => {
       statSync: mockStatSync,
       fstatSync: mockFstatSync,
       closeSync: mockCloseSync,
+      realpathSync: mockRealpathSync,
     },
     mkdirSync: mockMkdirSync,
     createWriteStream: mockCreateWriteStream,
     statSync: mockStatSync,
     fstatSync: mockFstatSync,
     closeSync: mockCloseSync,
+    realpathSync: mockRealpathSync,
   };
 });
 vi.mock('../utils/shell-utils.js', async (importOriginal) => {
@@ -1811,6 +1814,12 @@ describe('ShellExecutionService', () => {
         rdev: targetRdev,
         isCharacterDevice: () => true,
       });
+      mockRealpathSync.mockImplementation((p: string) => {
+        if (p === '/dev/ttys001' || p === '/dev/fd/12') {
+          return '/dev/ttys001';
+        }
+        return '/dev/ttys099';
+      });
       mockFstatSync.mockImplementation((fd: number) => {
         if (fd === 12) {
           return { rdev: targetRdev, isCharacterDevice: () => true };
@@ -1840,6 +1849,7 @@ describe('ShellExecutionService', () => {
     it('returns undefined when no candidate fd matches', () => {
       mockPlatform.mockReturnValue('darwin');
       mockCloseSync.mockClear();
+      mockRealpathSync.mockReset();
       mockStatSync.mockReturnValue({
         rdev: 0xbeef,
         isCharacterDevice: () => true,

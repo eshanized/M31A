@@ -308,6 +308,12 @@ describe('M31A Client (client.ts)', () => {
   });
 
   afterEach(() => {
+    // Several unit tests swap client['chat'] with partial mocks that omit
+    // flushAssistantTurn; ensure dispose() doesn't emit spurious TypeErrors.
+    const chat = client['chat'] as Partial<M31aChat> | undefined;
+    if (chat && typeof chat.flushAssistantTurn !== 'function') {
+      chat.flushAssistantTurn = vi.fn().mockReturnValue(true);
+    }
     client.dispose();
     vi.restoreAllMocks();
   });

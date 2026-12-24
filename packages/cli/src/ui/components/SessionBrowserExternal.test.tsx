@@ -541,7 +541,13 @@ describe('SessionBrowser external OpenCode integration', () => {
       triggerKey({ sequence: 'i' }); // toggle off
       triggerKey({ name: 'enter' }); // ses_1 nonexistent dir prompt
       await waitFor(() => {
-        expect(rendered.lastFrame()).toContain('does not exist or is');
+        // Normalize box borders and wrapping whitespace because long temp paths
+        // (e.g. macOS /var/folders/...) wrap the prompt across lines.
+        const normalizedFrame = (rendered.lastFrame() ?? '').replace(
+          /[│\s]+/g,
+          ' ',
+        );
+        expect(normalizedFrame).toContain('does not exist or is');
       });
       triggerKey({ name: 'escape' });
 
