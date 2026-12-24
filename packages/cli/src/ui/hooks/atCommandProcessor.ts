@@ -16,6 +16,7 @@ import {
   escapeXmlText,
   resolveSkillReference,
   prepareSkillAttachments,
+  tagPartSource,
   wrapUserRequest,
   type AnyToolInvocation,
   type Config,
@@ -981,18 +982,29 @@ export async function handleAtCommand({
     // Model-facing order with skill attachments:
     // 1-2. Skill attachment context/scope and individual delimited skill blocks
     // 3. Agent-selection guidance, where applicable
-    // 4. Original user task
-    // 5. MCP resources and local file contents (appended below)
-    processedQueryParts.push(...skillAttachmentParts);
-    if (agentNudge) {
-      processedQueryParts.push({ text: agentNudge });
+    // 4. Original user task (explicitly provenance-tagged as 'user')
+    // 5. MCP resources and local file contents (tagged as untrusted sources)
+    for (let i = 0; i < skillAttachmentParts.length; i++) {
+      const part = skillAttachmentParts[i];
+      const partObj = typeof part === 'string' ? { text: part } : part;
+      tagPartSource(partObj, i === 0 ? 'system_note' : 'skill');
+      processedQueryParts.push(partObj);
     }
-    processedQueryParts.push({ text: wrapUserRequest(initialQueryText) });
-  } else {
-    // Preserve original ordering when no skills are attached.
-    processedQueryParts.push({ text: initialQueryText });
     if (agentNudge) {
-      processedQueryParts.push({ text: agentNudge });
+      processedQueryParts.push(
+        tagPartSource({ text: agentNudge }, 'agent_selection'),
+      );
+    }
+    processedQueryParts.push(
+      tagPartSource({ text: wrapUserRequest(initialQueryText) }, 'user'),
+    );
+  } else {
+    // Preserve original ordering when no skills are attached, while tagging provenance.
+    processedQueryParts.push(tagPartSource({ text: initialQueryText }, 'user'));
+    if (agentNudge) {
+      processedQueryParts.push(
+        tagPartSource({ text: agentNudge }, 'agent_selection'),
+      );
     }
   }
 
@@ -1003,14 +1015,24 @@ export async function handleAtCommand({
 
   const hasContent = mcpResult.parts.length > 0 || fileResult.parts.length > 0;
   if (hasContent) {
-    processedQueryParts.push({ text: REF_CONTENT_HEADER });
-    processedQueryParts.push(...mcpResult.parts);
-    processedQueryParts.push(...fileResult.parts);
+    processedQueryParts.push(
+      tagPartSource({ text: REF_CONTENT_HEADER }, 'system_note'),
+    );
+    for (const part of mcpResult.parts) {
+      const partObj = typeof part === 'string' ? { text: part } : part;
+      processedQueryParts.push(tagPartSource(partObj, 'mcp_resource'));
+    }
+    for (const part of fileResult.parts) {
+      const partObj = typeof part === 'string' ? { text: part } : part;
+      processedQueryParts.push(tagPartSource(partObj, 'local_file'));
+    }
 
     // Only add footer if we didn't read local files (because ReadManyFilesTool adds it)
     // AND we read MCP resources (so we need to close the block).
     if (fileResult.parts.length === 0 && mcpResult.parts.length > 0) {
-      processedQueryParts.push({ text: REF_CONTENT_FOOTER });
+      processedQueryParts.push(
+        tagPartSource({ text: REF_CONTENT_FOOTER }, 'system_note'),
+      );
     }
   }
 
