@@ -327,7 +327,10 @@ const PLANNING_PATTERN =
   /\b(create|write|draft|make|propose|prepare|produce)\s+(an?\s+)?(implementation\s+)?(plan|design\s+doc|rfc|proposal|roadmap|architecture\s+plan)\b|\bplan\s+out\b|\bwithout\s+implementing\b/i;
 
 const REVIEW_PATTERN =
-  /\b(review|critique|audit|inspect)\s+(this|the|my|our)?\s*(pr|pull\s+request|diff|commit|patch|code|changes|branch|file|module|implementation)\b/i;
+  /\b(?:review|critique|audit|inspect)\s+(?:(?:this|the|my|our)\s+)?(?:pr|pull\s+request|diff|commit|patch|code|changes|branch|file|module|implementation)\b/i;
+
+const EXPLICIT_MUTATION_CLAUSE_PATTERN =
+  /[;,.\n][ \t]*(?:(?:please|you)[ \t]+)?(?:implement|update|fix|edit|modify|add|remove|create|change|replace|refactor)\b/i;
 
 const REVIEW_FIX_REQUEST_PATTERN =
   /\b(and\s+(fix|update|patch|apply|edit|implement)|also\s+fix|fix\s+(it|them|any|the\s+issues))\b/i;
@@ -431,9 +434,7 @@ export function classifyTaskIntent(
       /^\s*(how\s+(do|can|should|would)\s+|explain\s+how|why\s+(did|does|is|was)|describe\s+how|can\s+you\s+explain)/i.test(
         text,
       ) &&
-      !/[;,.\n]\s*(please\s+|you\s+)?(implement|update|fix|edit|modify|add|remove|create|change|replace|refactor)\b/i.test(
-        text,
-      )
+      !EXPLICIT_MUTATION_CLAUSE_PATTERN.test(text)
     ) {
       return 'answer';
     }
