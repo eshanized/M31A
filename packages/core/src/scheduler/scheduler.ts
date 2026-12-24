@@ -19,6 +19,7 @@ import {
   type ScheduledToolCall,
 } from './types.js';
 import { ToolErrorType } from '../tools/tool-error.js';
+import { DiscoveredMCPTool } from '../tools/mcp-tool.js';
 import {
   ACTIVATE_SKILL_TOOL_NAME,
   UPDATE_TOPIC_TOOL_NAME,
@@ -823,33 +824,42 @@ export class Scheduler {
         return;
       }
 
-      // Enforce task-level authorized write scope as the intersection with
-      // runtime approval mode BEFORE user confirmation or execution.
+      // Enforce capability-aware task authorization as the intersection with
+      // runtime approval mode on the FINAL effective invocation (after hooks)
+      // BEFORE user confirmation or execution.
       const taskController =
         this.context.m31aClient?.getTaskExecutionController?.() ??
         this.config.getM31aClient?.()?.getTaskExecutionController?.();
       if (taskController) {
-        const writeAuth = taskController.checkWriteAuthorization(
-          toolCall.request.name,
-          toolCall.request.args,
-          {
-            promptId: toolCall.request.prompt_id,
-            approvalMode: this.config.getApprovalMode?.(),
-            plansDir: this.config.storage?.getPlansDir?.(),
-            projectRoot: this.config.getProjectRoot?.(),
-          },
-        );
-        if (!writeAuth.allowed) {
-          this.state.updateStatus(
-            callId,
-            CoreToolCallStatus.Error,
-            createErrorResponse(
-              toolCall.request,
-              new Error(writeAuth.reason),
-              ToolErrorType.POLICY_VIOLATION,
-            ),
+        const checkAuth =
+          taskController.checkToolAuthorization?.bind(taskController) ??
+          taskController.checkWriteAuthorization?.bind(taskController);
+        if (checkAuth) {
+          const authResult = checkAuth(
+            toolCall.request.name,
+            toolCall.request.args,
+            {
+              promptId: toolCall.request.prompt_id,
+              approvalMode: this.config.getApprovalMode?.(),
+              plansDir: this.config.storage?.getPlansDir?.(),
+              projectRoot: this.config.getProjectRoot?.(),
+              toolKind: toolCall.tool.kind,
+              toolAnnotations: toolCall.tool.toolAnnotations,
+              isMcpTool: toolCall.tool instanceof DiscoveredMCPTool,
+            },
           );
-          return;
+          if (!authResult.allowed) {
+            this.state.updateStatus(
+              callId,
+              CoreToolCallStatus.Error,
+              createErrorResponse(
+                toolCall.request,
+                new Error(authResult.reason),
+                ToolErrorType.POLICY_VIOLATION,
+              ),
+            );
+            return;
+          }
         }
       }
 
