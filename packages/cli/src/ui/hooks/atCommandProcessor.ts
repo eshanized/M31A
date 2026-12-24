@@ -16,6 +16,7 @@ import {
   escapeXmlText,
   resolveSkillReference,
   prepareSkillAttachments,
+  wrapUserRequest,
   type AnyToolInvocation,
   type Config,
   type ConfirmSkillActivationsFn,
@@ -986,7 +987,7 @@ export async function handleAtCommand({
     if (agentNudge) {
       processedQueryParts.push({ text: agentNudge });
     }
-    processedQueryParts.push({ text: initialQueryText });
+    processedQueryParts.push({ text: wrapUserRequest(initialQueryText) });
   } else {
     // Preserve original ordering when no skills are attached.
     processedQueryParts.push({ text: initialQueryText });
