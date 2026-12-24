@@ -823,6 +823,36 @@ export class Scheduler {
         return;
       }
 
+      // Enforce task-level authorized write scope as the intersection with
+      // runtime approval mode BEFORE user confirmation or execution.
+      const taskController =
+        this.context.m31aClient?.getTaskExecutionController?.() ??
+        this.config.getM31aClient?.()?.getTaskExecutionController?.();
+      if (taskController) {
+        const writeAuth = taskController.checkWriteAuthorization(
+          toolCall.request.name,
+          toolCall.request.args,
+          {
+            promptId: toolCall.request.prompt_id,
+            approvalMode: this.config.getApprovalMode?.(),
+            plansDir: this.config.storage?.getPlansDir?.(),
+            projectRoot: this.config.getProjectRoot?.(),
+          },
+        );
+        if (!writeAuth.allowed) {
+          this.state.updateStatus(
+            callId,
+            CoreToolCallStatus.Error,
+            createErrorResponse(
+              toolCall.request,
+              new Error(writeAuth.reason),
+              ToolErrorType.POLICY_VIOLATION,
+            ),
+          );
+          return;
+        }
+      }
+
       // User Confirmation Loop
       let outcome = ToolConfirmationOutcome.ProceedOnce;
       let lastDetails: SerializableConfirmationDetails | undefined;
