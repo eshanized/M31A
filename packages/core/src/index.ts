@@ -34,6 +34,7 @@ export * from './core/logger.js';
 export * from './core/prompts.js';
 export * from './prompts/user-request.js';
 export * from './services/taskExecutionController.js';
+export * from './services/taskShellPolicy.js';
 export * from './core/tokenLimits.js';
 export * from './core/nvidiaNimProtocolHelpers.js';
 export * from './core/nvidiaNimContentGenerator.js';
