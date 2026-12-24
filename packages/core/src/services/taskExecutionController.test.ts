@@ -979,4 +979,312 @@ describe('TaskExecutionController lifecycle and progress watchdog', () => {
     );
     expect(restoredAuto.completeTaskIfReady('ev-restore-auto').ok).toBe(true);
   });
+
+  it('compound shell commands cannot manufacture verification evidence', () => {
+    const controller = new TaskExecutionController();
+    const task = controller.startTask({
+      promptId: 'compound-impl',
+      objective: 'Update Header.tsx, run build and test.',
+    });
+    controller.recordToolOutcome(
+      {
+        toolName: EDIT_TOOL_NAME,
+        args: { file_path: 'src/Header.tsx' },
+        success: true,
+      },
+      'compound-impl',
+    );
+    const skipped = [
+      'echo ok || npm test',
+      'true || cargo test',
+      'false && npm test',
+      'npm test; npm run build',
+      'npm test || echo fallback',
+      'npm test | grep passed',
+      'npm test &',
+    ];
+    for (const command of skipped) {
+      controller.recordToolOutcome(
+        {
+          toolName: SHELL_TOOL_NAME,
+          args: { command },
+          success: true,
+          exitCode: 0,
+        },
+        'compound-impl',
+      );
+    }
+    expect(task.verificationResults).toHaveLength(0);
+    expect(controller.completeTaskIfReady('compound-impl').ok).toBe(false);
+
+    // A failed test followed by a successful unrelated command does not pass.
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test; echo done' },
+        success: true,
+        exitCode: 0,
+      },
+      'compound-impl',
+    );
+    expect(task.verificationResults).toHaveLength(0);
+
+    // Pure-&& chain: failing aggregate records failed evidence, blocks.
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test && npm run build' },
+        success: false,
+        exitCode: 1,
+      },
+      'compound-impl',
+    );
+    expect(controller.completeTaskIfReady('compound-impl').ok).toBe(false);
+
+    // Pure-&& chain succeeding proves both ran and passed.
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test && npm run build' },
+        success: true,
+        exitCode: 0,
+      },
+      'compound-impl',
+    );
+    expect(task.verificationResults.at(-1)?.passed).toBe(true);
+    expect(task.verificationResults.at(-1)?.categories).toEqual(
+      expect.arrayContaining(['test', 'build']),
+    );
+    expect(controller.completeTaskIfReady('compound-impl').ok).toBe(true);
+  });
+
+  it('records external MCP/discovered outcomes and enforces automation completion', () => {
+    const controller = new TaskExecutionController();
+    const auto = controller.startTask({
+      promptId: 'ext-auto',
+      objective: 'Deploy the staging release.',
+    });
+    expect(auto.intent).toBe('automation');
+
+    // Failed MCP external operation is recorded and blocks completion.
+    controller.recordToolOutcome(
+      {
+        toolName: 'mcp_deploy_release',
+        args: { environment: 'staging' },
+        success: false,
+        error: 'upstream 503',
+      },
+      'ext-auto',
+    );
+    expect(auto.operationResults.at(-1)?.succeeded).toBe(false);
+    expect(auto.operationResults.at(-1)?.capability).toBe('external_mutation');
+    expect(controller.completeTaskIfReady('ext-auto').ok).toBe(false);
+
+    // A different operation succeeding does not conceal the failure.
+    controller.recordToolOutcome(
+      {
+        toolName: 'mcp_deploy_release',
+        args: { environment: 'production' },
+        success: true,
+      },
+      'ext-auto',
+    );
+    expect(controller.completeTaskIfReady('ext-auto').ok).toBe(false);
+
+    // Successful retry of the same operation resolves it, history retained.
+    controller.recordToolOutcome(
+      {
+        toolName: 'mcp_deploy_release',
+        args: { environment: 'staging' },
+        success: true,
+      },
+      'ext-auto',
+    );
+    expect(auto.operationResults).toHaveLength(3);
+    expect(controller.completeTaskIfReady('ext-auto').ok).toBe(true);
+
+    // Failed discovered-tool subprocess is recorded the same way.
+    const disc = controller.startTask({
+      promptId: 'ext-disc',
+      objective: 'Publish the package release.',
+    });
+    expect(disc.intent).toBe('automation');
+    controller.recordToolOutcome(
+      {
+        toolName: 'discovered_tool_publish',
+        args: { package: 'core' },
+        success: false,
+        error: 'exit 2',
+      },
+      'ext-disc',
+    );
+    expect(disc.operationResults.at(-1)?.succeeded).toBe(false);
+    expect(controller.completeTaskIfReady('ext-disc').ok).toBe(false);
+    controller.recordToolOutcome(
+      {
+        toolName: 'discovered_tool_publish',
+        args: { package: 'core' },
+        success: true,
+      },
+      'ext-disc',
+    );
+    expect(controller.completeTaskIfReady('ext-disc').ok).toBe(true);
+
+    // Read-only external lookup failure is not a required side effect.
+    const ro = controller.startTask({
+      promptId: 'ext-ro-lookup',
+      objective: 'Sync the release notes.',
+    });
+    controller.recordToolOutcome(
+      {
+        toolName: 'mcp_docs_search',
+        args: { query: 'release' },
+        success: false,
+        error: 'timeout',
+        toolAnnotations: { readOnlyHint: true },
+      },
+      'ext-ro-lookup',
+    );
+    expect(ro.operationResults).toHaveLength(0);
+    expect(controller.completeTaskIfReady('ext-ro-lookup').ok).toBe(true);
+  });
+
+  it('pending, rejected, background, and subagent-correlated operations block automation', () => {
+    const controller = new TaskExecutionController();
+
+    // Pending external operation (recordToolStart -> no outcome yet).
+    const pendingTask = controller.startTask({
+      promptId: 'ext-pending',
+      objective: 'Deploy the staging release.',
+    });
+    controller.recordToolStart('call-deploy-1', 'mcp_deploy_release', {
+      environment: 'staging',
+    });
+    expect(pendingTask.operationResults.at(-1)?.status).toBe('pending');
+    expect(controller.completeTaskIfReady('ext-pending').ok).toBe(false);
+    controller.recordToolOutcome(
+      {
+        callId: 'call-deploy-1',
+        toolName: 'mcp_deploy_release',
+        args: { environment: 'staging' },
+        success: true,
+      },
+      'ext-pending',
+    );
+    expect(controller.completeTaskIfReady('ext-pending').ok).toBe(true);
+
+    // Authorization rejection can never appear successful.
+    controller.startTask({
+      promptId: 'ext-rejected',
+      objective: 'Deploy the staging release.',
+    });
+    controller.recordToolOutcome(
+      {
+        toolName: 'mcp_deploy_release',
+        args: { environment: 'staging' },
+        success: true,
+        status: 'rejected',
+        error: 'denied by policy',
+      },
+      'ext-rejected',
+    );
+    expect(controller.completeTaskIfReady('ext-rejected').ok).toBe(false);
+
+    // Background shell operation remains pending until a final outcome.
+    controller.startTask({
+      promptId: 'ext-background',
+      objective: 'Deploy the staging release.',
+    });
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'deploy-cli staging', is_background: true },
+        success: true,
+        exitCode: 0,
+      },
+      'ext-background',
+    );
+    expect(controller.completeTaskIfReady('ext-background').ok).toBe(false);
+
+    // Subagent-correlated external operation failure blocks the parent.
+    controller.startTask({
+      promptId: 'ext-subagent',
+      objective: 'Deploy the staging release.',
+    });
+    controller.recordToolOutcome(
+      {
+        toolName: AGENT_TOOL_NAME,
+        args: { agent_name: 'deploy_agent' },
+        success: false,
+        error: 'deploy failed',
+        operationKey: 'deploy-staging',
+      },
+      'ext-subagent',
+    );
+    expect(controller.completeTaskIfReady('ext-subagent').ok).toBe(false);
+    controller.recordToolOutcome(
+      {
+        toolName: AGENT_TOOL_NAME,
+        args: { agent_name: 'deploy_agent' },
+        success: true,
+        operationKey: 'deploy-staging',
+      },
+      'ext-subagent',
+    );
+    expect(controller.completeTaskIfReady('ext-subagent').ok).toBe(true);
+  });
+
+  it('preserves external operation invariants across restore and rejects forged success', () => {
+    const original = new TaskExecutionController();
+    original.startTask({
+      promptId: 'ext-restore',
+      objective: 'Deploy the staging release.',
+    });
+    original.recordToolOutcome(
+      {
+        toolName: 'mcp_deploy_release',
+        args: { environment: 'staging' },
+        success: false,
+        error: 'upstream 503',
+      },
+      'ext-restore',
+    );
+    const snapshot = original.serializeStateBlock('ext-restore');
+
+    const restored = new TaskExecutionController();
+    const restoredTask = restored.restoreFromText(
+      snapshot,
+      ApprovalMode.DEFAULT,
+    );
+    expect(restoredTask?.operationResults.at(-1)?.succeeded).toBe(false);
+    expect(restored.completeTaskIfReady('ext-restore').ok).toBe(false);
+    restored.recordToolOutcome(
+      {
+        toolName: 'mcp_deploy_release',
+        args: { environment: 'staging' },
+        success: true,
+      },
+      'ext-restore',
+    );
+    expect(restored.completeTaskIfReady('ext-restore').ok).toBe(true);
+
+    // A tampered succeeded=true on a pending record cannot manufacture pass.
+    const pendingOriginal = new TaskExecutionController();
+    pendingOriginal.startTask({
+      promptId: 'ext-restore-pending',
+      objective: 'Deploy the staging release.',
+    });
+    pendingOriginal.recordToolStart('call-p-1', 'mcp_deploy_release', {
+      environment: 'staging',
+    });
+    const tampered = pendingOriginal
+      .serializeStateBlock('ext-restore-pending')
+      .replace('"succeeded":false', '"succeeded":true');
+    const tamperedRestored = new TaskExecutionController().restoreFromText(
+      tampered,
+      ApprovalMode.DEFAULT,
+    );
+    expect(tamperedRestored?.operationResults.at(-1)?.succeeded).toBe(false);
+    expect(tamperedRestored?.operationResults.at(-1)?.status).toBe('pending');
+  });
 });

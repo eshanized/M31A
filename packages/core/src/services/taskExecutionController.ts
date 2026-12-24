@@ -51,6 +51,7 @@ import {
   analyzeVerificationCommand,
   classifyToolCapability,
   parseShellSegments,
+  type ToolCapability,
   type VerificationCategory,
 } from './taskShellPolicy.js';
 
@@ -116,13 +117,27 @@ export interface VerificationResultRecord {
   atMs: number;
 }
 
+export type OperationStatus =
+  | 'succeeded'
+  | 'failed'
+  | 'rejected'
+  | 'cancelled'
+  | 'timeout'
+  | 'pending'
+  | 'indeterminate';
+
 export interface OperationResultRecord {
   command: string;
   operationKey: string;
+  toolName?: string;
+  capability?: string;
+  callId?: string;
   executable?: string;
   exitCode?: number | null;
   succeeded: boolean;
+  status?: OperationStatus;
   error?: string;
+  startedAtMs?: number;
   atMs: number;
 }
 
@@ -255,6 +270,21 @@ export interface ToolOutcomeInput {
   cwd?: string;
   error?: string;
   resultText?: string;
+  /** Explicit capability supplied by the dispatch layer (trusted tool metadata). */
+  capability?: string;
+  toolKind?: Kind;
+  toolAnnotations?: {
+    readOnlyHint?: boolean;
+    trustedReadOnly?: boolean;
+  } | null;
+  isMcpTool?: boolean;
+  isDiscoveredTool?: boolean;
+  trustedReadOnly?: boolean;
+  /** Explicit lifecycle status; success is never inferred from display text. */
+  status?: OperationStatus;
+  /** Explicit correlation key for retries / subagent-delegated operations. */
+  operationKey?: string;
+  startedAtMs?: number;
 }
 
 export const TASK_STATE_OPEN_TAG = '<task_execution_state>';
@@ -805,6 +835,80 @@ function normalizeOperationKey(command: string, executable?: string): string {
   return (executable ?? 'unknown').toLowerCase();
 }
 
+const VALID_TOOL_CAPABILITIES: ReadonlySet<string> = new Set([
+  'read_only',
+  'tracker_state',
+  'workspace_mutation',
+  'external_mutation',
+  'shell_execution',
+]);
+
+function resolveOutcomeCapability(input: ToolOutcomeInput): ToolCapability {
+  if (input.capability && VALID_TOOL_CAPABILITIES.has(input.capability)) {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+    return input.capability as ToolCapability;
+  }
+  return classifyToolCapability(
+    input.toolName,
+    input.toolKind,
+    input.toolAnnotations,
+    input.isMcpTool,
+    {
+      isDiscoveredTool: input.isDiscoveredTool,
+      trustedReadOnly: input.trustedReadOnly,
+    },
+  );
+}
+
+/**
+ * Derives a stable operation key for non-shell external tools so a retry of
+ * the same operation (same explicit key, or same tool + target/title hint)
+ * resolves the earlier failure, while a different operation does not.
+ * Secret-bearing arguments are never included.
+ */
+function deriveGenericOperationKey(input: ToolOutcomeInput): string {
+  if (input.operationKey && input.operationKey.trim()) {
+    return normalizeOperationKey(input.operationKey);
+  }
+  const args = input.args ?? {};
+  let hint = '';
+  for (const key of [
+    'title',
+    'name',
+    'operation',
+    'action',
+    'target',
+    'id',
+    'issue_number',
+    'package',
+    'service',
+    'environment',
+  ]) {
+    const val = args[key];
+    if (typeof val === 'string' && val.trim()) {
+      hint = val.trim().toLowerCase().replace(/\s+/g, ' ');
+      break;
+    }
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      hint = String(val);
+      break;
+    }
+  }
+  const target = extractTargetPath(args);
+  const suffix = hint || (target ? target.toLowerCase() : '');
+  return normalizeOperationKey(
+    suffix ? `${input.toolName}:${suffix}` : input.toolName,
+  );
+}
+
+function deriveOperationStatus(
+  input: ToolOutcomeInput,
+  succeeded: boolean,
+): OperationStatus {
+  if (input.status) return input.status;
+  return succeeded ? 'succeeded' : 'failed';
+}
+
 function buildDefaultAcceptanceCriteria(intent: TaskIntent): string[] {
   switch (intent) {
     case 'implementation':
@@ -883,7 +987,27 @@ export class TaskExecutionController {
   /** Maps callId -> request metadata so FunctionResponse turns correlate cleanly. */
   private readonly pendingToolCalls = new Map<
     string,
-    { toolName: string; args?: Record<string, unknown>; startedAtMs: number }
+    {
+      toolName: string;
+      args?: Record<string, unknown>;
+      startedAtMs: number;
+      capability?: string;
+      toolKind?: Kind;
+      toolAnnotations?: {
+        readOnlyHint?: boolean;
+        trustedReadOnly?: boolean;
+      } | null;
+      isMcpTool?: boolean;
+      isDiscoveredTool?: boolean;
+      trustedReadOnly?: boolean;
+      operationKey?: string;
+      promptId?: string;
+    }
+  >();
+  /** In-flight external/shell operations awaiting a final outcome. */
+  private readonly pendingOperations = new Map<
+    string,
+    { operationKey: string; promptId?: string; startedAtMs: number }
   >();
   private readonly listeners = new Set<(event: TaskExecutionEvent) => void>();
 
@@ -1035,8 +1159,15 @@ export class TaskExecutionController {
       plansDir?: string;
       projectRoot?: string;
       toolKind?: Kind;
-      toolAnnotations?: { readOnlyHint?: boolean } | null;
+      toolAnnotations?: {
+        readOnlyHint?: boolean;
+        trustedReadOnly?: boolean;
+      } | null;
       isMcpTool?: boolean;
+      isDiscoveredTool?: boolean;
+      trustedReadOnly?: boolean;
+      /** Explicit runtime grant for this external operation (not intent alone). */
+      externalOperationAuthorized?: boolean;
     },
   ): { allowed: true } | { allowed: false; reason: string } {
     const capability = classifyToolCapability(
@@ -1044,6 +1175,10 @@ export class TaskExecutionController {
       options?.toolKind,
       options?.toolAnnotations,
       options?.isMcpTool,
+      {
+        isDiscoveredTool: options?.isDiscoveredTool,
+        trustedReadOnly: options?.trustedReadOnly,
+      },
     );
     if (capability === 'read_only' || capability === 'tracker_state') {
       return { allowed: true };
@@ -1066,15 +1201,29 @@ export class TaskExecutionController {
       runtimeAllowed,
     );
 
-    if (effectiveScope === 'workspace') {
-      return { allowed: true };
-    }
-
+    // External side effects are a separate capability from workspace
+    // writes: workspace authorization alone never grants them. Only an
+    // explicit automation task within workspace scope, or an explicit
+    // runtime external-operation grant, may proceed (still subject to
+    // policy-engine approval/confirmation downstream). Plan Mode and
+    // read-only intents never qualify.
     if (capability === 'external_mutation') {
+      const automationAuthorized =
+        task.intent === 'automation' && effectiveScope === 'workspace';
+      const explicitlyAuthorized =
+        options?.externalOperationAuthorized === true &&
+        effectiveScope !== 'plan-only';
+      if (automationAuthorized || explicitlyAuthorized) {
+        return { allowed: true };
+      }
       return {
         allowed: false,
-        reason: `Tool '${toolName}' has external side effects and is not permitted for task intent '${task.intent}' (authorized_write_scope=${effectiveScope}).`,
+        reason: `Tool '${toolName}' has external side effects and requires explicit external-operation authorization (task intent='${task.intent}', authorized_write_scope=${effectiveScope}); workspace write permission and implementation intent alone do not authorize external operations.`,
       };
+    }
+
+    if (effectiveScope === 'workspace') {
+      return { allowed: true };
     }
 
     if (capability === 'shell_execution') {
@@ -1144,8 +1293,14 @@ export class TaskExecutionController {
       plansDir?: string;
       projectRoot?: string;
       toolKind?: Kind;
-      toolAnnotations?: { readOnlyHint?: boolean } | null;
+      toolAnnotations?: {
+        readOnlyHint?: boolean;
+        trustedReadOnly?: boolean;
+      } | null;
       isMcpTool?: boolean;
+      isDiscoveredTool?: boolean;
+      trustedReadOnly?: boolean;
+      externalOperationAuthorized?: boolean;
     },
   ): { allowed: true } | { allowed: false; reason: string } {
     return this.checkToolAuthorization(toolName, args, options);
@@ -1210,9 +1365,23 @@ export class TaskExecutionController {
       }
       const failedOp = [...latestByOp.values()].find((op) => !op.succeeded);
       if (failedOp) {
+        const status = failedOp.status ?? 'failed';
+        const detail = `${failedOp.command}${failedOp.exitCode !== undefined && failedOp.exitCode !== null ? `, exit=${failedOp.exitCode}` : ''}`;
+        if (status === 'pending') {
+          return {
+            ok: false,
+            reason: `Operational command still pending (${detail}); wait for its outcome or report a blocker before completing.`,
+          };
+        }
+        if (status === 'rejected') {
+          return {
+            ok: false,
+            reason: `Operational command rejected (${detail}); obtain authorization or report a blocker before completing.`,
+          };
+        }
         return {
           ok: false,
-          reason: `Operational command failed (${failedOp.command}${failedOp.exitCode !== undefined && failedOp.exitCode !== null ? `, exit=${failedOp.exitCode}` : ''}); resolve via retry or report a blocker before completing.`,
+          reason: `Operational command failed (${detail}); resolve via retry or report a blocker before completing.`,
         };
       }
       const latestVerification = task.verificationResults.at(-1);
@@ -1416,10 +1585,105 @@ export class TaskExecutionController {
     callId: string,
     toolName: string,
     args?: Record<string, unknown>,
+    options?: {
+      promptId?: string;
+      capability?: string;
+      toolKind?: Kind;
+      toolAnnotations?: {
+        readOnlyHint?: boolean;
+        trustedReadOnly?: boolean;
+      } | null;
+      isMcpTool?: boolean;
+      isDiscoveredTool?: boolean;
+      trustedReadOnly?: boolean;
+      operationKey?: string;
+    },
   ): void {
     const now = Date.now();
     this.activeToolCalls.set(callId, { toolName, startedAtMs: now });
-    this.pendingToolCalls.set(callId, { toolName, args, startedAtMs: now });
+    this.pendingToolCalls.set(callId, {
+      toolName,
+      args,
+      startedAtMs: now,
+      capability: options?.capability,
+      toolKind: options?.toolKind,
+      toolAnnotations: options?.toolAnnotations,
+      isMcpTool: options?.isMcpTool,
+      isDiscoveredTool: options?.isDiscoveredTool,
+      trustedReadOnly: options?.trustedReadOnly,
+      operationKey: options?.operationKey,
+      promptId: options?.promptId,
+    });
+
+    // Track in-flight external/shell operations as pending so automation
+    // completion cannot succeed while a required operation is outstanding.
+    // The pending record is serialized with the task, so the invariant
+    // survives compression/restoration; the final outcome supersedes it.
+    const capability = resolveOutcomeCapability({
+      toolName,
+      args,
+      success: true,
+      capability: options?.capability,
+      toolKind: options?.toolKind,
+      toolAnnotations: options?.toolAnnotations,
+      isMcpTool: options?.isMcpTool,
+      isDiscoveredTool: options?.isDiscoveredTool,
+      trustedReadOnly: options?.trustedReadOnly,
+      operationKey: options?.operationKey,
+    });
+    if (
+      capability === 'external_mutation' ||
+      capability === 'shell_execution'
+    ) {
+      const task =
+        (options?.promptId ? this.tasks.get(options.promptId) : undefined) ??
+        this.getActiveTask();
+      if (task) {
+        const isShell =
+          toolName === SHELL_TOOL_NAME || toolName === EXECUTE_TOOL_NAME;
+        const commandLabel = isShell
+          ? typeof args?.['command'] === 'string'
+            ? args['command']
+            : typeof args?.['code'] === 'string'
+              ? args['code']
+              : toolName
+          : toolName;
+        const parsedSegs = isShell ? parseShellSegments(commandLabel) : null;
+        const operationKey =
+          options?.operationKey?.trim() ||
+          (isShell
+            ? normalizeOperationKey(commandLabel, parsedSegs?.[0]?.executable)
+            : deriveGenericOperationKey({
+                toolName,
+                args,
+                success: true,
+                operationKey: options?.operationKey,
+              }));
+        this.pendingOperations.set(callId, {
+          operationKey,
+          promptId: task.promptId,
+          startedAtMs: now,
+        });
+        task.operationResults.push({
+          command: truncateText(commandLabel, 200) || toolName,
+          operationKey,
+          toolName,
+          capability,
+          callId,
+          executable: parsedSegs?.[0]?.executable,
+          succeeded: false,
+          status: 'pending',
+          startedAtMs: now,
+          atMs: now,
+        });
+        if (task.operationResults.length > MAX_TRACKED_OPERATIONS) {
+          task.operationResults = task.operationResults.slice(
+            -MAX_TRACKED_OPERATIONS,
+          );
+        }
+        task.updatedAtMs = now;
+      }
+    }
 
     const task = this.getActiveTask();
     if (task && toolName === AGENT_TOOL_NAME) {
@@ -1440,11 +1704,7 @@ export class TaskExecutionController {
    * Correlates a returning tool response by `callId` (used when `processTurn`
    * receives `functionResponse` parts).
    */
-  consumePendingToolCall(
-    callId: string,
-  ):
-    | { toolName: string; args?: Record<string, unknown>; startedAtMs: number }
-    | undefined {
+  consumePendingToolCall(callId: string) {
     const entry = this.pendingToolCalls.get(callId);
     if (entry) {
       this.pendingToolCalls.delete(callId);
@@ -1459,12 +1719,23 @@ export class TaskExecutionController {
    */
   recordToolOutcome(input: ToolOutcomeInput, promptId?: string): void {
     const now = Date.now();
+    let pendingStartedAtMs = input.startedAtMs;
     if (input.callId) {
-      this.activeToolCalls.delete(input.callId);
-      this.pendingToolCalls.delete(input.callId);
+      const callId = input.callId;
+      this.activeToolCalls.delete(callId);
+      this.pendingToolCalls.delete(callId);
+      const pendingOp = this.pendingOperations.get(callId);
+      if (pendingOp) {
+        pendingStartedAtMs = pendingStartedAtMs ?? pendingOp.startedAtMs;
+        if (!input.operationKey) {
+          input = { ...input, operationKey: pendingOp.operationKey };
+        }
+        this.pendingOperations.delete(callId);
+      }
     }
 
-    const task = promptId ? this.tasks.get(promptId) : this.getActiveTask();
+    const task =
+      (promptId ? this.tasks.get(promptId) : undefined) ?? this.getActiveTask();
     if (!task) return;
 
     const toolName = input.toolName;
@@ -1513,6 +1784,31 @@ export class TaskExecutionController {
               );
             }
           }
+        }
+      }
+      // Explicitly correlated subagent external operations are recorded on
+      // the parent task; success is never inferred from result text.
+      if (input.operationKey) {
+        const status = deriveOperationStatus(input, input.success);
+        const succeeded = input.success && status === 'succeeded';
+        task.operationResults.push({
+          command: truncateText(`${toolName}:${agentName}`, 200),
+          operationKey: normalizeOperationKey(input.operationKey),
+          toolName,
+          capability: input.capability ?? 'external_mutation',
+          callId: input.callId,
+          succeeded,
+          status,
+          error: succeeded
+            ? undefined
+            : truncateText(input.error ?? 'Subagent operation failed', 200),
+          startedAtMs: pendingStartedAtMs,
+          atMs: now,
+        });
+        if (task.operationResults.length > MAX_TRACKED_OPERATIONS) {
+          task.operationResults = task.operationResults.slice(
+            -MAX_TRACKED_OPERATIONS,
+          );
         }
       }
       return;
@@ -1616,30 +1912,56 @@ export class TaskExecutionController {
             ? args['code']
             : toolName;
       const exitCode = input.exitCode;
+      const isBackground =
+        args?.['is_background'] === true || input.status === 'pending';
+      const status: OperationStatus = isBackground
+        ? 'pending'
+        : deriveOperationStatus(
+            input,
+            input.success &&
+              (exitCode === undefined || exitCode === null || exitCode === 0),
+          );
       const succeeded =
+        !isBackground &&
+        status === 'succeeded' &&
         input.success &&
         (exitCode === undefined || exitCode === null || exitCode === 0);
 
       const parsedSegs = parseShellSegments(command);
       const primaryExec = parsedSegs?.[0]?.executable;
-      const opKey = normalizeOperationKey(command, primaryExec);
+      // Explicit (or start-time-injected) keys win for retry correlation;
+      // otherwise the normalized command makes retries of the same command
+      // correlate deterministically.
+      const opKey = input.operationKey?.trim()
+        ? normalizeOperationKey(input.operationKey)
+        : normalizeOperationKey(command, primaryExec);
 
       // Record structured operational outcome for every shell/execute command.
       task.operationResults.push({
         command: truncateText(command, 200),
         operationKey: opKey,
+        toolName,
+        capability:
+          toolName === SHELL_TOOL_NAME
+            ? 'shell_execution'
+            : resolveOutcomeCapability(input),
+        callId: input.callId,
         executable: primaryExec,
         exitCode,
         succeeded,
+        status,
         error: succeeded
           ? undefined
-          : truncateText(
-              input.error ??
-                (exitCode !== undefined && exitCode !== null
-                  ? `Exited with code ${exitCode}`
-                  : 'Command failed'),
-              200,
-            ),
+          : isBackground
+            ? undefined
+            : truncateText(
+                input.error ??
+                  (exitCode !== undefined && exitCode !== null
+                    ? `Exited with code ${exitCode}`
+                    : 'Command failed'),
+                200,
+              ),
+        startedAtMs: pendingStartedAtMs,
         atMs: now,
       });
       if (task.operationResults.length > MAX_TRACKED_OPERATIONS) {
@@ -1656,7 +1978,7 @@ export class TaskExecutionController {
               categories: [] as VerificationCategory[],
             };
 
-      if (verification.qualifiesAsVerification) {
+      if (verification.qualifiesAsVerification && !isBackground) {
         const passed = succeeded;
         task.verificationResults.push({
           command: truncateText(command, 200),
@@ -1747,6 +2069,62 @@ export class TaskExecutionController {
         task.updatedAtMs = now;
       }
       return;
+    }
+
+    // 4b. External side-effecting tools (MCP mutations, project-discovered
+    //     subprocess tools, other execute-capable tools): record the actual
+    //     execution outcome so automation completion can enforce it. Read-only
+    //     lookups classify as read_only and never enter this branch, so an
+    //     incidental failed lookup does not block completion.
+    {
+      const capability = resolveOutcomeCapability(input);
+      if (capability === 'external_mutation') {
+        const status = deriveOperationStatus(input, input.success);
+        const succeeded =
+          input.success &&
+          status === 'succeeded' &&
+          (input.exitCode === undefined ||
+            input.exitCode === null ||
+            input.exitCode === 0);
+        const operationKey = deriveGenericOperationKey(input);
+        task.operationResults.push({
+          command: truncateText(toolName, 200),
+          operationKey,
+          toolName,
+          capability,
+          callId: input.callId,
+          exitCode: input.exitCode,
+          succeeded,
+          status,
+          error: succeeded
+            ? undefined
+            : truncateText(
+                input.error ??
+                  (status === 'pending'
+                    ? 'Operation pending'
+                    : 'External operation failed'),
+                200,
+              ),
+          startedAtMs: pendingStartedAtMs,
+          atMs: now,
+        });
+        if (task.operationResults.length > MAX_TRACKED_OPERATIONS) {
+          task.operationResults = task.operationResults.slice(
+            -MAX_TRACKED_OPERATIONS,
+          );
+        }
+        if (succeeded) {
+          this.markProgress(
+            task,
+            `External operation succeeded via ${toolName}.`,
+            now,
+          );
+        } else {
+          task.turnsSinceProgress++;
+          task.updatedAtMs = now;
+        }
+        return;
+      }
     }
 
     // 5. Discovery tools (bounded adaptive research tracking).
@@ -2404,26 +2782,58 @@ function parseVerificationResults(value: unknown): VerificationResultRecord[] {
   return items;
 }
 
+const VALID_OPERATION_STATUSES: ReadonlySet<string> = new Set([
+  'succeeded',
+  'failed',
+  'rejected',
+  'cancelled',
+  'timeout',
+  'pending',
+  'indeterminate',
+]);
+
 function parseOperationResults(value: unknown): OperationResultRecord[] {
   if (!Array.isArray(value)) return [];
   const items: OperationResultRecord[] = [];
   for (const entry of value) {
     if (!isPlainRecord(entry)) continue;
-    const command = readOptionalString(entry, 'command');
+    const toolName = readOptionalString(entry, 'toolName');
+    // Legacy (v1/v2 shell) records carry `command`; generalized records may
+    // carry only toolName+operationKey. Never trust a record without both a
+    // label and a key.
+    const command =
+      readOptionalString(entry, 'command') ?? toolName ?? undefined;
     const operationKey = readOptionalString(entry, 'operationKey');
-    const succeeded = entry['succeeded'];
+    const succeededRaw = entry['succeeded'];
     const atMs = entry['atMs'];
     if (
       command &&
       operationKey &&
-      typeof succeeded === 'boolean' &&
+      typeof succeededRaw === 'boolean' &&
       typeof atMs === 'number' &&
       Number.isFinite(atMs)
     ) {
       const exitCode = entry['exitCode'];
+      const statusRaw = entry['status'];
+      const status =
+        typeof statusRaw === 'string' && VALID_OPERATION_STATUSES.has(statusRaw)
+          ? // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+            (statusRaw as OperationStatus)
+          : undefined;
+      // Corrupted/model-supplied records cannot manufacture success: a
+      // non-succeeded status (pending/rejected/failed/...) forces failure.
+      const succeeded =
+        status !== undefined && status !== 'succeeded' ? false : succeededRaw;
+      const capabilityRaw = readOptionalString(entry, 'capability');
       items.push({
-        command,
-        operationKey,
+        command: command.slice(0, 200),
+        operationKey: operationKey.slice(0, 160),
+        toolName: toolName?.slice(0, 120),
+        capability:
+          capabilityRaw && VALID_TOOL_CAPABILITIES.has(capabilityRaw)
+            ? capabilityRaw
+            : undefined,
+        callId: readOptionalString(entry, 'callId')?.slice(0, 120),
         executable: readOptionalString(entry, 'executable'),
         exitCode:
           exitCode === null ||
@@ -2431,7 +2841,9 @@ function parseOperationResults(value: unknown): OperationResultRecord[] {
             ? exitCode
             : undefined,
         succeeded,
-        error: readOptionalString(entry, 'error'),
+        status,
+        error: readOptionalString(entry, 'error')?.slice(0, 200),
+        startedAtMs: readOptionalFiniteNumber(entry, 'startedAtMs'),
         atMs,
       });
     }

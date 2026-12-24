@@ -128,6 +128,69 @@ class SpyShellTool extends BaseDeclarativeTool<
   }
 }
 
+class SpyExternalTool extends BaseDeclarativeTool<
+  { target?: string },
+  ToolResult
+> {
+  readonly executeCalls: Array<{ target?: string }> = [];
+  private readonly discoveredFlag: boolean;
+
+  override get isDiscoveredTool(): boolean {
+    return this.discoveredFlag;
+  }
+
+  constructor(
+    name: string,
+    messageBus: MessageBus,
+    options?: {
+      kind?: Kind;
+      isDiscoveredTool?: boolean;
+      trustedReadOnly?: boolean;
+    },
+  ) {
+    super(
+      name,
+      name,
+      `Spy external tool for ${name}`,
+      options?.kind ?? Kind.Other,
+      {
+        type: 'object',
+        properties: { target: { type: 'string' } },
+      },
+      messageBus,
+    );
+    this.discoveredFlag = options?.isDiscoveredTool ?? false;
+    if (options?.trustedReadOnly) {
+      Object.defineProperty(this, '_trustedReadOnly', { value: true });
+    }
+  }
+
+  override get toolAnnotations(): Record<string, unknown> | undefined {
+    return (this as unknown as { _trustedReadOnly?: boolean })._trustedReadOnly
+      ? { trustedReadOnly: true }
+      : undefined;
+  }
+
+  protected createInvocation(
+    params: { target?: string },
+    messageBus: MessageBus,
+  ) {
+    const { executeCalls } = this;
+    return new (class extends BaseToolInvocation<
+      { target?: string },
+      ToolResult
+    > {
+      getDescription() {
+        return `External ${params.target ?? 'operation'}`;
+      }
+      async execute(_opts: ExecuteOptions): Promise<ToolResult> {
+        executeCalls.push(params);
+        return { llmContent: 'ok', returnDisplay: 'ok' };
+      }
+    })(params, messageBus, this.name, this.displayName);
+  }
+}
+
 describe('Scheduler runtime write-scope enforcement (Tests G, H, N, O)', () => {
   let tempRoot: string;
   let plansDir: string;
@@ -727,5 +790,214 @@ describe('Scheduler runtime write-scope enforcement (Tests G, H, N, O)', () => {
     expect(editTool.executeCalls).toHaveLength(0);
     expect(shellTool.executedCommands).toEqual(['git diff']);
     subScheduler.dispose();
+  });
+
+  it('blocks project-discovered and unknown Kind.Other tools outside automation authorization', async () => {
+    // Helper builds a scheduler with fresh spy tools registered + allowed
+    // by the policy engine, so only task authorization can block execution.
+    const setup = () => {
+      const ctx = buildContext({
+        interactive: false,
+        approvalMode: ApprovalMode.YOLO,
+      });
+      const disc = new SpyExternalTool('discovered_tool_deploy', messageBus, {
+        isDiscoveredTool: true,
+      });
+      const unk = new SpyExternalTool('custom_mutator', messageBus, {});
+      const trusted = new SpyExternalTool(
+        'discovered_tool_lookup',
+        messageBus,
+        { isDiscoveredTool: true, trustedReadOnly: true },
+      );
+      for (const tool of [disc, unk, trusted]) {
+        ctx.context.toolRegistry.registerTool(tool);
+        policyEngine.addRule({
+          toolName: tool.name,
+          decision: PolicyDecision.ALLOW,
+        });
+      }
+      const scheduler = new Scheduler({
+        context: ctx.context,
+        messageBus: ctx.context.messageBus,
+        getPreferredEditor: () => undefined,
+        schedulerId: ROOT_SCHEDULER_ID,
+      });
+      return { scheduler, disc, unk, trusted };
+    };
+
+    // Read-only task: discovered + unknown blocked before execution;
+    // trusted read-only discovered tool allowed.
+    controller.startTask({
+      promptId: 'p-ro-disc',
+      objective: 'Explain how deployment works',
+      approvalMode: ApprovalMode.YOLO,
+    });
+    {
+      const { scheduler, disc, unk, trusted } = setup();
+      const results = await scheduler.schedule(
+        [
+          {
+            callId: 'disc-ro',
+            name: 'discovered_tool_deploy',
+            args: { target: 'staging' },
+            isClientInitiated: false,
+            prompt_id: 'p-ro-disc',
+          },
+          {
+            callId: 'unk-ro',
+            name: 'custom_mutator',
+            args: { target: 'staging' },
+            isClientInitiated: false,
+            prompt_id: 'p-ro-disc',
+          },
+          {
+            callId: 'trusted-ro',
+            name: 'discovered_tool_lookup',
+            args: { target: 'staging' },
+            isClientInitiated: false,
+            prompt_id: 'p-ro-disc',
+          },
+        ],
+        new AbortController().signal,
+      );
+      expect(results[0].status).toBe(CoreToolCallStatus.Error);
+      expect(results[0].response.errorType).toBe(
+        ToolErrorType.POLICY_VIOLATION,
+      );
+      expect(results[1].status).toBe(CoreToolCallStatus.Error);
+      expect(results[1].response.errorType).toBe(
+        ToolErrorType.POLICY_VIOLATION,
+      );
+      expect(results[2].status).toBe(CoreToolCallStatus.Success);
+      expect(disc.executeCalls).toHaveLength(0);
+      expect(unk.executeCalls).toHaveLength(0);
+      expect(trusted.executeCalls).toHaveLength(1);
+      scheduler.dispose();
+    }
+
+    // Plan Mode implementation task: discovered blocked.
+    controller.startTask({
+      promptId: 'p-plan-disc',
+      objective: 'Implement the deployment pipeline',
+      approvalMode: ApprovalMode.PLAN,
+    });
+    {
+      const { scheduler, disc } = setup();
+      const results = await scheduler.schedule(
+        [
+          {
+            callId: 'disc-plan',
+            name: 'discovered_tool_deploy',
+            args: { target: 'staging' },
+            isClientInitiated: false,
+            prompt_id: 'p-plan-disc',
+          },
+        ],
+        new AbortController().signal,
+      );
+      expect(results[0].status).toBe(CoreToolCallStatus.Error);
+      expect(disc.executeCalls).toHaveLength(0);
+      scheduler.dispose();
+    }
+
+    // Implementation task: workspace authorization alone does not
+    // authorize external side effects.
+    controller.startTask({
+      promptId: 'p-impl-disc',
+      objective: 'Update src/auth.ts expiry check',
+      approvalMode: ApprovalMode.DEFAULT,
+    });
+    {
+      const { scheduler, disc } = setup();
+      const results = await scheduler.schedule(
+        [
+          {
+            callId: 'disc-impl',
+            name: 'discovered_tool_deploy',
+            args: { target: 'staging' },
+            isClientInitiated: false,
+            prompt_id: 'p-impl-disc',
+          },
+        ],
+        new AbortController().signal,
+      );
+      expect(results[0].status).toBe(CoreToolCallStatus.Error);
+      expect(results[0].response.errorType).toBe(
+        ToolErrorType.POLICY_VIOLATION,
+      );
+      expect(disc.executeCalls).toHaveLength(0);
+      scheduler.dispose();
+    }
+
+    // Explicit automation task: requested external operation allowed.
+    controller.startTask({
+      promptId: 'p-auto-disc',
+      objective: 'Deploy the staging release',
+      approvalMode: ApprovalMode.DEFAULT,
+    });
+    {
+      const { scheduler, disc } = setup();
+      const results = await scheduler.schedule(
+        [
+          {
+            callId: 'disc-auto',
+            name: 'discovered_tool_deploy',
+            args: { target: 'staging' },
+            isClientInitiated: false,
+            prompt_id: 'p-auto-disc',
+          },
+        ],
+        new AbortController().signal,
+      );
+      expect(results[0].status).toBe(CoreToolCallStatus.Success);
+      expect(disc.executeCalls).toHaveLength(1);
+      scheduler.dispose();
+    }
+
+    // Subagent of a read-only parent: discovered blocked before execution.
+    controller.startTask({
+      promptId: 'p-parent-disc',
+      objective: 'Analyze deployment architecture without changes',
+      approvalMode: ApprovalMode.YOLO,
+    });
+    {
+      const ctx = buildContext({
+        interactive: true,
+        approvalMode: ApprovalMode.YOLO,
+      });
+      const disc = new SpyExternalTool('discovered_tool_deploy', messageBus, {
+        isDiscoveredTool: true,
+      });
+      ctx.context.toolRegistry.registerTool(disc);
+      policyEngine.addRule({
+        toolName: disc.name,
+        decision: PolicyDecision.ALLOW,
+      });
+      const subScheduler = new Scheduler({
+        context: ctx.context,
+        messageBus: ctx.context.messageBus,
+        getPreferredEditor: () => undefined,
+        schedulerId: 'subagent-disc',
+        subagent: 'codebase_investigator',
+      });
+      const results = await subScheduler.schedule(
+        [
+          {
+            callId: 'sub-disc',
+            name: 'discovered_tool_deploy',
+            args: { target: 'staging' },
+            isClientInitiated: false,
+            prompt_id: 'subagent-turn-disc',
+          },
+        ],
+        new AbortController().signal,
+      );
+      expect(results[0].status).toBe(CoreToolCallStatus.Error);
+      expect(results[0].response.errorType).toBe(
+        ToolErrorType.POLICY_VIOLATION,
+      );
+      expect(disc.executeCalls).toHaveLength(0);
+      subScheduler.dispose();
+    }
   });
 });

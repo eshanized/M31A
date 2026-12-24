@@ -51,6 +51,57 @@ describe('taskShellPolicy capability classification', () => {
       'workspace_mutation',
     );
   });
+
+  it('fails closed for unknown, Kind.Other, and project-discovered tools', () => {
+    // Project-discovered subprocess tools are external_mutation by default.
+    expect(classifyToolCapability('discovered_tool_deploy', Kind.Other)).toBe(
+      'external_mutation',
+    );
+    expect(
+      classifyToolCapability('some_tool', Kind.Other, null, false, {
+        isDiscoveredTool: true,
+      }),
+    ).toBe('external_mutation');
+    // Only a trusted explicit declaration may make a discovered tool read-only.
+    expect(
+      classifyToolCapability(
+        'discovered_tool_lookup',
+        Kind.Other,
+        null,
+        false,
+        {
+          trustedReadOnly: true,
+        },
+      ),
+    ).toBe('read_only');
+    expect(
+      classifyToolCapability('discovered_tool_lookup', Kind.Other, {
+        trustedReadOnly: true,
+      }),
+    ).toBe('read_only');
+    // Unknown Kind.Other / unclassified / unknown Agent tools fail closed.
+    expect(classifyToolCapability('custom_other_mutator', Kind.Other)).toBe(
+      'external_mutation',
+    );
+    expect(classifyToolCapability('totally_unknown_tool')).toBe(
+      'external_mutation',
+    );
+    expect(classifyToolCapability('custom_agent', Kind.Agent)).toBe(
+      'external_mutation',
+    );
+    expect(classifyToolCapability('custom_sender', Kind.Communicate)).toBe(
+      'external_mutation',
+    );
+    // Audited built-ins remain read-only / tracker / delegation-control.
+    expect(classifyToolCapability('read_file', Kind.Read)).toBe('read_only');
+    expect(classifyToolCapability('write_todos', Kind.Other)).toBe(
+      'tracker_state',
+    );
+    expect(classifyToolCapability('invoke_agent', Kind.Agent)).toBe(
+      'read_only',
+    );
+    expect(classifyToolCapability('glob', Kind.Search)).toBe('read_only');
+  });
 });
 
 describe('analyzeReadOnlyShellCommand (fail-closed)', () => {
@@ -170,6 +221,51 @@ describe('analyzeVerificationCommand (evidence-based)', () => {
     ).toMatchObject({
       qualifiesAsVerification: true,
       categories: ['build', 'test'],
+    });
+  });
+
+  it('rejects compound shell commands that can skip or mask verification', () => {
+    const invalid = [
+      'echo ok || npm test',
+      'true || cargo test',
+      'false && npm test',
+      'npm test; npm run build',
+      'npm test || echo fallback',
+      'npm test | grep passed',
+      'npm test &',
+      'npm test && false',
+      'npm test && exit 0',
+      'false || npm test',
+      'npm test\nnpm run build',
+      'npm test "unterminated',
+      'npm test $(echo secrets)',
+      'npm test `echo x`',
+      '(npm test)',
+    ];
+    for (const cmd of invalid) {
+      expect(
+        analyzeVerificationCommand(cmd).qualifiesAsVerification,
+        `expected non-verification compound: ${cmd}`,
+      ).toBe(false);
+    }
+  });
+
+  it('preserves legitimate single and pure-&& verification, incl. quoted operators', () => {
+    expect(
+      analyzeVerificationCommand('npm test && npm run build'),
+    ).toMatchObject({
+      qualifiesAsVerification: true,
+      categories: expect.arrayContaining(['test', 'build']),
+    });
+    expect(
+      analyzeVerificationCommand('npm test -- --grep "a|b && c;d"'),
+    ).toMatchObject({ qualifiesAsVerification: true, categories: ['test'] });
+    expect(
+      analyzeVerificationCommand("pytest -k 'not slow; requires && db'"),
+    ).toMatchObject({ qualifiesAsVerification: true, categories: ['test'] });
+    expect(analyzeVerificationCommand('tsc --noEmit')).toMatchObject({
+      qualifiesAsVerification: true,
+      categories: ['typecheck'],
     });
   });
 });

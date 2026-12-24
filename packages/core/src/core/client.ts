@@ -559,9 +559,21 @@ export class M31aClient {
     callId: string,
     toolName: string,
     args?: Record<string, unknown>,
+    options?: {
+      capability?: string;
+      toolKind?: import('../tools/tools.js').Kind;
+      toolAnnotations?: {
+        readOnlyHint?: boolean;
+        trustedReadOnly?: boolean;
+      } | null;
+      isMcpTool?: boolean;
+      isDiscoveredTool?: boolean;
+      trustedReadOnly?: boolean;
+      operationKey?: string;
+    },
   ): void {
     this.loopDetector.markToolCallActive(callId);
-    this.taskController.recordToolStart(callId, toolName, args);
+    this.taskController.recordToolStart(callId, toolName, args, options);
   }
 
   /**
@@ -575,6 +587,26 @@ export class M31aClient {
     success: boolean;
     error?: string;
     resultText?: string;
+    exitCode?: number | null;
+    cwd?: string;
+    capability?: string;
+    toolKind?: import('../tools/tools.js').Kind;
+    toolAnnotations?: {
+      readOnlyHint?: boolean;
+      trustedReadOnly?: boolean;
+    } | null;
+    isMcpTool?: boolean;
+    isDiscoveredTool?: boolean;
+    trustedReadOnly?: boolean;
+    status?:
+      | 'succeeded'
+      | 'failed'
+      | 'rejected'
+      | 'cancelled'
+      | 'timeout'
+      | 'pending'
+      | 'indeterminate';
+    operationKey?: string;
   }): void {
     if (input.callId) {
       this.loopDetector.markToolCallCompleted(input.callId);
@@ -1002,10 +1034,51 @@ export class M31aClient {
       if (event.type === M31aEventType.ToolCallRequest) {
         this.lastToolCallRequestAtMs = Date.now();
         this.loopDetector.markToolCallActive(event.value.callId);
+        // Resolve trusted registry metadata (kind/annotations/discovered
+        // identity) so capability classification and operation-outcome
+        // tracking cover MCP/discovered/external tools, not only shell.
+        let toolMeta:
+          | {
+              toolKind?: import('../tools/tools.js').Kind;
+              toolAnnotations?: {
+                readOnlyHint?: boolean;
+                trustedReadOnly?: boolean;
+              } | null;
+              isMcpTool?: boolean;
+              isDiscoveredTool?: boolean;
+              trustedReadOnly?: boolean;
+            }
+          | undefined;
+        try {
+          const tool = this.context.toolRegistry?.getTool?.(event.value.name);
+          if (tool) {
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+            const toolAny = tool as unknown as {
+              isDiscoveredTool?: boolean;
+              serverName?: string;
+            };
+            toolMeta = {
+              toolKind: tool.kind,
+              toolAnnotations: tool.toolAnnotations as
+                | { readOnlyHint?: boolean; trustedReadOnly?: boolean }
+                | undefined,
+              isMcpTool:
+                toolAny.serverName !== undefined ||
+                tool.constructor.name.replace(/^_+/, '') ===
+                  'DiscoveredMCPTool',
+              isDiscoveredTool: tool.isDiscoveredTool,
+              trustedReadOnly:
+                tool.toolAnnotations?.['trustedReadOnly'] === true,
+            };
+          }
+        } catch {
+          toolMeta = undefined;
+        }
         this.taskController.recordToolStart(
           event.value.callId,
           event.value.name,
           event.value.args,
+          toolMeta,
         );
       }
       if (
@@ -1810,6 +1883,14 @@ export class M31aClient {
               : this.config.getTargetDir?.(),
           error: errorText,
           resultText,
+          capability: pending?.capability,
+          toolKind: pending?.toolKind,
+          toolAnnotations: pending?.toolAnnotations,
+          isMcpTool: pending?.isMcpTool,
+          isDiscoveredTool: pending?.isDiscoveredTool,
+          trustedReadOnly: pending?.trustedReadOnly,
+          operationKey: pending?.operationKey,
+          startedAtMs: pending?.startedAtMs,
         },
         prompt_id,
       );

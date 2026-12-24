@@ -10,15 +10,43 @@
 import * as path from 'node:path';
 import { Kind } from '../tools/tools.js';
 import {
+  ACTIVATE_SKILL_TOOL_NAME,
+  AGENT_TEAM_TOOL_NAME,
+  AGENT_TOOL_NAME,
+  ASK_USER_TOOL_NAME,
+  COMPLETE_TASK_TOOL_NAME,
+  DISCOVERED_TOOL_PREFIX,
   EDIT_TOOL_NAMES,
+  ENTER_PLAN_MODE_TOOL_NAME,
+  EXECUTE_TOOL_NAME,
+  EXIT_PLAN_MODE_TOOL_NAME,
+  GET_INTERNAL_DOCS_TOOL_NAME,
+  GIT_DIFF_TOOL_NAME,
+  GIT_STATUS_TOOL_NAME,
+  GLOB_TOOL_NAME,
+  GREP_TOOL_NAME,
+  IMPACT_ANALYSIS_TOOL_NAME,
   KILL_BACKGROUND_PROCESS_TOOL_NAME,
+  LIST_BACKGROUND_PROCESSES_TOOL_NAME,
+  LIST_MCP_RESOURCES_TOOL_NAME,
+  LSP_TOOL_NAME,
+  LS_TOOL_NAME,
+  READ_BACKGROUND_OUTPUT_TOOL_NAME,
+  READ_FILE_TOOL_NAME,
+  READ_MANY_FILES_TOOL_NAME,
+  READ_MCP_RESOURCE_TOOL_NAME,
+  SESSION_SEARCH_TOOL_NAME,
   SHELL_TOOL_NAME,
+  SUBMIT_AND_EXIT_TOOL_NAME,
   TRACKER_ADD_DEPENDENCY_TOOL_NAME,
   TRACKER_CREATE_TASK_TOOL_NAME,
   TRACKER_GET_TASK_TOOL_NAME,
   TRACKER_LIST_TASKS_TOOL_NAME,
   TRACKER_UPDATE_TASK_TOOL_NAME,
   TRACKER_VISUALIZE_TOOL_NAME,
+  UPDATE_TOPIC_TOOL_NAME,
+  WEB_FETCH_TOOL_NAME,
+  WRITE_TODOS_TOOL_NAME,
 } from '../tools/tool-names.js';
 import { isMcpToolName } from '../tools/mcp-tool.js';
 import {
@@ -38,10 +66,15 @@ export type ToolCapability =
 export type VerificationCategory =
   'test' | 'build' | 'typecheck' | 'lint' | 'check';
 
+export type ShellOperator =
+  'start' | ';' | '&&' | '||' | '|' | '&' | '\n' | 'opaque';
+
 export interface ShellCommandSegment {
   executable: string;
   args: string[];
   raw: string;
+  /** Operator connecting this segment to the previous one ('start' for first). */
+  precedingOperator?: ShellOperator;
 }
 
 export interface ShellAuthorizationResult {
@@ -232,16 +265,72 @@ const OPAQUE_OR_INTERPRETER_EXECUTABLES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Built-in tools audited as genuinely read-only or pure control tools (no
+ * workspace/external side effects when invoked). Registration in this set is
+ * the explicit trusted declaration; unknown tools are never added implicitly.
+ * `invoke_agent`/`agent_team` delegation itself performs no side effect:
+ * authorization is re-enforced inside the subagent scheduler against the
+ * parent task scope.
+ */
+const EXPLICIT_READ_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set([
+  READ_FILE_TOOL_NAME,
+  READ_MANY_FILES_TOOL_NAME,
+  GLOB_TOOL_NAME,
+  GREP_TOOL_NAME,
+  LS_TOOL_NAME,
+  SESSION_SEARCH_TOOL_NAME,
+  GIT_STATUS_TOOL_NAME,
+  GIT_DIFF_TOOL_NAME,
+  LIST_BACKGROUND_PROCESSES_TOOL_NAME,
+  READ_BACKGROUND_OUTPUT_TOOL_NAME,
+  LIST_MCP_RESOURCES_TOOL_NAME,
+  READ_MCP_RESOURCE_TOOL_NAME,
+  IMPACT_ANALYSIS_TOOL_NAME,
+  LSP_TOOL_NAME,
+  GET_INTERNAL_DOCS_TOOL_NAME,
+  WEB_FETCH_TOOL_NAME,
+  // Bounded, workspace-read-only sandboxed VM inspection tool.
+  EXECUTE_TOOL_NAME,
+  ASK_USER_TOOL_NAME,
+  ACTIVATE_SKILL_TOOL_NAME,
+  ENTER_PLAN_MODE_TOOL_NAME,
+  EXIT_PLAN_MODE_TOOL_NAME,
+  UPDATE_TOPIC_TOOL_NAME,
+  COMPLETE_TASK_TOOL_NAME,
+  SUBMIT_AND_EXIT_TOOL_NAME,
+  AGENT_TOOL_NAME,
+  AGENT_TEAM_TOOL_NAME,
+  'codebase_investigator',
+  'cli_help',
+  'analyze_screenshot',
+]);
+
+export interface ToolCapabilityAnnotations {
+  readOnlyHint?: boolean;
+  trustedReadOnly?: boolean;
+}
+
+export interface ClassifyToolCapabilityOptions {
+  isDiscoveredTool?: boolean;
+  trustedReadOnly?: boolean;
+}
+
+/**
  * Classifies a tool's runtime mutation capability using tool name, `Kind`,
- * and MCP annotations (failing closed for unknown/unannotated MCP tools).
+ * and MCP annotations. Fails closed: unknown/unclassified tools (including
+ * `Kind.Other` and unannotated MCP/discovered tools) are treated as
+ * external_mutation, never read-only. Project-discovered subprocess tools
+ * are external_mutation unless a trusted explicit read-only declaration
+ * (`trustedReadOnly` / annotation) establishes otherwise.
  */
 export function classifyToolCapability(
   toolName: string,
   toolKind?: Kind,
-  toolAnnotations?: { readOnlyHint?: boolean } | null,
+  toolAnnotations?: ToolCapabilityAnnotations | null,
   isMcpTool?: boolean,
+  options?: ClassifyToolCapabilityOptions,
 ): ToolCapability {
-  if (TRACKER_TOOL_NAMES.has(toolName)) {
+  if (TRACKER_TOOL_NAMES.has(toolName) || toolName === WRITE_TODOS_TOOL_NAME) {
     return 'tracker_state';
   }
   if (toolName === SHELL_TOOL_NAME) {
@@ -253,10 +342,24 @@ export function classifyToolCapability(
   if (EDIT_TOOL_NAMES.has(toolName)) {
     return 'workspace_mutation';
   }
+  const trustedReadOnly =
+    options?.trustedReadOnly === true ||
+    toolAnnotations?.trustedReadOnly === true ||
+    toolAnnotations?.readOnlyHint === true;
+  if (
+    options?.isDiscoveredTool === true ||
+    toolName.startsWith(DISCOVERED_TOOL_PREFIX) ||
+    toolName === 'DiscoveredTool'
+  ) {
+    return trustedReadOnly ? 'read_only' : 'external_mutation';
+  }
   if (isMcpTool || isMcpToolName(toolName)) {
-    return toolAnnotations?.readOnlyHint === true
+    return toolAnnotations?.readOnlyHint === true || trustedReadOnly
       ? 'read_only'
       : 'external_mutation';
+  }
+  if (EXPLICIT_READ_ONLY_TOOL_NAMES.has(toolName)) {
+    return 'read_only';
   }
   if (
     toolKind === Kind.Edit ||
@@ -268,7 +371,18 @@ export function classifyToolCapability(
   if (toolKind === Kind.Execute) {
     return 'external_mutation';
   }
-  return 'read_only';
+  // Explicitly declared observational kinds from trusted tool registration.
+  if (
+    toolKind === Kind.Read ||
+    toolKind === Kind.Search ||
+    toolKind === Kind.Fetch ||
+    toolKind === Kind.Think ||
+    toolKind === Kind.Plan
+  ) {
+    return 'read_only';
+  }
+  // Kind.Other / Kind.Agent / Kind.Communicate / unknown: fail closed.
+  return 'external_mutation';
 }
 
 function normalizeExecutableName(raw: string): string {
@@ -419,6 +533,108 @@ function splitShellSegmentsSafe(command: string): string[] | null {
 }
 
 /**
+ * Quote-aware split preserving the shell operator preceding each segment.
+ * Returns `null` on unbalanced quotes/escapes or opaque constructs
+ * (subshells, braces, backticks outside quotes). Single `&` is reported as
+ * the background operator instead of being silently dropped.
+ */
+export function splitShellSegmentsWithOperators(command: string): {
+  segments: string[];
+  operators: ShellOperator[];
+} | null {
+  const segments: string[] = [];
+  const operators: ShellOperator[] = [];
+  let current = '';
+  let pendingOp: ShellOperator = 'start';
+  let inSingle = false;
+  let inDouble = false;
+  let escaped = false;
+
+  const flush = (force = false) => {
+    const trimmed = current.trim();
+    if (trimmed) {
+      segments.push(trimmed);
+      operators.push(pendingOp);
+    } else if (force) {
+      // Trailing operator (e.g. background `npm test &`): record an empty
+      // segment so segment counts diverge from simple-command parses and
+      // verification analysis fails closed.
+      segments.push('');
+      operators.push(pendingOp);
+    }
+    current = '';
+  };
+
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i];
+    if (escaped) {
+      current += ch;
+      escaped = false;
+      continue;
+    }
+    if (ch === '\\' && !inSingle) {
+      escaped = true;
+      current += ch;
+      continue;
+    }
+    if (ch === "'" && !inDouble) {
+      inSingle = !inSingle;
+      current += ch;
+      continue;
+    }
+    if (ch === '"' && !inSingle) {
+      inDouble = !inDouble;
+      current += ch;
+      continue;
+    }
+    if (!inSingle && !inDouble) {
+      if (ch === '\n' || ch === '\r') {
+        flush();
+        pendingOp = '\n';
+        continue;
+      }
+      if (ch === '(' || ch === ')' || ch === '{' || ch === '}' || ch === '`') {
+        return null;
+      }
+      if (ch === ';') {
+        flush();
+        pendingOp = ';';
+        continue;
+      }
+      if (ch === '&') {
+        if (command[i + 1] === '&') {
+          flush();
+          pendingOp = '&&';
+          i++;
+          continue;
+        }
+        flush();
+        pendingOp = '&';
+        continue;
+      }
+      if (ch === '|') {
+        if (command[i + 1] === '|') {
+          flush();
+          pendingOp = '||';
+          i++;
+          continue;
+        }
+        flush();
+        pendingOp = '|';
+        continue;
+      }
+    }
+    current += ch;
+  }
+
+  if (inSingle || inDouble || escaped) {
+    return null;
+  }
+  flush(pendingOp !== 'start');
+  return segments.length > 0 ? { segments, operators } : null;
+}
+
+/**
  * Parses shell command segments using M31A's tree-sitter parser when
  * available, falling back to the strict quote-aware splitter if tree-sitter
  * has not been initialized. Returns `null` on parse errors or opaque syntax.
@@ -446,7 +662,17 @@ export function parseShellSegments(
         executable,
         args: tokens.slice(1),
         raw: detail.text,
+        precedingOperator: 'opaque',
       });
+    }
+    if (segments.length > 0) {
+      segments[0].precedingOperator = 'start';
+      const split = splitShellSegmentsWithOperators(trimmed);
+      if (split && split.segments.length === segments.length) {
+        segments.forEach((seg, i) => {
+          seg.precedingOperator = split.operators[i];
+        });
+      }
     }
     return segments.length > 0 ? segments : null;
   }
@@ -470,7 +696,17 @@ export function parseShellSegments(
       executable,
       args: tokens.slice(1),
       raw,
+      precedingOperator: 'opaque',
     });
+  }
+  if (segments.length > 0) {
+    segments[0].precedingOperator = 'start';
+    const split = splitShellSegmentsWithOperators(trimmed);
+    if (split && split.segments.length === segments.length) {
+      segments.forEach((seg, i) => {
+        seg.precedingOperator = split.operators[i];
+      });
+    }
   }
   return segments;
 }
@@ -796,6 +1032,11 @@ function classifyVerificationSegment(
  * - Opaque wrappers (`sh -c ...`, `bash -c ...`, `python -c ...`, `eval ...`).
  * - Exit-code masking (`|| true`, `|| :`, `; true`, `; exit 0`).
  * - Redirections that hide failures or mutate targets.
+ * - Compound control flow (`;`, `||`, `|`, `&`, newline): an aggregate shell
+ *   exit code cannot prove a conditionally-skipped or piped command ran.
+ *   The only compound form allowed is a pure `&&` chain, where a zero
+ *   aggregate exit code proves every segment executed and succeeded; a
+ *   statically-failing guard (`false`) or `exit` segment disqualifies it.
  */
 export function analyzeVerificationCommand(
   command: string,
@@ -834,6 +1075,73 @@ export function analyzeVerificationCommand(
       categories: [],
       reason: 'Command could not be parsed structurally.',
     };
+  }
+
+  // Background/trailing-operator forms (`npm test &`, `npm test;`) parse as
+  // a single tree-sitter segment but must never qualify.
+  {
+    const split0 = splitShellSegmentsWithOperators(trimmed);
+    if (
+      split0 &&
+      (split0.operators.includes('&') || split0.segments.some((s) => s === ''))
+    ) {
+      return {
+        qualifiesAsVerification: false,
+        categories: [],
+        reason:
+          'Background or trailing-operator shell command cannot establish verification execution.',
+      };
+    }
+    if (split0 && split0.segments.length !== segments.length) {
+      return {
+        qualifiesAsVerification: false,
+        categories: [],
+        reason:
+          'Shell command structure is opaque to verification analysis (fail-closed).',
+      };
+    }
+  }
+
+  // Preserve shell control flow: only a pure `&&` chain (or a single
+  // command) may qualify. Any `;`, `||`, `|`, `&`, newline, or opaque
+  // operator means a recognized verification command may have been skipped
+  // or its failure masked by the aggregate exit code.
+  if (segments.length > 1) {
+    const split = splitShellSegmentsWithOperators(trimmed);
+    const opsAgree =
+      split !== null &&
+      split.segments.length === segments.length &&
+      segments.every((seg, i) => seg.precedingOperator === split.operators[i]);
+    if (!opsAgree) {
+      return {
+        qualifiesAsVerification: false,
+        categories: [],
+        reason:
+          'Compound/opaque shell command cannot establish per-command verification execution from aggregate exit status.',
+      };
+    }
+    const badOp = segments
+      .slice(1)
+      .find((seg) => seg.precedingOperator !== '&&');
+    if (badOp) {
+      return {
+        qualifiesAsVerification: false,
+        categories: [],
+        reason: `Compound shell command using '${badOp.precedingOperator}' cannot establish that a verification command actually executed successfully.`,
+      };
+    }
+    if (
+      segments.some(
+        (seg) => seg.executable === 'false' || seg.executable === 'exit',
+      )
+    ) {
+      return {
+        qualifiesAsVerification: false,
+        categories: [],
+        reason:
+          'Compound shell command with a failing guard or exit segment cannot establish verification execution.',
+      };
+    }
   }
 
   // Reject trailing `; true` or `; echo` masking overall exit status.

@@ -185,6 +185,15 @@ export class DiscoveredTool extends BaseDeclarativeTool<
   ToolParams,
   ToolResult
 > {
+  /**
+   * Project-discovered tools execute a configurable external subprocess and
+   * are therefore external_mutation-capable by default in task-level
+   * authorization (see classifyToolCapability). This marker lets dispatch
+   * layers identify them without relying on the name prefix alone.
+   */
+  override get isDiscoveredTool(): boolean {
+    return true;
+  }
   private readonly originalName: string;
 
   constructor(

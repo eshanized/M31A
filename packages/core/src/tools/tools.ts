@@ -511,6 +511,15 @@ export abstract class DeclarativeTool<
     return READ_ONLY_KINDS.includes(this.kind);
   }
 
+  /**
+   * Whether this tool was discovered from the project and executes a
+   * configurable external subprocess on invocation. Such tools are
+   * external_mutation-capable by default for task-level authorization.
+   */
+  get isDiscoveredTool(): boolean {
+    return false;
+  }
+
   get toolAnnotations(): Record<string, unknown> | undefined {
     return undefined;
   }

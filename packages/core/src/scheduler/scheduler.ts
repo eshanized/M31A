@@ -846,6 +846,9 @@ export class Scheduler {
               toolKind: toolCall.tool.kind,
               toolAnnotations: toolCall.tool.toolAnnotations,
               isMcpTool: toolCall.tool instanceof DiscoveredMCPTool,
+              isDiscoveredTool: toolCall.tool.isDiscoveredTool,
+              trustedReadOnly:
+                toolCall.tool.toolAnnotations?.['trustedReadOnly'] === true,
             },
           );
           if (!authResult.allowed) {
