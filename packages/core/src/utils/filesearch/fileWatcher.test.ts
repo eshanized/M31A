@@ -10,11 +10,23 @@ const waitForEvent = async (
   events: FileWatcherEvent[],
   predicate: (event: FileWatcherEvent) => boolean,
   timeoutMs = 10000,
+  options?: {
+    onRetry?: (attempt: number) => Promise<void>;
+    retryIntervalMs?: number;
+  },
 ) => {
   const startedAt = Date.now();
+  const retryIntervalMs = options?.retryIntervalMs ?? 500;
+  let nextRetryAt = startedAt + retryIntervalMs;
+  let attempt = 0;
+
   while (Date.now() - startedAt < timeoutMs) {
     if (events.some(predicate)) {
       return;
+    }
+    if (options?.onRetry && Date.now() >= nextRetryAt) {
+      await options.onRetry(attempt++);
+      nextRetryAt = Date.now() + retryIntervalMs;
     }
     await sleep(50);
   }
@@ -136,21 +148,33 @@ describe('FileWatcher', () => {
     watcher.start();
     await sleep(500);
 
-    await fs.mkdir(path.join(tmpDir, 'nested'), { recursive: true });
-    // Wait until the watcher has registered the new directory before
-    // writing into it: a file created in the gap can be missed entirely
-    // (no watch on the new directory yet), which flaked under CI load.
+    const nestedDir = path.join(tmpDir, 'nested');
+    await fs.mkdir(nestedDir, { recursive: true });
+    // Chokidar 5 emits `addDir` before awaiting its initial `readdirp` scan
+    // and calling `_watchWithNodeFs()` on the new directory. A single write
+    // immediately after `addDir` can land in that gap and be missed entirely,
+    // so if the event has not arrived yet we nudge the directory with a new
+    // entry to trigger `_handleRead()` once the watch is attached.
     await waitForEvent(
       events,
       (event) =>
         event.eventType === 'addDir' && event.relativePath === 'nested',
     );
-    await fs.writeFile(path.join(tmpDir, 'nested', 'file.txt'), 'data');
+    await fs.writeFile(path.join(nestedDir, 'file.txt'), 'data');
 
     await waitForEvent(
       events,
       (event) =>
         event.eventType === 'add' && event.relativePath === 'nested/file.txt',
+      10000,
+      {
+        onRetry: async (attempt) => {
+          await fs.writeFile(
+            path.join(nestedDir, `.watch-poke-${attempt}`),
+            'poke',
+          );
+        },
+      },
     );
 
     const nestedFileEvent = events.find(
