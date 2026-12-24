@@ -129,6 +129,33 @@ export function extractLatestUserText(contents: Content[]): string | undefined {
   return extractLatestUserIntentFromContents(contents, 4000);
 }
 
+function extractShellExitCode(
+  respObj: Record<string, unknown> | undefined,
+  resultText: string | undefined,
+): number | undefined {
+  if (respObj) {
+    const direct = respObj['exitCode'];
+    if (typeof direct === 'number' && Number.isFinite(direct)) {
+      return direct;
+    }
+    const data = respObj['data'];
+    if (typeof data === 'object' && data !== null && 'exitCode' in data) {
+      const nested: unknown = data.exitCode;
+      if (typeof nested === 'number' && Number.isFinite(nested)) {
+        return nested;
+      }
+    }
+  }
+  if (resultText) {
+    const match = /^Exit Code:\s*(-?\d+)\s*$/m.exec(resultText);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Extracts skill names from the `<available_skills>` section rendered into a
  * system instruction by `renderAgentSkills`. Recording availability from the
@@ -1766,12 +1793,21 @@ export class M31aClient {
           resultText = nestedTexts.join('\n');
         }
       }
+      const exitCode = extractShellExitCode(respObj, resultText);
+      const pendingDirPath = pending?.args?.['dir_path'];
       this.taskController.recordToolOutcome(
         {
           callId,
           toolName,
           args: pending?.args,
-          success: errorText === undefined,
+          success:
+            errorText === undefined &&
+            (exitCode === undefined || exitCode === 0),
+          exitCode,
+          cwd:
+            typeof pendingDirPath === 'string'
+              ? pendingDirPath
+              : this.config.getTargetDir?.(),
           error: errorText,
           resultText,
         },
