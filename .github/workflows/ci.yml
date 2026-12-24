@@ -270,11 +270,11 @@ jobs:
           path: 'tests/evals/logs/report.json'
           if-no-files-found: 'ignore'
 
-  # INFORMATIONAL: macOS smoke test. macOS runners are frequently cancelled
-  # before assignment, so this must not block the gate.
+  # INFORMATIONAL: macOS smoke test. Uses macos-15-intel to avoid frequent
+  # macos-latest (arm64) runner acquisition timeouts on pull requests.
   test_macos:
     name: 'Smoke Test (macOS)'
-    runs-on: 'macos-latest'
+    runs-on: 'macos-15-intel'
     continue-on-error: true
     steps:
       - name: 'Checkout'
