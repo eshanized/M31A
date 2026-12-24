@@ -7,6 +7,10 @@ import type { AgentHistoryProviderConfig } from './types.js';
 import type { Config } from '../config/config.js';
 import { appendClarificationPreservation } from '../prompts/clarification.js';
 import {
+  appendTaskStatePreservation,
+  extractLatestTaskStateBlockFromHistory,
+} from '../services/taskExecutionController.js';
+import {
   MIN_TARGET_TOKENS,
   MIN_CHARS_FOR_TRUNCATION,
   TEXT_TRUNCATION_PREFIX,
@@ -347,12 +351,18 @@ export class AgentHistoryProvider {
       // Deterministic clarification preservation (same guarantee as chat
       // compression): answered Q&A and pending requests survive truncation
       // with request/delegation identity, independent of the summarizer.
-      return appendClarificationPreservation(summaryText, messagesToTruncate);
+      return appendTaskStatePreservation(
+        appendClarificationPreservation(summaryText, messagesToTruncate),
+        extractLatestTaskStateBlockFromHistory(messagesToTruncate),
+      );
     } catch (error) {
       debugLogger.log('AgentHistoryProvider: Summarization failed.', error);
-      return appendClarificationPreservation(
-        this.getFallbackSummaryText(messagesToTruncate),
-        messagesToTruncate,
+      return appendTaskStatePreservation(
+        appendClarificationPreservation(
+          this.getFallbackSummaryText(messagesToTruncate),
+          messagesToTruncate,
+        ),
+        extractLatestTaskStateBlockFromHistory(messagesToTruncate),
       );
     }
   }
