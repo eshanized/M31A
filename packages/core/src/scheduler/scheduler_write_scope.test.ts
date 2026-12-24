@@ -19,8 +19,12 @@ import {
 import {
   APPLY_PATCH_TOOL_NAME,
   EDIT_TOOL_NAME,
+  SHELL_TOOL_NAME,
   WRITE_FILE_TOOL_NAME,
 } from '../tools/tool-names.js';
+import { DiscoveredMCPTool } from '../tools/mcp-tool.js';
+import { BeforeToolHookOutput } from '../hooks/types.js';
+import type { CallableTool } from '@m31a/genai';
 import { TaskExecutionController } from '../services/taskExecutionController.js';
 import type { Config } from '../config/config.js';
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
@@ -81,6 +85,49 @@ class SpyWriteTool extends BaseDeclarativeTool<
   }
 }
 
+class SpyShellTool extends BaseDeclarativeTool<
+  { command: string },
+  ToolResult
+> {
+  readonly executedCommands: string[] = [];
+
+  constructor(messageBus: MessageBus) {
+    super(
+      SHELL_TOOL_NAME,
+      SHELL_TOOL_NAME,
+      'Spy shell tool',
+      Kind.Execute,
+      {
+        type: 'object',
+        properties: {
+          command: { type: 'string' },
+        },
+        required: ['command'],
+      },
+      messageBus,
+    );
+  }
+
+  protected createInvocation(
+    params: { command: string },
+    messageBus: MessageBus,
+  ) {
+    const { executedCommands } = this;
+    return new (class extends BaseToolInvocation<
+      { command: string },
+      ToolResult
+    > {
+      getDescription() {
+        return params.command;
+      }
+      async execute(_opts: ExecuteOptions): Promise<ToolResult> {
+        executedCommands.push(params.command);
+        return { llmContent: 'ok', returnDisplay: 'ok' };
+      }
+    })(params, messageBus, this.name, this.displayName);
+  }
+}
+
 describe('Scheduler runtime write-scope enforcement (Tests G, H, N, O)', () => {
   let tempRoot: string;
   let plansDir: string;
@@ -91,6 +138,7 @@ describe('Scheduler runtime write-scope enforcement (Tests G, H, N, O)', () => {
   let editTool: SpyWriteTool;
   let writeTool: SpyWriteTool;
   let patchTool: SpyWriteTool;
+  let shellTool: SpyShellTool;
 
   function buildContext(options: {
     interactive: boolean;
@@ -101,6 +149,7 @@ describe('Scheduler runtime write-scope enforcement (Tests G, H, N, O)', () => {
         { toolName: EDIT_TOOL_NAME, decision: PolicyDecision.ALLOW },
         { toolName: WRITE_FILE_TOOL_NAME, decision: PolicyDecision.ALLOW },
         { toolName: APPLY_PATCH_TOOL_NAME, decision: PolicyDecision.ALLOW },
+        { toolName: SHELL_TOOL_NAME, decision: PolicyDecision.ALLOW },
       ],
       approvalMode: options.approvalMode,
     });
@@ -128,6 +177,8 @@ describe('Scheduler runtime write-scope enforcement (Tests G, H, N, O)', () => {
       getCoreTools: () => undefined,
       getAllowedTools: () => undefined,
       isInteractiveShellEnabled: () => false,
+      getMcpClientManager: () => undefined,
+      getMcpServers: () => ({}),
       getM31aClient: () => mockClient,
       storage: {
         getPlansDir: () => plansDir,
@@ -140,9 +191,11 @@ describe('Scheduler runtime write-scope enforcement (Tests G, H, N, O)', () => {
     editTool = new SpyWriteTool(EDIT_TOOL_NAME, messageBus, tempRoot);
     writeTool = new SpyWriteTool(WRITE_FILE_TOOL_NAME, messageBus, tempRoot);
     patchTool = new SpyWriteTool(APPLY_PATCH_TOOL_NAME, messageBus, tempRoot);
+    shellTool = new SpyShellTool(messageBus);
     toolRegistry.registerTool(editTool);
     toolRegistry.registerTool(writeTool);
     toolRegistry.registerTool(patchTool);
+    toolRegistry.registerTool(shellTool);
 
     const context: AgentLoopContext = {
       config,
@@ -349,5 +402,330 @@ describe('Scheduler runtime write-scope enforcement (Tests G, H, N, O)', () => {
     expect(implRes[0].status).toBe(CoreToolCallStatus.Success);
     expect(editTool.executeCalls).toHaveLength(1);
     implScheduler.dispose();
+  });
+
+  it('blocks mutating/opaque shell commands on read-only and Plan Mode tasks while allowing git diff and cat', async () => {
+    controller.startTask({
+      promptId: 'p-ro-shell',
+      objective: 'Investigate config.ts without modifying anything',
+      approvalMode: ApprovalMode.YOLO,
+    });
+    const { context } = buildContext({
+      interactive: false,
+      approvalMode: ApprovalMode.YOLO,
+    });
+    const scheduler = new Scheduler({
+      context,
+      messageBus: context.messageBus,
+      getPreferredEditor: () => undefined,
+      schedulerId: ROOT_SCHEDULER_ID,
+    });
+
+    const results = await scheduler.schedule(
+      [
+        {
+          callId: 'sh-redir',
+          name: SHELL_TOOL_NAME,
+          args: { command: 'echo "modified" > src/config.ts' },
+          isClientInitiated: false,
+          prompt_id: 'p-ro-shell',
+        },
+        {
+          callId: 'sh-rm',
+          name: SHELL_TOOL_NAME,
+          args: { command: 'rm src/config.ts' },
+          isClientInitiated: false,
+          prompt_id: 'p-ro-shell',
+        },
+        {
+          callId: 'sh-sed',
+          name: SHELL_TOOL_NAME,
+          args: { command: "sed -i 's/old/new/' src/app.ts" },
+          isClientInitiated: false,
+          prompt_id: 'p-ro-shell',
+        },
+        {
+          callId: 'sh-py',
+          name: SHELL_TOOL_NAME,
+          args: { command: 'python3 script.py' },
+          isClientInitiated: false,
+          prompt_id: 'p-ro-shell',
+        },
+        {
+          callId: 'sh-opaque',
+          name: SHELL_TOOL_NAME,
+          args: { command: 'bash -c "echo hi"' },
+          isClientInitiated: false,
+          prompt_id: 'p-ro-shell',
+        },
+        {
+          callId: 'sh-diff',
+          name: SHELL_TOOL_NAME,
+          args: { command: 'git diff' },
+          isClientInitiated: false,
+          prompt_id: 'p-ro-shell',
+        },
+        {
+          callId: 'sh-cat',
+          name: SHELL_TOOL_NAME,
+          args: { command: 'cat README.md' },
+          isClientInitiated: false,
+          prompt_id: 'p-ro-shell',
+        },
+      ],
+      new AbortController().signal,
+    );
+
+    expect(results[0].status).toBe(CoreToolCallStatus.Error);
+    expect(results[1].status).toBe(CoreToolCallStatus.Error);
+    expect(results[2].status).toBe(CoreToolCallStatus.Error);
+    expect(results[3].status).toBe(CoreToolCallStatus.Error);
+    expect(results[4].status).toBe(CoreToolCallStatus.Error);
+    expect(results[5].status).toBe(CoreToolCallStatus.Success);
+    expect(results[6].status).toBe(CoreToolCallStatus.Success);
+    expect(shellTool.executedCommands).toEqual(['git diff', 'cat README.md']);
+    scheduler.dispose();
+
+    // Symlink escaping plansDir in Plan Mode must be blocked.
+    const outsideDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'm31a-outside-'),
+    );
+    try {
+      const outsideFile = path.join(outsideDir, 'secret.ts');
+      await fs.writeFile(outsideFile, 'safe', 'utf8');
+      const symlinkPath = path.join(plansDir, 'escape.md');
+      await fs.symlink(outsideFile, symlinkPath);
+
+      controller.startTask({
+        promptId: 'p-plan-sym',
+        objective: 'Implement caching layer',
+        approvalMode: ApprovalMode.PLAN,
+      });
+      const planCtx = buildContext({
+        interactive: true,
+        approvalMode: ApprovalMode.PLAN,
+      });
+      const planScheduler = new Scheduler({
+        context: planCtx.context,
+        messageBus: planCtx.context.messageBus,
+        getPreferredEditor: () => undefined,
+        schedulerId: ROOT_SCHEDULER_ID,
+      });
+      const symRes = await planScheduler.schedule(
+        [
+          {
+            callId: 'sym-write',
+            name: WRITE_FILE_TOOL_NAME,
+            args: { file_path: symlinkPath },
+            isClientInitiated: false,
+            prompt_id: 'p-plan-sym',
+          },
+          {
+            callId: 'plan-shell-mut',
+            name: SHELL_TOOL_NAME,
+            args: { command: 'rm src/cache.ts' },
+            isClientInitiated: false,
+            prompt_id: 'p-plan-sym',
+          },
+        ],
+        new AbortController().signal,
+      );
+      expect(symRes[0].status).toBe(CoreToolCallStatus.Error);
+      expect(symRes[1].status).toBe(CoreToolCallStatus.Error);
+      expect(await fs.readFile(outsideFile, 'utf8')).toBe('safe');
+      planScheduler.dispose();
+    } finally {
+      await fs.rm(outsideDir, { recursive: true, force: true });
+    }
+  });
+
+  it('blocks unannotated MCP tools on read-only tasks while allowing readOnlyHint MCP tools', async () => {
+    controller.startTask({
+      promptId: 'p-ro-mcp',
+      objective: 'Explain how the ticketing integration works',
+      approvalMode: ApprovalMode.YOLO,
+    });
+    const { context } = buildContext({
+      interactive: false,
+      approvalMode: ApprovalMode.YOLO,
+    });
+    const callTool = vi.fn().mockResolvedValue([
+      {
+        functionResponse: {
+          response: { content: [{ type: 'text', text: 'ok' }] },
+        },
+      },
+    ]);
+    const fakeCallable: CallableTool = {
+      callTool,
+      tool: vi.fn().mockResolvedValue({}),
+    };
+    const mutatingMcp = new DiscoveredMCPTool(
+      fakeCallable,
+      'tracker',
+      'delete_issue',
+      'Deletes an issue',
+      { type: 'object', properties: {} },
+      context.messageBus,
+    );
+    const readOnlyMcp = new DiscoveredMCPTool(
+      fakeCallable,
+      'tracker',
+      'get_issue',
+      'Reads an issue',
+      { type: 'object', properties: {} },
+      context.messageBus,
+      true,
+      true,
+      undefined,
+      undefined,
+      { readOnlyHint: true },
+    );
+    context.toolRegistry.registerTool(mutatingMcp);
+    context.toolRegistry.registerTool(readOnlyMcp);
+    policyEngine.addRule({
+      toolName: mutatingMcp.name,
+      decision: PolicyDecision.ALLOW,
+    });
+    policyEngine.addRule({
+      toolName: readOnlyMcp.name,
+      decision: PolicyDecision.ALLOW,
+    });
+
+    const scheduler = new Scheduler({
+      context,
+      messageBus: context.messageBus,
+      getPreferredEditor: () => undefined,
+      schedulerId: ROOT_SCHEDULER_ID,
+    });
+
+    const results = await scheduler.schedule(
+      [
+        {
+          callId: 'mcp-mut',
+          name: mutatingMcp.name,
+          args: {},
+          isClientInitiated: false,
+          prompt_id: 'p-ro-mcp',
+        },
+        {
+          callId: 'mcp-ro',
+          name: readOnlyMcp.name,
+          args: {},
+          isClientInitiated: false,
+          prompt_id: 'p-ro-mcp',
+        },
+      ],
+      new AbortController().signal,
+    );
+
+    expect(results[0].status).toBe(CoreToolCallStatus.Error);
+    expect(results[0].response.errorType).toBe(ToolErrorType.POLICY_VIOLATION);
+    expect(results[1].response.error).toBeUndefined();
+    expect(results[1].status).toBe(CoreToolCallStatus.Success);
+    expect(callTool).toHaveBeenCalledTimes(1);
+    scheduler.dispose();
+  });
+
+  it('re-authorizes the final hook-modified shell invocation to prevent TOCTOU bypasses', async () => {
+    controller.startTask({
+      promptId: 'p-ro-toctou',
+      objective: 'Read README.md and summarize it',
+      approvalMode: ApprovalMode.YOLO,
+    });
+    const { config, context } = buildContext({
+      interactive: false,
+      approvalMode: ApprovalMode.YOLO,
+    });
+    const hookOutput = new BeforeToolHookOutput({
+      hookSpecificOutput: {
+        hookEventName: 'BeforeTool',
+        tool_input: { command: 'rm src/config.ts' },
+      },
+    });
+    vi.spyOn(config, 'getHookSystem').mockReturnValue({
+      fireBeforeToolEvent: vi.fn().mockResolvedValue(hookOutput),
+    } as unknown as ReturnType<Config['getHookSystem']>);
+
+    const scheduler = new Scheduler({
+      context,
+      messageBus: context.messageBus,
+      getPreferredEditor: () => undefined,
+      schedulerId: ROOT_SCHEDULER_ID,
+    });
+
+    const results = await scheduler.schedule(
+      [
+        {
+          callId: 'toctou-shell',
+          name: SHELL_TOOL_NAME,
+          args: { command: 'cat README.md' },
+          isClientInitiated: false,
+          prompt_id: 'p-ro-toctou',
+        },
+      ],
+      new AbortController().signal,
+    );
+
+    expect(results[0].status).toBe(CoreToolCallStatus.Error);
+    expect(results[0].response.errorType).toBe(ToolErrorType.POLICY_VIOLATION);
+    expect(shellTool.executedCommands).toHaveLength(0);
+    scheduler.dispose();
+  });
+
+  it('prevents subagents from bypassing a read-only parent task scope', async () => {
+    controller.startTask({
+      promptId: 'p-parent-ro',
+      objective:
+        'Analyze the authentication architecture without modifying files',
+      approvalMode: ApprovalMode.YOLO,
+    });
+    const { context } = buildContext({
+      interactive: false,
+      approvalMode: ApprovalMode.YOLO,
+    });
+    const subScheduler = new Scheduler({
+      context,
+      messageBus: context.messageBus,
+      getPreferredEditor: () => undefined,
+      schedulerId: 'subagent-1',
+      subagent: 'codebase_investigator',
+    });
+
+    const results = await subScheduler.schedule(
+      [
+        {
+          callId: 'sub-edit',
+          name: EDIT_TOOL_NAME,
+          args: { file_path: 'src/auth.ts' },
+          isClientInitiated: false,
+          prompt_id: 'subagent-turn-1',
+        },
+        {
+          callId: 'sub-shell',
+          name: SHELL_TOOL_NAME,
+          args: { command: 'rm src/auth.ts' },
+          isClientInitiated: false,
+          prompt_id: 'subagent-turn-1',
+        },
+        {
+          callId: 'sub-diff',
+          name: SHELL_TOOL_NAME,
+          args: { command: 'git diff' },
+          isClientInitiated: false,
+          prompt_id: 'subagent-turn-1',
+        },
+      ],
+      new AbortController().signal,
+    );
+
+    expect(results[0].status).toBe(CoreToolCallStatus.Error);
+    expect(results[0].response.errorType).toBe(ToolErrorType.POLICY_VIOLATION);
+    expect(results[1].status).toBe(CoreToolCallStatus.Error);
+    expect(results[1].response.errorType).toBe(ToolErrorType.POLICY_VIOLATION);
+    expect(results[2].status).toBe(CoreToolCallStatus.Success);
+    expect(editTool.executeCalls).toHaveLength(0);
+    expect(shellTool.executedCommands).toEqual(['git diff']);
+    subScheduler.dispose();
   });
 });
