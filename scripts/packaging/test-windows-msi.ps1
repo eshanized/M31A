@@ -103,25 +103,56 @@ function Assert-MsiMetadata {
   return $props
 }
 
+function Read-TextShared {
+  param([string]$Path)
+  $stream = $null
+  $reader = $null
+  try {
+    $share = [System.IO.FileShare]([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
+    $stream = [System.IO.File]::Open(
+      $Path,
+      [System.IO.FileMode]::Open,
+      [System.IO.FileAccess]::Read,
+      $share
+    )
+    $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::Unicode, $true)
+    return $reader.ReadToEnd()
+  } catch {
+    return $null
+  } finally {
+    if ($reader) { $reader.Dispose() }
+    if ($stream) { $stream.Dispose() }
+  }
+}
+
 function Invoke-MsiExec {
-  param([string]$MsiExecArgs, [string]$LogFile)
+  param(
+    [string]$MsiExecArgs,
+    [string]$LogFile,
+    [int]$TimeoutSeconds = 120
+  )
   $maxAttempts = 3
   for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
     if (Test-Path $LogFile) {
       Remove-Item -LiteralPath $LogFile -Force -ErrorAction SilentlyContinue
     }
     Write-Host "Running (attempt $attempt/$maxAttempts): msiexec.exe $MsiExecArgs /norestart"
-    $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList "$MsiExecArgs /norestart /l*v `"$LogFile`"" -PassThru
+    $startTime = Get-Date
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'msiexec.exe'
+    $psi.Arguments = "$MsiExecArgs /norestart /l*v `"$LogFile`""
+    $psi.UseShellExecute = $false
+    $proc = [System.Diagnostics.Process]::Start($psi)
     # msiexec hands off to the Windows Installer service and exits
     # immediately, so the launcher's exit code does not reflect the install
-    # result (and is unreliable under Windows PowerShell 5.1). Poll the
-    # verbose log for the service's terminal status line instead.
-    $deadline = (Get-Date).AddSeconds(180)
+    # result. Poll the verbose log via shared read for the terminal status.
+    $deadline = $startTime.AddSeconds($TimeoutSeconds)
+    $nextHeartbeat = $startTime.AddSeconds(15)
     $succeeded = $false
     $retry1618 = $false
     while ((Get-Date) -lt $deadline) {
-      if (Test-Path $LogFile) {
-        $logText = Get-Content $LogFile -Raw -ErrorAction SilentlyContinue
+      $logText = Read-TextShared -Path $LogFile
+      if ($null -ne $logText) {
         if ($logText -match 'Installation success or error status: 0\.' -or
             $logText -match 'Installation completed successfully' -or
             $logText -match 'Configuration completed successfully' -or
@@ -137,18 +168,31 @@ function Invoke-MsiExec {
           break
         }
       }
+      if ((Get-Date) -ge $nextHeartbeat) {
+        $elapsedSec = [int]((Get-Date) - $startTime).TotalSeconds
+        $sizeBytes = if (Test-Path $LogFile) {
+          $item = Get-Item -LiteralPath $LogFile -ErrorAction SilentlyContinue
+          if ($item) { $item.Length } else { 0 }
+        } else {
+          0
+        }
+        $procState = if ($proc.HasExited) { "exited($($proc.ExitCode))" } else { "running(pid=$($proc.Id))" }
+        Write-Host "  ... waiting on msiexec (${elapsedSec}s/${TimeoutSeconds}s, $procState, log=${sizeBytes}B)"
+        $nextHeartbeat = (Get-Date).AddSeconds(15)
+      }
       Start-Sleep -Milliseconds 500
     }
-    # Never wait unboundedly on msiexec.exe: if it is still alive after the
-    # deadline or after a terminal log status, kill it so CI fails fast
-    # instead of hanging until the 6-hour job timeout.
+    # Never wait unboundedly on msiexec.exe: kill launcher and tree if still alive.
     try {
-      if (-not $proc.WaitForExit(10000)) {
-        Write-Warning "msiexec.exe (PID $($proc.Id)) did not exit within 10s; terminating."
-        $proc.Kill()
+      if (-not $proc.WaitForExit(5000)) {
+        Write-Warning "msiexec.exe (PID $($proc.Id)) did not exit within 5s; terminating."
+        try { $proc.Kill($true) } catch { try { $proc.Kill() } catch {} }
+        & taskkill.exe /F /T /PID $proc.Id 2>$null | Out-Null
       }
     } catch {}
+    $elapsedTotal = [int]((Get-Date) - $startTime).TotalSeconds
     if ($succeeded) {
+      Write-Host "msiexec completed successfully in ${elapsedTotal}s."
       return
     }
     if ($retry1618 -and $attempt -lt $maxAttempts) {
@@ -156,11 +200,16 @@ function Invoke-MsiExec {
       Start-Sleep -Seconds 10
       continue
     }
-    Write-Host "=== msiexec did not succeed ($MsiExecArgs): tail of $LogFile ==="
-    if (Test-Path $LogFile) {
-      Get-Content $LogFile -Tail 80 | Write-Host
+    Write-Host "=== msiexec did not succeed after ${elapsedTotal}s ($MsiExecArgs): tail of $LogFile ==="
+    $tailText = Read-TextShared -Path $LogFile
+    if ($null -ne $tailText -and $tailText.Length -gt 0) {
+      $lines = $tailText -split "`r?`n"
+      $startIdx = [Math]::Max(0, $lines.Length - 80)
+      for ($i = $startIdx; $i -lt $lines.Length; $i++) {
+        Write-Host $lines[$i]
+      }
     } else {
-      Write-Host "(log file $LogFile was not created)"
+      Write-Host "(log file $LogFile was not created or empty)"
     }
     throw "msiexec failed: $MsiExecArgs"
   }
@@ -186,14 +235,17 @@ function Invoke-CliChecked {
   $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
   $stderrTask = $proc.StandardError.ReadToEndAsync()
   if (-not $proc.WaitForExit($TimeoutMs)) {
-    try { $proc.Kill($true) } catch {}
+    try { $proc.Kill($true) } catch { try { $proc.Kill() } catch {} }
     throw "Command timed out after ${TimeoutMs}ms: $Executable $Arguments"
   }
-  $proc.WaitForExit()
+  $drained = [System.Threading.Tasks.Task]::WaitAll(
+    [System.Threading.Tasks.Task[]]@($stdoutTask, $stderrTask),
+    5000
+  )
   return @{
     ExitCode = $proc.ExitCode
-    Stdout   = $stdoutTask.GetAwaiter().GetResult()
-    Stderr   = $stderrTask.GetAwaiter().GetResult()
+    Stdout   = if ($stdoutTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $stdoutTask.Result } else { '' }
+    Stderr   = if ($stderrTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $stderrTask.Result } else { if (-not $drained) { '(stderr stream did not close within 5s)' } else { '' } }
   }
 }
 
@@ -330,6 +382,8 @@ try {
   Write-Host "Uninstalling $MsiAbs silently..."
   Invoke-MsiExec -MsiExecArgs "/x `"$MsiAbs`" /qn" -LogFile (Join-Path $WorkLogDir 'uninstall.log')
 
+  Write-Host 'Checking uninstall cleanup (files, ARP, PATH, user config)...'
+
   if (Test-Path (Join-Path $InstallDir 'm31a.exe')) {
     throw "Uninstallation failed: $InstallDir\m31a.exe still exists."
   }
@@ -360,7 +414,9 @@ try {
     $zipExtractDir = Join-Path ([System.IO.Path]::GetTempPath()) "m31a zip test-$PID"
     New-Item -ItemType Directory -Force -Path $zipExtractDir | Out-Null
     try {
+      Write-Host "Extracting portable ZIP ($zipAbs) -> $zipExtractDir..."
       Expand-Archive -LiteralPath $zipAbs -DestinationPath $zipExtractDir -Force
+      Write-Host 'Testing portable ZIP binary...'
       $zipExe = Join-Path $zipExtractDir 'm31a.exe'
       if (-not (Test-Path $zipExe) -or -not (Test-Path (Join-Path $zipExtractDir 'worker\worker-entry.js'))) {
         throw "Portable ZIP archive missing m31a.exe or worker\worker-entry.js in $zipExtractDir"

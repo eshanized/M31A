@@ -537,6 +537,7 @@ jobs:
 
       - name: 'Integration test Windows MSI install, upgrade, and uninstall'
         if: "${{ !contains(needs.prepare.outputs.tag, '-') }}"
+        timeout-minutes: 8
         shell: 'pwsh'
         env:
           RELEASE_VERSION: '${{ needs.prepare.outputs.version }}'
