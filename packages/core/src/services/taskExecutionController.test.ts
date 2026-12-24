@@ -51,6 +51,21 @@ describe('TaskExecutionController lifecycle and progress watchdog', () => {
         "Update the docs but don't make any edits yet, just explain what needs changing",
       ),
     ).toBe('answer');
+    expect(classifyTaskIntent('How do I update the logo?')).toBe('answer');
+    expect(
+      classifyTaskIntent('How do I update the logo?\nPlease update it now.'),
+    ).toBe('implementation');
+  });
+
+  it('handles repeated whitespace and newlines in linear time without regex backtracking', () => {
+    const start = Date.now();
+    expect(classifyTaskIntent('review' + ' '.repeat(20_000) + '!')).toBe(
+      'answer',
+    );
+    expect(
+      classifyTaskIntent('how do I update' + '\n'.repeat(20_000) + 'something'),
+    ).toBe('answer');
+    expect(Date.now() - start).toBeLessThan(1000);
   });
 
   it('Test B: keeps research-only tasks strictly read-only with no edits encouraged', () => {
