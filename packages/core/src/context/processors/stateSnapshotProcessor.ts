@@ -74,10 +74,24 @@ export function createStateSnapshotProcessor(
           (s) => s.payload.type === expectedType,
         );
 
-        // Sort by newest timestamp first (we want the most accumulated snapshot)
-        const sorted = [...matchingSnapshots].sort(
-          (a, b) => b.timestamp - a.timestamp,
-        );
+        // Sort by newest timestamp first (we want the most accumulated snapshot).
+        // Break same-millisecond ties by broader coverage, then later insertion.
+        const sorted = matchingSnapshots
+          .map((snapshot, index) => ({ snapshot, index }))
+          .sort((a, b) => {
+            const aCount = Array.isArray(a.snapshot.payload.consumedIds)
+              ? a.snapshot.payload.consumedIds.length
+              : -1;
+            const bCount = Array.isArray(b.snapshot.payload.consumedIds)
+              ? b.snapshot.payload.consumedIds.length
+              : -1;
+            return (
+              b.snapshot.timestamp - a.snapshot.timestamp ||
+              bCount - aCount ||
+              b.index - a.index
+            );
+          })
+          .map(({ snapshot }) => snapshot);
 
         for (const proposed of sorted) {
           const { consumedIds, newText, timestamp } = proposed.payload;

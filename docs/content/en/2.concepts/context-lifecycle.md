@@ -115,6 +115,14 @@ into snippets. Older function responses are capped around 2 KB when collapsed,
 with a 64 KB budget for exempt retrieval history and a 256 KB history-size
 trigger for earlier collapsing.
 
+Before hitting the synchronous threshold, `ProactiveCompactionLifecycle` and
+`CompactionPrecomputer` can prepare a compaction summary in the background once
+token usage enters the pre-compaction lead window
+(`Math.max(Math.floor(thresholdTokens * 0.75), thresholdTokens - 60_000)`
+tokens). Prepared results are validated against session, model, and
+source-history fingerprints before reuse; stale, cancelled, or invalid results
+fall back to synchronous compression.
+
 `PreCompress` hooks run before compaction, so they can back up or analyze the
 conversation. Manual controls are `/compress` (aliases `/summarize` and
 `/compact`) and `/context-window`.

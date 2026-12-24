@@ -244,6 +244,59 @@ describe('StateSnapshotAsyncProcessor', () => {
     ).toBe(false);
   });
 
+  it('should select the broader draft when accumulated draft timestamps tie', async () => {
+    const env = createMockEnvironment();
+    const publishSpy = vi.spyOn(env.inbox, 'publish');
+    const worker = createStateSnapshotAsyncProcessor(
+      'StateSnapshotAsyncProcessor',
+      env,
+      { type: 'accumulate' },
+    );
+    const targets = [
+      createDummyNode('ep1', NodeType.USER_PROMPT, 50, {}, 'node-A'),
+      createDummyNode('ep1', NodeType.AGENT_THOUGHT, 60, {}, 'node-B'),
+      createDummyNode('ep2', NodeType.USER_PROMPT, 50, {}, 'node-C'),
+    ];
+    const sameTimestamp = 1_700_000_000_000;
+    const smallerDraft: InboxMessage = {
+      id: 'draft-small',
+      topic: 'PROPOSED_SNAPSHOT',
+      timestamp: sameTimestamp,
+      payload: {
+        consumedIds: ['node-A'],
+        newText:
+          '{"active_tasks":[],"discovered_facts":["small"],"constraints_and_preferences":[],"recent_arc":[]}',
+        type: 'accumulate',
+      },
+    };
+    const largerDraft: InboxMessage = {
+      id: 'draft-large',
+      topic: 'PROPOSED_SNAPSHOT',
+      timestamp: sameTimestamp,
+      payload: {
+        consumedIds: ['node-A', 'node-B'],
+        newText:
+          '{"active_tasks":[],"discovered_facts":["large"],"constraints_and_preferences":[],"recent_arc":[]}',
+        type: 'accumulate',
+        supersedesDraftIds: ['draft-small'],
+      },
+    };
+    const args = createMockProcessArgs(targets, targets, [
+      smallerDraft,
+      largerDraft,
+    ]);
+
+    await worker.process(args);
+
+    expect(publishSpy).toHaveBeenCalledWith(
+      'PROPOSED_SNAPSHOT',
+      expect.objectContaining({
+        consumedIds: ['node-A', 'node-B', 'node-C'],
+        supersedesDraftIds: ['draft-small', 'draft-large'],
+      }),
+    );
+  });
+
   it('should ignore empty targets', async () => {
     const env = createMockEnvironment();
     const publishSpy = vi.spyOn(env.inbox, 'publish');

@@ -119,6 +119,83 @@ describe('StateSnapshotProcessor', () => {
     ).toBe(true);
   });
 
+  it('should prefer broader coverage when PROPOSED_SNAPSHOT timestamps tie', async () => {
+    const env = createMockEnvironment();
+    const processor = createStateSnapshotProcessor('Snapshot', env, {
+      target: 'max',
+    });
+
+    const nodeA = createDummyNode(
+      'ep1',
+      NodeType.USER_PROMPT,
+      50,
+      {},
+      'node-A',
+    );
+    const nodeB = createDummyNode(
+      'ep1',
+      NodeType.AGENT_THOUGHT,
+      60,
+      {},
+      'node-B',
+    );
+    const nodeC = createDummyNode(
+      'ep2',
+      NodeType.USER_PROMPT,
+      50,
+      {},
+      'node-C',
+    );
+    const sameTimestamp = 1_700_000_000_000;
+    const messages = [
+      {
+        id: 'smaller-draft',
+        topic: 'PROPOSED_SNAPSHOT',
+        timestamp: sameTimestamp,
+        payload: {
+          consumedIds: ['node-A'],
+          newText:
+            '{"active_tasks":[],"discovered_facts":["partial"],"constraints_and_preferences":[],"recent_arc":[]}',
+          type: 'accumulate',
+        },
+      },
+      {
+        id: 'larger-draft',
+        topic: 'PROPOSED_SNAPSHOT',
+        timestamp: sameTimestamp,
+        payload: {
+          consumedIds: ['node-A', 'node-B'],
+          newText:
+            '{"active_tasks":[],"discovered_facts":["full"],"constraints_and_preferences":[],"recent_arc":[]}',
+          type: 'accumulate',
+          supersedesDraftIds: ['smaller-draft'],
+        },
+      },
+    ];
+
+    const processArgs = createMockProcessArgs(
+      [nodeA, nodeB, nodeC],
+      [],
+      messages,
+    );
+    const result = await processor.process(processArgs);
+
+    expect(result.length).toBe(2);
+    expect(result[0].type).toBe(NodeType.SNAPSHOT);
+    expect(result[0].abstractsIds).toEqual(['node-A', 'node-B']);
+    expect(result[1].id).toBe('node-C');
+    expect(
+      (processArgs.inbox as InboxSnapshotImpl)
+        .getConsumedIds()
+        .has('larger-draft'),
+    ).toBe(true);
+    expect(
+      (processArgs.inbox as InboxSnapshotImpl)
+        .getConsumedIds()
+        .has('smaller-draft'),
+    ).toBe(true);
+  });
+
   it('should reject a snapshot whose source IDs are not contiguous in the graph', async () => {
     const env = createMockEnvironment();
     const processor = createStateSnapshotProcessor(

@@ -64,10 +64,23 @@ export function createStateSnapshotAsyncProcessor(
           );
 
           if (accumulateSnapshots.length > 0) {
-            // Sort to find the most recent
-            const latest = [...accumulateSnapshots].sort(
-              (a, b) => b.timestamp - a.timestamp,
-            )[0];
+            // Sort to find the most recent draft; break same-millisecond ties
+            // by broader coverage, then later insertion order.
+            const latest = accumulateSnapshots
+              .map((snapshot, index) => ({ snapshot, index }))
+              .sort((a, b) => {
+                const aCount = Array.isArray(a.snapshot.payload.consumedIds)
+                  ? a.snapshot.payload.consumedIds.length
+                  : -1;
+                const bCount = Array.isArray(b.snapshot.payload.consumedIds)
+                  ? b.snapshot.payload.consumedIds.length
+                  : -1;
+                return (
+                  b.snapshot.timestamp - a.snapshot.timestamp ||
+                  bCount - aCount ||
+                  b.index - a.index
+                );
+              })[0].snapshot;
 
             const targetIds = targets.map((node) => node.id);
             const draftConsumedIds = latest.payload.consumedIds;
