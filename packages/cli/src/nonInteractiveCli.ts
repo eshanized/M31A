@@ -360,6 +360,9 @@ export async function runNonInteractive(
         }
         const toolCallRequests: ToolCallRequestInfo[] = [];
 
+        if (turnCount === 1 && input.trim()) {
+          m31aClient.setPendingAuthoritativeUserRequest?.(prompt_id, input);
+        }
         const responseStream = m31aClient.sendMessageStream(
           currentMessages[0]?.parts || [],
           abortController.signal,

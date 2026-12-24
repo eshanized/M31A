@@ -2328,6 +2328,12 @@ export const useM31aStream = (
             setInitError(null);
 
             try {
+              if (typeof query === 'string' && query.trim()) {
+                m31aClient.setPendingAuthoritativeUserRequest?.(
+                  prompt_id!,
+                  query,
+                );
+              }
               const stream = m31aClient.sendMessageStream(
                 queryToSend,
                 abortSignal,

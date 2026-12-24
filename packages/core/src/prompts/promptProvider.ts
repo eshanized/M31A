@@ -50,7 +50,7 @@ export class PromptProvider {
     userMemory?: string | HierarchicalMemory,
     interactiveOverride?: boolean,
     topicUpdateNarrationOverride?: boolean,
-    promptOptions?: { taskText?: string },
+    promptOptions?: { taskText?: string; taskStateSummary?: string },
   ): string {
     const systemMdResolution = resolvePathFromEnv(
       process.env['M31A_SYSTEM_MD'],
@@ -136,7 +136,11 @@ export class PromptProvider {
         toolCallingCapability,
         askUserAvailable: toolCallingCapability !== 'unsupported',
       },
-      runtimeContext: this.buildRuntimeContext(userMemory, projectProfile),
+      runtimeContext: this.buildRuntimeContext(
+        userMemory,
+        projectProfile,
+        promptOptions?.taskStateSummary,
+      ),
       preamble: this.withSection('preamble', () => ({
         interactive: interactiveMode,
         approvalMode,
@@ -311,14 +315,28 @@ export class PromptProvider {
   private buildRuntimeContext(
     userMemory?: string | HierarchicalMemory,
     projectProfile?: ProjectProfile,
+    taskStateSummary?: string,
   ): PromptContextSection[] {
     const profileSections = this.buildProjectProfileSection(projectProfile);
-    if (!userMemory) return profileSections;
+    const taskSections: PromptContextSection[] = taskStateSummary?.trim()
+      ? [
+          {
+            id: 'task-execution-state',
+            trust: 'task',
+            source: 'task-execution-controller',
+            scope: 'active-task',
+            authoritative: true,
+            content: taskStateSummary.trim(),
+          },
+        ]
+      : [];
+    const baseSections = [...taskSections, ...profileSections];
+    if (!userMemory) return baseSections;
     if (typeof userMemory === 'string') {
       const content = userMemory.trim();
       return content
         ? [
-            ...profileSections,
+            ...baseSections,
             {
               id: 'workspace-context',
               trust: 'project',
@@ -328,10 +346,10 @@ export class PromptProvider {
               content,
             },
           ]
-        : profileSections;
+        : baseSections;
     }
 
-    const sections: PromptContextSection[] = [...profileSections];
+    const sections: PromptContextSection[] = [...baseSections];
     const add = (
       id: string,
       trust: PromptContextSection['trust'],

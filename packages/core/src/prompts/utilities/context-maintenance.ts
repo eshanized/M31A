@@ -26,6 +26,7 @@ Preserve:
 - Current file-system state
 - Relevant tool results and errors
 - Completed, active, and unresolved tasks
+- Active \`<task_execution_state>\` block verbatim (objective, intent, phase, authorized write scope, discovered/modified files, unresolved questions, verification results, and next action)
 - Chronological summary
 
 Do not mark a task complete or abandoned unless the transcript contains explicit completion

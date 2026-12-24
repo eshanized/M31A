@@ -3298,4 +3298,27 @@ describe('extractLatestUserText (#192)', () => {
     ]);
     expect(result).toHaveLength(4000);
   });
+
+  it('extracts the user implementation directive even after a >4000 char attached skill', () => {
+    const longSkill = 'EXTERNAL_SKILL_GUIDE '.repeat(300); // > 6,000 chars
+    const directive =
+      'We have not updated the information and logo according to https://github.com/eshanized/M31A, you update the information and logo on the website.';
+    const result = extractLatestUserText([
+      {
+        role: 'user',
+        parts: [
+          {
+            text: `<system_note>Attached skill: external-guide</system_note>`,
+          },
+          {
+            text: `<activated_skill name="external-guide">\n<instructions>${longSkill}</instructions>\n</activated_skill>`,
+          },
+          {
+            text: `<user_request>\n${directive}\n</user_request>`,
+          },
+        ],
+      },
+    ]);
+    expect(result).toBe(directive);
+  });
 });

@@ -867,6 +867,21 @@ describe('LoopDetectionService', () => {
       expect(service.addAndCheck(otherEvent).count).toBe(0);
       expect(service.addAndCheck(otherEvent).count).toBe(0);
     });
+
+    it('should not advance LLM turn counter while a tool call is actively executing (Test J)', async () => {
+      service.reset('prompt-long-build', 'Run full build and test suite');
+      service.markToolCallActive('shell__1');
+      expect(service.hasActiveToolCalls()).toBe(true);
+
+      const signal = new AbortController().signal;
+      for (let i = 0; i < 40; i++) {
+        const res = await service.turnStarted(signal);
+        expect(res.count).toBe(0);
+      }
+
+      service.markToolCallCompleted('shell__1');
+      expect(service.hasActiveToolCalls()).toBe(false);
+    });
   });
 });
 

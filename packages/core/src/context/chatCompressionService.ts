@@ -21,6 +21,10 @@ import {
 } from '../utils/tokenCalculation.js';
 import { PreCompressTrigger } from '../hooks/types.js';
 import { appendClarificationPreservation } from '../prompts/clarification.js';
+import {
+  appendTaskStatePreservation,
+  extractLatestTaskStateBlockFromHistory,
+} from '../services/taskExecutionController.js';
 
 /**
  * Default threshold for compression token count as a fraction of the model's
@@ -1150,9 +1154,13 @@ export class ChatCompressionService {
       !isValidStateSnapshot(verifiedSummary)
         ? summary
         : verifiedSummary;
-    const finalSummary = appendClarificationPreservation(
+    const withClarification = appendClarificationPreservation(
       selectedSummary,
       curatedHistory,
+    );
+    const finalSummary = appendTaskStatePreservation(
+      withClarification,
+      extractLatestTaskStateBlockFromHistory(curatedHistory),
     );
 
     return { selectedSummary, finalSummary, summaryMs, verificationMs };

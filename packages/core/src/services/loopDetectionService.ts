@@ -99,6 +99,7 @@ export class LoopDetectionService {
 
   // Tool call tracking
   private toolCallHistory: string[] = [];
+  private activeToolCalls = new Set<string>();
 
   // Content streaming tracking
   private streamContentHistory = '';
@@ -210,6 +211,28 @@ export class LoopDetectionService {
   }
 
   /**
+   * Marks a tool call as currently executing (e.g., long-running shell command,
+   * build, test suite, or user approval wait). Prevents false stall alarms.
+   */
+  markToolCallActive(callId: string): void {
+    this.activeToolCalls.add(callId);
+  }
+
+  /**
+   * Marks an executing tool call as finished.
+   */
+  markToolCallCompleted(callId: string): void {
+    this.activeToolCalls.delete(callId);
+  }
+
+  /**
+   * Returns true if one or more tool calls are actively executing.
+   */
+  hasActiveToolCalls(): boolean {
+    return this.activeToolCalls.size > 0;
+  }
+
+  /**
    * Signals the start of a new turn in the conversation.
    *
    * This method increments the turn counter and, if specific conditions are met,
@@ -232,6 +255,11 @@ export class LoopDetectionService {
         type: this.lastLoopType,
         detail: this.lastLoopDetail,
       };
+    }
+
+    // Never flag legitimate long-running builds, tests, or active executions.
+    if (this.activeToolCalls.size > 0) {
+      return { count: 0 };
     }
 
     this.turnsInCurrentPrompt++;
@@ -725,6 +753,7 @@ export class LoopDetectionService {
 
   private resetToolCallCount(): void {
     this.toolCallHistory = [];
+    this.activeToolCalls.clear();
   }
 
   private resetContentTracking(resetHistory = true): void {

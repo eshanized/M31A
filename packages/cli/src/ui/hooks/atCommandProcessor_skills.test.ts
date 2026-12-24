@@ -17,6 +17,8 @@ import {
   TrustLevel,
   WorkspaceContext,
   ACTIVATE_SKILL_TOOL_NAME,
+  classifyTaskIntent,
+  extractUserIntentText,
   resetTrustedFoldersForTesting,
 } from '@m31a/core';
 import { handleAtCommand, checkPermissions } from './atCommandProcessor.js';
@@ -772,5 +774,60 @@ describe('atCommandProcessor multi-skill support', () => {
     expect(
       (trustedRes.processedQuery as unknown[]).map(partToText).join('\n'),
     ).toContain('<activated_skill name="agent-ci">');
+  });
+
+  it('Test A: wraps user request separately after a >4000 char external skill so intent classifies as implementation', async () => {
+    const longSkillBody = 'EXTERNAL_METHODOLOGY_GUIDANCE '.repeat(250); // > 7,500 chars
+    expect(longSkillBody.length).toBeGreaterThan(4000);
+
+    const longSkillDir = path.join(userSkillsDir, 'long-external');
+    await fs.mkdir(longSkillDir, { recursive: true });
+    await fs.writeFile(
+      path.join(longSkillDir, 'SKILL.md'),
+      `---\nname: long-external\ndescription: Long external methodology\n---\n${longSkillBody}`,
+    );
+    skillManager.addSkills([
+      {
+        name: 'long-external',
+        description: 'Long external methodology',
+        location: path.join(longSkillDir, 'SKILL.md'),
+        body: longSkillBody,
+        isBuiltin: false,
+      },
+    ]);
+
+    const directive =
+      'We have not updated the information and logo according to https://github.com/eshanized/M31A, you update the information and logo on the website.';
+    const res = await handleAtCommand({
+      query: `@long-external ${directive}`,
+      config: createConfig(),
+      addItem,
+      onDebugMessage,
+      messageId: 17,
+      signal: new AbortController().signal,
+      confirmSkillActivations: vi.fn().mockResolvedValue({
+        approved: true,
+        decisions: [
+          {
+            skillName: 'long-external',
+            outcome: ToolConfirmationOutcome.ProceedOnce,
+          },
+        ],
+      }),
+    });
+
+    expect(res.error).toBeUndefined();
+    expect(Array.isArray(res.processedQuery)).toBe(true);
+    const parts = res.processedQuery as Array<{ text?: string }>;
+    const joined = parts.map(partToText).join('\n');
+
+    // Full skill instructions remain present in model context.
+    expect(joined).toContain('EXTERNAL_METHODOLOGY_GUIDANCE');
+    expect(joined).toContain('<activated_skill name="long-external">');
+    // Original user directive is explicitly wrapped and extractable.
+    expect(joined).toContain('<user_request>');
+    const extracted = extractUserIntentText(parts);
+    expect(extracted).toBe(`@long-external ${directive}`);
+    expect(classifyTaskIntent(extracted!)).toBe('implementation');
   });
 });

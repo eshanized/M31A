@@ -254,7 +254,7 @@ describe('Core System Prompt (prompts.ts)', () => {
     expect(prompt).toContain('Distinguish between **Directives**');
     expect(prompt).toContain('and **Inquiries**');
     expect(prompt).toContain(
-      'Assume all requests are Inquiries unless they contain an explicit instruction to perform a task.',
+      'perform bounded reconnaissance proportional to the task and proceed directly to implementation and verification',
     );
     expect(prompt).toMatchSnapshot();
   });
@@ -427,14 +427,14 @@ describe('Core System Prompt (prompts.ts)', () => {
       const prompt = getCoreSystemPrompt(testConfig);
       if (expectCodebaseInvestigator) {
         expect(prompt).toContain(
-          `Utilize specialized sub-agents (e.g., \`codebase_investigator\`) as the primary mechanism for initial discovery`,
+          'Reserve `codebase_investigator` for **uncertain multi-subsystem exploration or broad architectural mapping** with a bounded objective.',
         );
         expect(prompt).not.toContain(
           'Use `grep_search` and `glob` search tools with a scope proportionate',
         );
       } else {
         expect(prompt).not.toContain(
-          `Utilize specialized sub-agents (e.g., \`codebase_investigator\`) as the primary mechanism for initial discovery`,
+          'Reserve `codebase_investigator` for **uncertain multi-subsystem exploration or broad architectural mapping** with a bounded objective.',
         );
         expect(prompt).toContain(
           'Use `grep_search` and `glob` search tools with a scope proportionate to the task',

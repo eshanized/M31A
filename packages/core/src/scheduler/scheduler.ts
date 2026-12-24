@@ -19,6 +19,7 @@ import {
   type ScheduledToolCall,
 } from './types.js';
 import { ToolErrorType } from '../tools/tool-error.js';
+import { DiscoveredMCPTool } from '../tools/mcp-tool.js';
 import {
   ACTIVATE_SKILL_TOOL_NAME,
   UPDATE_TOPIC_TOOL_NAME,
@@ -821,6 +822,54 @@ export class Scheduler {
           ),
         );
         return;
+      }
+
+      // Enforce capability-aware task authorization as the intersection with
+      // runtime approval mode on the FINAL effective invocation (after hooks)
+      // BEFORE user confirmation or execution. When the policy decision is
+      // ASK_USER, the user is about to make an explicit per-operation
+      // decision, so external operations are allowed to reach that prompt
+      // (Plan Mode still blocks in the controller); execution only proceeds
+      // if the user actually confirms. Policy-ALLOW external operations get
+      // no such pass and remain subject to task-level authorization.
+      const taskController =
+        this.context.m31aClient?.getTaskExecutionController?.() ??
+        this.config.getM31aClient?.()?.getTaskExecutionController?.();
+      if (taskController) {
+        const checkAuth =
+          taskController.checkToolAuthorization?.bind(taskController) ??
+          taskController.checkWriteAuthorization?.bind(taskController);
+        if (checkAuth) {
+          const authResult = checkAuth(
+            toolCall.request.name,
+            toolCall.request.args,
+            {
+              promptId: toolCall.request.prompt_id,
+              approvalMode: this.config.getApprovalMode?.(),
+              plansDir: this.config.storage?.getPlansDir?.(),
+              projectRoot: this.config.getProjectRoot?.(),
+              toolKind: toolCall.tool.kind,
+              toolAnnotations: toolCall.tool.toolAnnotations,
+              isMcpTool: toolCall.tool instanceof DiscoveredMCPTool,
+              isDiscoveredTool: toolCall.tool.isDiscoveredTool,
+              trustedReadOnly:
+                toolCall.tool.toolAnnotations?.['trustedReadOnly'] === true,
+              externalOperationAuthorized: decision === PolicyDecision.ASK_USER,
+            },
+          );
+          if (!authResult.allowed) {
+            this.state.updateStatus(
+              callId,
+              CoreToolCallStatus.Error,
+              createErrorResponse(
+                toolCall.request,
+                new Error(authResult.reason),
+                ToolErrorType.POLICY_VIOLATION,
+              ),
+            );
+            return;
+          }
+        }
       }
 
       // User Confirmation Loop
