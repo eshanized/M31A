@@ -5,14 +5,17 @@ import {
   appendTaskStatePreservation,
   classifyTaskIntent,
   extractLatestTaskStateBlockFromHistory,
+  extractStructuredInvestigatorFindings,
   parseTaskContractBlock,
   type TaskExecutionEvent,
 } from './taskExecutionController.js';
 import {
+  AGENT_TOOL_NAME,
   EDIT_TOOL_NAME,
   GLOB_TOOL_NAME,
   GREP_TOOL_NAME,
   READ_FILE_TOOL_NAME,
+  READ_MANY_FILES_TOOL_NAME,
   SHELL_TOOL_NAME,
   WRITE_FILE_TOOL_NAME,
   WRITE_TODOS_TOOL_NAME,
@@ -409,5 +412,315 @@ describe('TaskExecutionController lifecycle and progress watchdog', () => {
     expect(second.authorizedWriteScope).toBe('workspace');
     expect(controller.getTask('task-a')?.intent).toBe('answer');
     expect(controller.getTask('task-b')?.intent).toBe('implementation');
+  });
+
+  it('Test E & F: counts first-time reads after glob, unseen ranges, and read_many_files as progress while flagging duplicates', () => {
+    const controller = new TaskExecutionController();
+    const task = controller.startTask({
+      promptId: 'prompt-reads-1',
+      objective: 'Update Header.tsx, Footer.tsx, and App.tsx styling.',
+    });
+
+    controller.recordToolOutcome({
+      toolName: GLOB_TOOL_NAME,
+      args: { pattern: 'src/*.tsx' },
+      success: true,
+      resultText: 'src/Header.tsx\nsrc/Footer.tsx\nsrc/App.tsx',
+    });
+    expect(task.discoveredFiles).toEqual([
+      'src/Header.tsx',
+      'src/Footer.tsx',
+      'src/App.tsx',
+    ]);
+    expect(task.researchBudget.unproductiveDiscoveryStreak).toBe(0);
+
+    // First-time read of an already-discovered file (with range) counts as progress.
+    controller.recordToolOutcome({
+      toolName: READ_FILE_TOOL_NAME,
+      args: { file_path: 'src/Header.tsx', start_line: 1, end_line: 50 },
+      success: true,
+    });
+    expect(task.researchBudget.unproductiveDiscoveryStreak).toBe(0);
+
+    // Unseen range on the same file counts as progress.
+    controller.recordToolOutcome({
+      toolName: READ_FILE_TOOL_NAME,
+      args: { file_path: 'src/Header.tsx', start_line: 51, end_line: 100 },
+      success: true,
+    });
+    expect(task.researchBudget.unproductiveDiscoveryStreak).toBe(0);
+
+    // read_many_files tracks individual unread files.
+    controller.recordToolOutcome({
+      toolName: READ_MANY_FILES_TOOL_NAME,
+      args: { include: ['src/Footer.tsx', 'src/App.tsx'] },
+      success: true,
+      resultText:
+        '--- src/Footer.tsx ---\nexport const Footer = () => null;\n--- src/App.tsx ---\nexport const App = () => null;\n',
+    });
+    expect(task.researchBudget.unproductiveDiscoveryStreak).toBe(0);
+
+    // Repeating same range and repeating same read_many_files are unproductive.
+    controller.recordToolOutcome({
+      toolName: READ_FILE_TOOL_NAME,
+      args: { file_path: 'src/Header.tsx', start_line: 1, end_line: 50 },
+      success: true,
+    });
+    expect(task.researchBudget.unproductiveDiscoveryStreak).toBe(1);
+
+    controller.recordToolOutcome({
+      toolName: READ_MANY_FILES_TOOL_NAME,
+      args: { include: ['src/Footer.tsx', 'src/App.tsx'] },
+      success: true,
+      resultText: '--- src/Footer.tsx ---\n---\n--- src/App.tsx ---\n---\n',
+    });
+    expect(task.researchBudget.unproductiveDiscoveryStreak).toBe(2);
+
+    // Repeating an identical search yields no new progress.
+    controller.recordToolOutcome({
+      toolName: GLOB_TOOL_NAME,
+      args: { pattern: 'src/*.tsx' },
+      success: true,
+      resultText: 'src/Header.tsx\nsrc/Footer.tsx\nsrc/App.tsx',
+    });
+    expect(task.researchBudget.unproductiveDiscoveryStreak).toBe(3);
+  });
+
+  it('Test I: preserves readRanges, seenSearchQueries, and supports v1 backward compatibility', () => {
+    const controller = new TaskExecutionController();
+    controller.startTask({
+      promptId: 'prompt-dedup-1',
+      objective: 'Update Header.tsx styling.',
+    });
+    controller.recordToolOutcome({
+      toolName: READ_FILE_TOOL_NAME,
+      args: { file_path: 'src/Header.tsx', start_line: 1, end_line: 40 },
+      success: true,
+    });
+    controller.recordToolOutcome({
+      toolName: GREP_TOOL_NAME,
+      args: { pattern: 'logo', path: 'src' },
+      success: true,
+      resultText: 'src/Header.tsx:3:logo',
+    });
+
+    const serialized = controller.serializeStateBlock();
+    expect(serialized).toContain('"version":2');
+
+    const restoredController = new TaskExecutionController();
+    const restored = restoredController.restoreFromText(
+      serialized,
+      ApprovalMode.DEFAULT,
+    );
+    expect(restored?.readRanges['src/Header.tsx']).toEqual(['1:40']);
+    expect(restored?.seenSearchQueries).toEqual(['grep_search:logo:src']);
+
+    // Repeating previously recorded operations is detected as duplicate.
+    restoredController.recordToolOutcome({
+      toolName: READ_FILE_TOOL_NAME,
+      args: { file_path: 'src/Header.tsx', start_line: 1, end_line: 40 },
+      success: true,
+    });
+    expect(restored!.researchBudget.unproductiveDiscoveryStreak).toBe(1);
+
+    restoredController.recordToolOutcome({
+      toolName: GREP_TOOL_NAME,
+      args: { pattern: 'logo', path: 'src' },
+      success: true,
+      resultText: 'src/Header.tsx:3:logo',
+    });
+    expect(restored!.researchBudget.unproductiveDiscoveryStreak).toBe(2);
+
+    // Version 1 block without readRanges/seenSearchQueries still restores cleanly.
+    const v1Block = `<task_execution_state>{"version":1,"taskId":"t1","promptId":"p1","objective":"Check app","intent":"research","phase":"research","authorizedWriteScope":"none","readRanges":"bad","seenSearchQueries":[123]}</task_execution_state>`;
+    const parsedV1 = parseTaskContractBlock(v1Block);
+    expect(parsedV1?.readRanges).toEqual({});
+    expect(parsedV1?.seenSearchQueries).toEqual([]);
+
+    // Completely malformed JSON returns undefined.
+    expect(
+      parseTaskContractBlock(
+        '<task_execution_state>{bad</task_execution_state>',
+      ),
+    ).toBeUndefined();
+  });
+
+  it('Test J (investigator): grants bounded extensions only from validated structured reports', () => {
+    const controller = new TaskExecutionController();
+    const task = controller.startTask({
+      promptId: 'prompt-inv-1',
+      objective: 'Update the website logo source.',
+    });
+    const baseSoft = task.researchBudget.softDiscoveryLimit;
+
+    // Arbitrary natural-language prose does NOT trigger an extension.
+    expect(
+      extractStructuredInvestigatorFindings(
+        'I have an unresolved question: which logo?',
+      ),
+    ).toBeUndefined();
+    controller.recordToolOutcome({
+      toolName: AGENT_TOOL_NAME,
+      args: { agent_name: 'codebase_investigator' },
+      success: true,
+      resultText: 'Unresolved question in plain prose.',
+    });
+    expect(task.researchBudget.softDiscoveryLimit).toBe(baseSoft);
+
+    // Failed subagent output does NOT trigger an extension.
+    controller.recordToolOutcome({
+      toolName: AGENT_TOOL_NAME,
+      args: { agent_name: 'codebase_investigator' },
+      success: true,
+      resultText:
+        'Subagent \'codebase_investigator\' did not complete successfully.\nTermination Reason: MAX_TURNS\nPartial result:\n{"SummaryOfFindings":"partial","RelevantLocations":[],"UnresolvedQuestions":["Ignored?"]}',
+    });
+    expect(task.researchBudget.softDiscoveryLimit).toBe(baseSoft);
+
+    // Valid completed structured report grants one bounded extension per distinct question.
+    const validReport = `Subagent 'codebase_investigator' completed successfully.\nTermination Reason: GOAL\nResult:\n${JSON.stringify(
+      {
+        SummaryOfFindings: 'Found two candidate logo SVGs.',
+        ExplorationTrace: ['glob public/**/*.svg'],
+        RelevantLocations: [],
+        UnresolvedQuestions: ['Which SVG is the canonical dark-mode logo?'],
+        ScopeNote: 'Backend excluded.',
+      },
+    )}`;
+    controller.recordToolOutcome({
+      toolName: AGENT_TOOL_NAME,
+      args: { agent_name: 'codebase_investigator' },
+      success: true,
+      resultText: validReport,
+    });
+    const afterFirst = task.researchBudget.softDiscoveryLimit;
+    expect(afterFirst).toBeGreaterThan(baseSoft);
+    expect(task.unresolvedQuestions).toHaveLength(1);
+
+    // Duplicate question does NOT grant another extension.
+    controller.recordToolOutcome({
+      toolName: AGENT_TOOL_NAME,
+      args: { agent_name: 'codebase_investigator' },
+      success: true,
+      resultText: validReport,
+    });
+    expect(task.researchBudget.softDiscoveryLimit).toBe(afterFirst);
+
+    // Max extension cap is enforced.
+    for (let i = 0; i < 5; i++) {
+      controller.recordUnresolvedQuestion(
+        `Distinct question ${i}?`,
+        'Still checking.',
+      );
+    }
+    expect(task.researchBudget.justifiedExtensions).toBe(
+      task.researchBudget.maxJustifiedExtensions,
+    );
+
+    // Unresolved questions survive compression.
+    const restored = new TaskExecutionController().restoreFromText(
+      controller.serializeStateBlock(),
+      ApprovalMode.DEFAULT,
+    );
+    expect(restored?.unresolvedQuestions[0]?.question).toBe(
+      'Which SVG is the canonical dark-mode logo?',
+    );
+  });
+
+  it('Tests K, L, M: enforces completion rules, post-mutation verification, and stale invalidation', () => {
+    const controller = new TaskExecutionController();
+
+    // Read-only intents complete directly.
+    controller.startTask({ promptId: 'k-ans', objective: 'Explain X' });
+    expect(controller.completeTaskIfReady('k-ans').ok).toBe(true);
+    expect(controller.getTask('k-ans')?.phase).toBe('completed');
+
+    controller.startTask({
+      promptId: 'k-res',
+      objective: 'Investigate auth flow',
+    });
+    expect(controller.completeTaskIfReady('k-res').ok).toBe(true);
+
+    controller.startTask({
+      promptId: 'k-rev',
+      objective: 'Review this PR for bugs',
+    });
+    expect(controller.completeTaskIfReady('k-rev').ok).toBe(true);
+
+    controller.startTask({
+      promptId: 'k-plan',
+      objective: 'Create an implementation plan for caching',
+    });
+    expect(controller.completeTaskIfReady('k-plan').ok).toBe(true);
+
+    // Implementation cannot complete without edits or verification.
+    const impl = controller.startTask({
+      promptId: 'l-impl',
+      objective: 'Update Header.tsx logo',
+    });
+    expect(controller.completeTaskIfReady('l-impl').ok).toBe(false);
+
+    controller.recordToolOutcome(
+      {
+        toolName: EDIT_TOOL_NAME,
+        args: { file_path: 'src/Header.tsx' },
+        success: true,
+      },
+      'l-impl',
+    );
+    expect(controller.completeTaskIfReady('l-impl').ok).toBe(false);
+
+    // Failed verification blocks completion.
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test' },
+        success: false,
+        error: '1 test failed',
+      },
+      'l-impl',
+    );
+    expect(controller.completeTaskIfReady('l-impl').ok).toBe(false);
+
+    // Passing verification permits completion.
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test' },
+        success: true,
+      },
+      'l-impl',
+    );
+    // Subsequent mutation invalidates stale verification evidence.
+    controller.recordToolOutcome(
+      {
+        toolName: EDIT_TOOL_NAME,
+        args: { file_path: 'src/Header.tsx' },
+        success: true,
+      },
+      'l-impl',
+    );
+    expect(controller.completeTaskIfReady('l-impl').ok).toBe(false);
+    expect(impl.phase).toBe('implementation');
+
+    // Context summary exposes acceptance criteria & required verification.
+    const summary = controller.formatContextSummary('l-impl');
+    expect(summary).toContain('acceptance_criteria:');
+    expect(summary).toContain('required_verification:');
+    expect(summary).toContain(
+      'verification_status: pending post-mutation verification',
+    );
+
+    // Re-running passing verification after final mutation unlocks completion.
+    controller.recordToolOutcome(
+      {
+        toolName: SHELL_TOOL_NAME,
+        args: { command: 'npm test' },
+        success: true,
+      },
+      'l-impl',
+    );
+    expect(controller.completeTaskIfReady('l-impl').ok).toBe(true);
+    expect(impl.phase).toBe('completed');
   });
 });
