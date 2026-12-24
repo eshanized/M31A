@@ -45,6 +45,7 @@ import {
 import {
   extractLatestUserIntentFromContents,
   extractUserIntentText,
+  tagPartSource,
 } from '../prompts/user-request.js';
 import { ApprovalMode } from '../policy/types.js';
 import {
@@ -159,6 +160,7 @@ export class M31aClient {
 
   private readonly loopDetector: LoopDetectionService;
   private readonly taskController: TaskExecutionController;
+  private readonly pendingAuthoritativeRequests = new Map<string, string>();
   private readonly compressionService: ChatCompressionService;
   private readonly compactionLifecycle: ProactiveCompactionLifecycle;
   private readonly agentHistoryProvider: AgentHistoryProvider;
@@ -508,6 +510,18 @@ export class M31aClient {
 
   getTaskExecutionController(): TaskExecutionController {
     return this.taskController;
+  }
+
+  /**
+   * Registers the original user-authored request text for `promptId` before
+   * `@` command expansion or hook context injection. Consumed once when the
+   * prompt starts, ensuring untrusted context can never hijack task intent.
+   */
+  setPendingAuthoritativeUserRequest(promptId: string, text: string): void {
+    const trimmed = text.trim();
+    if (trimmed) {
+      this.pendingAuthoritativeRequests.set(promptId, trimmed);
+    }
   }
 
   /**
@@ -1092,6 +1106,13 @@ export class M31aClient {
           return turn;
         }
       }
+      // Final response delivered with no outstanding tool calls: transition
+      // the task to 'completed' when lifecycle completion rules are satisfied.
+      const completionResult =
+        this.taskController.completeTaskIfReady(prompt_id);
+      if (completionResult.ok) {
+        this.updateSystemInstruction();
+      }
     }
     return turn;
   }
@@ -1103,6 +1124,7 @@ export class M31aClient {
     turns: number = MAX_TURNS,
     displayContent?: PartListUnion,
     stopHookActive: boolean = false,
+    options?: { authoritativeUserRequest?: string },
   ): AsyncGenerator<ServerM31aStreamEvent, Turn> {
     this.config.resetTurn();
 
@@ -1111,7 +1133,12 @@ export class M31aClient {
 
     const isNewPrompt = this.lastPromptId !== prompt_id;
     if (isNewPrompt) {
-      const authoritativeIntent = extractUserIntentText(request);
+      const pendingExplicit = this.pendingAuthoritativeRequests.get(prompt_id);
+      this.pendingAuthoritativeRequests.delete(prompt_id);
+      const explicitUserText =
+        options?.authoritativeUserRequest?.trim() || pendingExplicit;
+      const authoritativeIntent =
+        explicitUserText || extractUserIntentText(request);
       const fallbackText = partListUnionToString(request);
       const effectiveObjective = authoritativeIntent ?? fallbackText;
       this.loopDetector.reset(prompt_id, effectiveObjective);
@@ -1155,7 +1182,10 @@ export class M31aClient {
             const requestArray = Array.isArray(request) ? request : [request];
             request = [
               ...requestArray,
-              { text: `<hook_context>${additionalContext}</hook_context>` },
+              tagPartSource(
+                { text: `<hook_context>${additionalContext}</hook_context>` },
+                'hook',
+              ),
             ];
           }
         }
@@ -1710,12 +1740,32 @@ export class M31aClient {
             ? JSON.stringify(errorVal)
             : undefined;
       const outputVal = respObj?.['output'];
-      const resultText =
-        typeof outputVal === 'string'
-          ? outputVal
-          : outputVal !== undefined
-            ? JSON.stringify(outputVal)
-            : undefined;
+      let resultText: string | undefined;
+      if (typeof outputVal === 'string') {
+        resultText = outputVal;
+      } else if (Array.isArray(outputVal)) {
+        const texts = outputVal
+          .map((item) => {
+            if (typeof item === 'string') return item;
+            if (typeof item === 'object' && item !== null && 'text' in item) {
+              const maybeText: unknown = item.text;
+              return typeof maybeText === 'string' ? maybeText : '';
+            }
+            return '';
+          })
+          .filter(Boolean);
+        resultText = texts.length > 0 ? texts.join('\n') : undefined;
+      } else if (outputVal !== undefined) {
+        resultText = JSON.stringify(outputVal);
+      }
+      if (!resultText && Array.isArray(fr.parts)) {
+        const nestedTexts = fr.parts
+          .map((p) => (typeof p?.text === 'string' ? p.text : ''))
+          .filter(Boolean);
+        if (nestedTexts.length > 0) {
+          resultText = nestedTexts.join('\n');
+        }
+      }
       this.taskController.recordToolOutcome(
         {
           callId,
@@ -1727,6 +1777,7 @@ export class M31aClient {
         },
         prompt_id,
       );
+      this.updateSystemInstruction();
     }
   }
 
