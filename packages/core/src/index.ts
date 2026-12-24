@@ -32,6 +32,8 @@ export * from './core/loggingContentGenerator.js';
 export * from './core/m31aChat.js';
 export * from './core/logger.js';
 export * from './core/prompts.js';
+export * from './prompts/user-request.js';
+export * from './services/taskExecutionController.js';
 export * from './core/tokenLimits.js';
 export * from './core/nvidiaNimProtocolHelpers.js';
 export * from './core/nvidiaNimContentGenerator.js';
