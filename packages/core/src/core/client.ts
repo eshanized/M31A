@@ -39,6 +39,15 @@ import type {
 import type { ContentGenerator } from './contentGenerator.js';
 import { LoopDetectionService } from '../services/loopDetectionService.js';
 import {
+  TaskExecutionController,
+  appendTaskStatePreservation,
+} from '../services/taskExecutionController.js';
+import {
+  extractLatestUserIntentFromContents,
+  extractUserIntentText,
+} from '../prompts/user-request.js';
+import { ApprovalMode } from '../policy/types.js';
+import {
   ChatCompressionService,
   DEFAULT_COMPRESSION_TOKEN_THRESHOLD,
   ProactiveCompactionLifecycle,
@@ -46,12 +55,17 @@ import {
 import { AgentHistoryProvider } from '../context/agentHistoryProvider.js';
 import type { ContextManager } from '../context/contextManager.js';
 import type { HistoryTurn } from './agentChatHistory.js';
-import { logNextSpeakerCheck } from '../telemetry/loggers.js';
+import { logLoopDetected, logNextSpeakerCheck } from '../telemetry/loggers.js';
 import type {
   DefaultHookOutput,
   AfterAgentHookOutput,
 } from '../hooks/types.js';
-import { NextSpeakerCheckEvent, LlmRole } from '../telemetry/types.js';
+import {
+  LoopDetectedEvent,
+  LoopType,
+  NextSpeakerCheckEvent,
+  LlmRole,
+} from '../telemetry/types.js';
 import { uiTelemetryService } from '../telemetry/uiTelemetry.js';
 import { handleFallback } from '../fallback/handler.js';
 import type { RoutingContext } from '../routing/routingStrategy.js';
@@ -105,21 +119,13 @@ type BeforeAgentHookReturn =
   | undefined;
 
 /**
- * Extract the latest user turn text from request contents, for task-aware
- * skill advertisement (issue #192). Bounded; returns undefined when absent.
+ * Extract the latest authoritative user intent text from request contents,
+ * for task-aware skill advertisement (issue #192) and task classification.
+ * Excludes attached skill instructions, `<system_note>`, `<hook_context>`, and
+ * referenced file/MCP payloads so long skills cannot truncate user intent.
  */
 export function extractLatestUserText(contents: Content[]): string | undefined {
-  for (let i = contents.length - 1; i >= 0; i--) {
-    const content = contents[i];
-    if (content.role !== 'user' || !content.parts) continue;
-    const text = content.parts
-      .map((part) => part.text ?? '')
-      .filter(Boolean)
-      .join('\n')
-      .trim();
-    if (text) return text.slice(0, 4000);
-  }
-  return undefined;
+  return extractLatestUserIntentFromContents(contents, 4000);
 }
 
 /**
@@ -152,6 +158,7 @@ export class M31aClient {
   private sessionTurnCount = 0;
 
   private readonly loopDetector: LoopDetectionService;
+  private readonly taskController: TaskExecutionController;
   private readonly compressionService: ChatCompressionService;
   private readonly compactionLifecycle: ProactiveCompactionLifecycle;
   private readonly agentHistoryProvider: AgentHistoryProvider;
@@ -178,6 +185,7 @@ export class M31aClient {
 
   constructor(private readonly context: AgentLoopContext) {
     this.loopDetector = new LoopDetectionService(this.config);
+    this.taskController = new TaskExecutionController();
     this.compressionService = new ChatCompressionService();
     this.compactionLifecycle = new ProactiveCompactionLifecycle(
       this.compressionService,
@@ -211,6 +219,7 @@ export class M31aClient {
 
   private handleApprovalModeChanged = (payload: ApprovalModeChangedPayload) => {
     if (payload.sessionId === this.config.getSessionId()) {
+      this.taskController.syncApprovalMode(payload.mode);
       this.updateSystemInstruction();
     }
   };
@@ -443,6 +452,7 @@ export class M31aClient {
 
   async resetChat(): Promise<void> {
     this.compactionLifecycle.clear();
+    this.taskController.reset();
     this.flushPendingAssistantOutput('chat reset');
     this.chat = await this.startChat();
     this.updateTelemetryTokenCount();
@@ -496,6 +506,41 @@ export class M31aClient {
     return this.loopDetector;
   }
 
+  getTaskExecutionController(): TaskExecutionController {
+    return this.taskController;
+  }
+
+  /**
+   * Notifies both the loop detector and task controller that a tool call
+   * started executing (prevents false stall flags on long-running commands).
+   */
+  recordToolExecutionStart(
+    callId: string,
+    toolName: string,
+    args?: Record<string, unknown>,
+  ): void {
+    this.loopDetector.markToolCallActive(callId);
+    this.taskController.recordToolStart(callId, toolName, args);
+  }
+
+  /**
+   * Notifies both the loop detector and task controller that a tool call
+   * completed with an observable outcome.
+   */
+  recordToolExecutionResult(input: {
+    callId?: string;
+    toolName: string;
+    args?: Record<string, unknown>;
+    success: boolean;
+    error?: string;
+    resultText?: string;
+  }): void {
+    if (input.callId) {
+      this.loopDetector.markToolCallCompleted(input.callId);
+    }
+    this.taskController.recordToolOutcome(input);
+  }
+
   getCurrentSequenceModel(): string | null {
     return this.currentSequenceModel;
   }
@@ -515,10 +560,19 @@ export class M31aClient {
     if (!this.isInitialized()) {
       return;
     }
+    const chat = this.getChat();
+    if (typeof chat.setSystemInstruction !== 'function') {
+      return;
+    }
 
     const systemMemory = this.config.getSystemInstructionMemory();
-    const systemInstruction = getCoreSystemPrompt(this.config, systemMemory);
-    this.getChat().setSystemInstruction(systemInstruction);
+    const taskStateSummary = this.taskController.formatContextSummary();
+    const systemInstruction = taskStateSummary
+      ? getCoreSystemPrompt(this.config, systemMemory, undefined, undefined, {
+          taskStateSummary,
+        })
+      : getCoreSystemPrompt(this.config, systemMemory);
+    chat.setSystemInstruction(systemInstruction);
   }
 
   async startChat(
@@ -535,9 +589,34 @@ export class M31aClient {
 
     const history = await getInitialChatHistory(this.config, extraHistory);
 
+    // Restore active task execution state if present in compressed/resumed history.
+    if (extraHistory && extraHistory.length > 0) {
+      const currentApprovalMode =
+        this.config.getApprovalMode?.() ?? ApprovalMode.DEFAULT;
+      for (let i = extraHistory.length - 1; i >= 0; i--) {
+        const entry = extraHistory[i];
+        const content = 'content' in entry ? entry.content : entry;
+        const text = (content?.parts ?? [])
+          .map((p) => p.text ?? '')
+          .filter(Boolean)
+          .join('\n');
+        if (
+          text &&
+          this.taskController.restoreFromText(text, currentApprovalMode)
+        ) {
+          break;
+        }
+      }
+    }
+
     try {
       const systemMemory = this.config.getSystemInstructionMemory();
-      const systemInstruction = getCoreSystemPrompt(this.config, systemMemory);
+      const taskStateSummary = this.taskController.formatContextSummary();
+      const systemInstruction = taskStateSummary
+        ? getCoreSystemPrompt(this.config, systemMemory, undefined, undefined, {
+            taskStateSummary,
+          })
+        : getCoreSystemPrompt(this.config, systemMemory);
       const chat = new M31aChat(
         this.config,
         systemInstruction,
@@ -735,6 +814,10 @@ export class M31aClient {
       return turn;
     }
 
+    // Ingest observable tool outcomes from incoming functionResponse parts
+    // before evaluating semantic progress or loop detection.
+    this.ingestToolResponsesFromRequest(request, prompt_id);
+
     // Re-initialize turn with fresh history
     turn = new Turn(this.getChat(), prompt_id);
 
@@ -754,6 +837,49 @@ export class M31aClient {
         boundedTurns,
         displayContent,
       );
+    }
+
+    // Evaluate semantic progress watchdog (bounded research, stagnation,
+    // repeated write failures). Never fires while tool execution is active.
+    const watchdogAction = this.taskController.evaluateProgress(prompt_id);
+    if (watchdogAction.kind === 'block') {
+      const activeTask = this.taskController.getTask(prompt_id);
+      logLoopDetected(
+        this.config,
+        new LoopDetectedEvent(
+          LoopType.SEMANTIC_STALL,
+          prompt_id,
+          activeTask?.watchdogInterventions ?? 1,
+          undefined,
+          watchdogAction.reason,
+        ),
+      );
+      yield {
+        type: M31aEventType.AgentExecutionStopped,
+        value: { reason: watchdogAction.message },
+      };
+      return turn;
+    } else if (watchdogAction.kind === 'nudge') {
+      const activeTask = this.taskController.getTask(prompt_id);
+      logLoopDetected(
+        this.config,
+        new LoopDetectedEvent(
+          LoopType.SEMANTIC_STALL,
+          prompt_id,
+          activeTask?.watchdogInterventions ?? 1,
+          undefined,
+          watchdogAction.reason,
+        ),
+      );
+      // Append corrective guidance without breaking functionCall/functionResponse pairing.
+      if (Array.isArray(request)) {
+        request = [...request, { text: watchdogAction.message }];
+      } else if (typeof request === 'string') {
+        request = [{ text: request }, { text: watchdogAction.message }];
+      } else {
+        request = [request, { text: watchdogAction.message }];
+      }
+      this.updateSystemInstruction();
     }
 
     const routingContext: RoutingContext = {
@@ -834,6 +960,12 @@ export class M31aClient {
       }
       if (event.type === M31aEventType.ToolCallRequest) {
         this.lastToolCallRequestAtMs = Date.now();
+        this.loopDetector.markToolCallActive(event.value.callId);
+        this.taskController.recordToolStart(
+          event.value.callId,
+          event.value.name,
+          event.value.args,
+        );
       }
       if (
         firstTokenMs === undefined &&
@@ -926,6 +1058,13 @@ export class M31aClient {
         !this.config.getQuotaErrorOccurred() &&
         !this.config.getSkipNextSpeakerCheck()
       ) {
+        const activeTask = this.taskController.getTask(prompt_id);
+        if (
+          activeTask &&
+          (activeTask.phase === 'blocked' || activeTask.phase === 'completed')
+        ) {
+          return turn;
+        }
         const nextSpeakerCheck = await checkNextSpeaker(
           this.getChat(),
           this.config.getBaseLlmClient(),
@@ -941,6 +1080,7 @@ export class M31aClient {
           ),
         );
         if (nextSpeakerCheck?.next_speaker === 'model') {
+          this.taskController.recordContinuationWithoutProgress(prompt_id);
           const nextRequest = [{ text: 'Please continue.' }];
           turn = yield* this.sendMessageStream(
             nextRequest,
@@ -971,10 +1111,25 @@ export class M31aClient {
 
     const isNewPrompt = this.lastPromptId !== prompt_id;
     if (isNewPrompt) {
-      this.loopDetector.reset(prompt_id, partListUnionToString(request));
+      const authoritativeIntent = extractUserIntentText(request);
+      const fallbackText = partListUnionToString(request);
+      const effectiveObjective = authoritativeIntent ?? fallbackText;
+      this.loopDetector.reset(prompt_id, effectiveObjective);
       this.hookStateMap.delete(this.lastPromptId);
       this.lastPromptId = prompt_id;
       this.clearCurrentSequenceModel();
+
+      if (
+        effectiveObjective.trim() &&
+        !this.isFunctionResponseOnlyRequest(request)
+      ) {
+        this.taskController.startTask({
+          promptId: prompt_id,
+          objective: effectiveObjective,
+          approvalMode: this.config.getApprovalMode?.() ?? ApprovalMode.DEFAULT,
+        });
+        this.updateSystemInstruction();
+      }
     }
 
     if (hooksEnabled && messageBus) {
@@ -1162,6 +1317,7 @@ export class M31aClient {
 
     try {
       const userMemory = this.config.getSystemInstructionMemory();
+      const taskStateSummary = this.taskController.formatContextSummary();
       const systemInstruction = getCoreSystemPrompt(
         this.config,
         userMemory,
@@ -1169,6 +1325,7 @@ export class M31aClient {
         undefined,
         {
           taskText: extractLatestUserText(contents),
+          ...(taskStateSummary ? { taskStateSummary } : {}),
         },
       );
       const {
@@ -1357,6 +1514,7 @@ export class M31aClient {
     const model = this._getActiveModelForCurrentTurn();
     const sessionId = this.config.getSessionId();
     const compactionKey = this.getProactiveCompactionKey();
+    const taskStateBlock = this.taskController.serializeStateBlock();
     const prepared = force
       ? undefined
       : this.compactionLifecycle.takePrepared({
@@ -1402,6 +1560,11 @@ export class M31aClient {
         this.hasFailedCompressionAttempt || !force;
     } else if (info.compressionStatus === CompressionStatus.COMPRESSED) {
       if (newHistory) {
+        // Deterministically preserve active task execution state across compression.
+        const historyWithTaskState = this.attachTaskStateToCompressedHistory(
+          newHistory,
+          taskStateBlock,
+        );
         // capture current session data before resetting using non-blocking async I/O
         const currentRecordingService =
           this.getChat().getChatRecordingService();
@@ -1416,7 +1579,7 @@ export class M31aClient {
           resumedData = { conversation, filePath };
         }
 
-        this.chat = await this.startChat(newHistory, resumedData, {
+        this.chat = await this.startChat(historyWithTaskState, resumedData, {
           preserveCanonicalHistory: true,
         });
         this.updateTelemetryTokenCount();
@@ -1499,5 +1662,97 @@ export class M31aClient {
       boundedTurns - 1,
       displayContent,
     );
+  }
+
+  private isFunctionResponseOnlyRequest(request: PartListUnion): boolean {
+    if (!Array.isArray(request) || request.length === 0) return false;
+    return request.every(
+      (part) =>
+        typeof part === 'object' &&
+        part !== null &&
+        'functionResponse' in part &&
+        Boolean(part.functionResponse),
+    );
+  }
+
+  private ingestToolResponsesFromRequest(
+    request: PartListUnion,
+    prompt_id: string,
+  ): void {
+    const parts = Array.isArray(request) ? request : [request];
+    for (const part of parts) {
+      if (
+        typeof part !== 'object' ||
+        part === null ||
+        !('functionResponse' in part) ||
+        !part.functionResponse
+      ) {
+        continue;
+      }
+      const fr = part.functionResponse;
+      const callId = typeof fr.id === 'string' ? fr.id : undefined;
+      if (callId) {
+        this.loopDetector.markToolCallCompleted(callId);
+      }
+      const pending = callId
+        ? this.taskController.consumePendingToolCall(callId)
+        : undefined;
+      const toolName = pending?.toolName ?? fr.name ?? 'unknown_tool';
+      const respObj =
+        typeof fr.response === 'object' && fr.response !== null
+          ? (fr.response as Record<string, unknown>)
+          : undefined;
+      const errorVal = respObj?.['error'];
+      const errorText =
+        typeof errorVal === 'string'
+          ? errorVal
+          : errorVal !== undefined
+            ? JSON.stringify(errorVal)
+            : undefined;
+      const outputVal = respObj?.['output'];
+      const resultText =
+        typeof outputVal === 'string'
+          ? outputVal
+          : outputVal !== undefined
+            ? JSON.stringify(outputVal)
+            : undefined;
+      this.taskController.recordToolOutcome(
+        {
+          callId,
+          toolName,
+          args: pending?.args,
+          success: errorText === undefined,
+          error: errorText,
+          resultText,
+        },
+        prompt_id,
+      );
+    }
+  }
+
+  private attachTaskStateToCompressedHistory(
+    history: Content[],
+    taskStateBlock: string,
+  ): Content[] {
+    if (!taskStateBlock || history.length === 0) return history;
+    const firstUserIdx = history.findIndex((c) => c.role === 'user');
+    if (firstUserIdx === -1) return history;
+    return history.map((entry, idx) => {
+      if (idx !== firstUserIdx) return entry;
+      const parts = [...(entry.parts ?? [])];
+      const textIdx = parts.findIndex((p) => typeof p.text === 'string');
+      if (textIdx >= 0 && typeof parts[textIdx].text === 'string') {
+        parts[textIdx] = {
+          ...parts[textIdx],
+          text: appendTaskStatePreservation(
+            parts[textIdx].text,
+            taskStateBlock,
+          ),
+        };
+      } else {
+        parts.push({ text: taskStateBlock });
+      }
+      return { ...entry, parts };
+    });
   }
 }
