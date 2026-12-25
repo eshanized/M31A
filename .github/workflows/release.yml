@@ -133,14 +133,6 @@ jobs:
             target: 'linux-arm64'
             archive_ext: 'tar.gz'
             binary_name: 'm31a'
-          - os: 'macos-26'
-            target: 'darwin-arm64'
-            archive_ext: 'tar.gz'
-            binary_name: 'm31a'
-          - os: 'macos-15-intel'
-            target: 'darwin-x64'
-            archive_ext: 'tar.gz'
-            binary_name: 'm31a'
           - os: 'windows-latest'
             target: 'win32-x64'
             archive_ext: 'zip'
@@ -561,17 +553,19 @@ jobs:
           name: 'release-installer-win32-x64'
           path: 'dist/installers/win32-x64/*'
 
-  package_macos:
-    name: 'Package & Test macOS PKG/DMG (${{ matrix.target }})'
-    needs:
-      - 'prepare'
-      - 'build_binaries'
+  # Build, package, and test each macOS target on a single runner so
+  # capacity-constrained arm64 runners only need to be acquired once per run
+  # and do not wait behind other architectures in build_binaries.
+  build_package_macos:
+    name: 'Build, Package & Test macOS (${{ matrix.target }})'
+    needs: 'prepare'
     runs-on: '${{ matrix.os }}'
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: 'macos-26'
+          - os: "${{ vars.MACOS_ARM64_RUNNER || 'macos-26' }}"
             target: 'darwin-arm64'
           - os: 'macos-15-intel'
             target: 'darwin-x64'
@@ -580,25 +574,44 @@ jobs:
         uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # ratchet:actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: 'Set up Node.js'
         uses: 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' # ratchet:actions/setup-node@v7.1.0
         with:
           node-version: '22'
+          cache: 'npm'
 
-      - name: 'Download macOS binary archive'
-        uses: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333' # ratchet:actions/download-artifact@v8.0.2
-        with:
-          name: 'release-binary-${{ matrix.target }}'
-          path: 'staged-archive'
+      - name: 'Install dependencies'
+        run: 'npm ci'
 
-      - name: 'Extract SEA binary payload'
+      - name: 'Build standalone binary'
+        env:
+          SKIP_INSTALL: 'true'
+        run: |
+          npm run build
+          npm run build:binary
+
+      - name: 'Smoke test standalone binary'
+        env:
+          TARGET: '${{ matrix.target }}'
+        run: |
+          VERSION_OUT="$("./dist/${TARGET}/m31a" --version)"
+          echo "Binary (${TARGET}) reported version: ${VERSION_OUT}"
+
+      - name: 'Package binary archive (tar.gz)'
         env:
           RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
           TARGET: '${{ matrix.target }}'
         run: |
-          mkdir -p "dist/${TARGET}"
-          tar -xzf "staged-archive/m31a-${RELEASE_TAG}-${TARGET}.tar.gz" -C "dist/${TARGET}"
+          mkdir -p release-binary-assets
+          tar -czf "release-binary-assets/m31a-${RELEASE_TAG}-${TARGET}.tar.gz" -C "dist/${TARGET}" .
+
+      - name: 'Upload binary archive artifact'
+        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2
+        with:
+          name: 'release-binary-${{ matrix.target }}'
+          path: 'release-binary-assets/*'
 
       - name: 'Import temporary macOS signing keychain (if configured)'
         env:
@@ -693,7 +706,7 @@ jobs:
       - 'package_linux'
       - 'package_arch'
       - 'package_windows'
-      - 'package_macos'
+      - 'build_package_macos'
     runs-on: 'ubuntu-latest'
     environment: 'prod'
     steps:
