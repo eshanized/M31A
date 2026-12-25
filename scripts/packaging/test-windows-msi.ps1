@@ -35,6 +35,45 @@ New-Item -ItemType Directory -Force -Path $SentinelDir | Out-Null
 # strict JSON parsers (including M31A's own settings loader) reject.
 [System.IO.File]::WriteAllText($SentinelFile, '{"sentinel":true}', (New-Object System.Text.UTF8Encoding($false)))
 
+function Invoke-CliChecked {
+  param(
+    [string]$Executable,
+    [string]$Arguments,
+    [string]$WorkingDirectory = 'C:\Windows\Temp',
+    [int]$TimeoutMs = 30000
+  )
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $Executable
+  $psi.Arguments = $Arguments
+  $psi.WorkingDirectory = $WorkingDirectory
+  $psi.UseShellExecute = $false
+  $psi.CreateNoWindow = $true
+  $psi.RedirectStandardInput = $true
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $proc = [System.Diagnostics.Process]::Start($psi)
+  try {
+    $proc.StandardInput.Close()
+    $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+    $stderrTask = $proc.StandardError.ReadToEndAsync()
+    if (-not $proc.WaitForExit($TimeoutMs)) {
+      try { $proc.Kill($true) } catch { try { $proc.Kill() } catch {} }
+      throw "Command timed out after ${TimeoutMs}ms: $Executable $Arguments"
+    }
+    $drained = [System.Threading.Tasks.Task]::WaitAll(
+      [System.Threading.Tasks.Task[]]@($stdoutTask, $stderrTask),
+      5000
+    )
+    return @{
+      ExitCode = $proc.ExitCode
+      Stdout   = if ($stdoutTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $stdoutTask.Result } else { '' }
+      Stderr   = if ($stderrTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $stderrTask.Result } else { if (-not $drained) { '(stderr stream did not close within 5s)' } else { '' } }
+    }
+  } finally {
+    if ($proc) { $proc.Dispose() }
+  }
+}
+
 function Get-MsiProperties {
   param([string]$DbPath)
   # Run COM WindowsInstaller inspection in a short-lived child process so the
@@ -70,15 +109,18 @@ $props | ConvertTo-Json -Compress
   $prevInspectPath = $env:MSI_INSPECT_PATH
   $env:MSI_INSPECT_PATH = $DbPath
   try {
-    $pwshExe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
-    $jsonOut = & $pwshExe -NoProfile -EncodedCommand $encoded
+    $pwshCmd = Get-Command pwsh -ErrorAction SilentlyContinue
+    if (-not $pwshCmd) {
+      $pwshCmd = Get-Command powershell -ErrorAction Stop
+    }
+    $res = Invoke-CliChecked -Executable $pwshCmd.Source -Arguments "-NoProfile -EncodedCommand $encoded" -TimeoutMs 30000
   } finally {
     $env:MSI_INSPECT_PATH = $prevInspectPath
   }
-  if ($LASTEXITCODE -ne 0 -or -not $jsonOut) {
-    throw "Failed to read MSI properties from $DbPath"
+  if ($res.ExitCode -ne 0 -or -not $res.Stdout.Trim()) {
+    throw "Failed to read MSI properties from $DbPath (exit=$($res.ExitCode) err=$($res.Stderr))"
   }
-  $parsed = $jsonOut | ConvertFrom-Json
+  $parsed = $res.Stdout.Trim() | ConvertFrom-Json
   return @{
     ProductVersion = [string]$parsed.ProductVersion
     ProductCode    = [string]$parsed.ProductCode
@@ -89,6 +131,7 @@ $props | ConvertTo-Json -Compress
 
 function Assert-MsiMetadata {
   param([string]$DbPath, [string]$ExpectedVer)
+  Write-Host "Inspecting MSI metadata: $DbPath"
   $props = Get-MsiProperties -DbPath $DbPath
   Write-Host "MSI metadata ($DbPath): ProductName=$($props['ProductName']) ProductVersion=$($props['ProductVersion']) ProductCode=$($props['ProductCode']) UpgradeCode=$($props['UpgradeCode'])"
   if ($props['ProductVersion'] -notmatch '^\d+\.\d+\.\d+$') {
@@ -142,7 +185,16 @@ function Invoke-MsiExec {
     $psi.FileName = 'msiexec.exe'
     $psi.Arguments = "$MsiExecArgs /norestart /l*v `"$LogFile`""
     $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    # Isolate stdio from the runner's log pipes so a stalled msiexec or child
+    # process cannot keep the step alive past timeout-minutes.
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
     $proc = [System.Diagnostics.Process]::Start($psi)
+    $proc.StandardInput.Close()
+    $null = $proc.StandardOutput.BaseStream.CopyToAsync([System.IO.Stream]::Null)
+    $null = $proc.StandardError.BaseStream.CopyToAsync([System.IO.Stream]::Null)
     # msiexec hands off to the Windows Installer service and exits
     # immediately, so the launcher's exit code does not reflect the install
     # result. Poll the verbose log via shared read for the terminal status.
@@ -182,14 +234,19 @@ function Invoke-MsiExec {
       }
       Start-Sleep -Milliseconds 500
     }
-    # Never wait unboundedly on msiexec.exe: kill launcher and tree if still alive.
+    # Never wait unboundedly on msiexec.exe or taskkill.exe: terminate the
+    # launcher tree with a bounded timeout if it is still alive.
     try {
       if (-not $proc.WaitForExit(5000)) {
         Write-Warning "msiexec.exe (PID $($proc.Id)) did not exit within 5s; terminating."
         try { $proc.Kill($true) } catch { try { $proc.Kill() } catch {} }
-        & taskkill.exe /F /T /PID $proc.Id 2>$null | Out-Null
+        try {
+          $null = Invoke-CliChecked -Executable 'taskkill.exe' -Arguments "/F /T /PID $($proc.Id)" -TimeoutMs 5000
+        } catch {}
       }
-    } catch {}
+    } catch {} finally {
+      if ($proc) { $proc.Dispose() }
+    }
     $elapsedTotal = [int]((Get-Date) - $startTime).TotalSeconds
     if ($succeeded) {
       Write-Host "msiexec completed successfully in ${elapsedTotal}s."
@@ -212,40 +269,6 @@ function Invoke-MsiExec {
       Write-Host "(log file $LogFile was not created or empty)"
     }
     throw "msiexec failed: $MsiExecArgs"
-  }
-}
-
-function Invoke-CliChecked {
-  param(
-    [string]$Executable,
-    [string]$Arguments,
-    [string]$WorkingDirectory = 'C:\Windows\Temp',
-    [int]$TimeoutMs = 30000
-  )
-  $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = $Executable
-  $psi.Arguments = $Arguments
-  $psi.WorkingDirectory = $WorkingDirectory
-  $psi.UseShellExecute = $false
-  $psi.RedirectStandardInput = $true
-  $psi.RedirectStandardOutput = $true
-  $psi.RedirectStandardError = $true
-  $proc = [System.Diagnostics.Process]::Start($psi)
-  $proc.StandardInput.Close()
-  $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
-  $stderrTask = $proc.StandardError.ReadToEndAsync()
-  if (-not $proc.WaitForExit($TimeoutMs)) {
-    try { $proc.Kill($true) } catch { try { $proc.Kill() } catch {} }
-    throw "Command timed out after ${TimeoutMs}ms: $Executable $Arguments"
-  }
-  $drained = [System.Threading.Tasks.Task]::WaitAll(
-    [System.Threading.Tasks.Task[]]@($stdoutTask, $stderrTask),
-    5000
-  )
-  return @{
-    ExitCode = $proc.ExitCode
-    Stdout   = if ($stdoutTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $stdoutTask.Result } else { '' }
-    Stderr   = if ($stderrTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $stderrTask.Result } else { if (-not $drained) { '(stderr stream did not close within 5s)' } else { '' } }
   }
 }
 
