@@ -426,7 +426,7 @@ describe('WebFetchTool', () => {
         text: () => Promise.resolve(pageText),
       });
       mockGenerateContent.mockImplementationOnce(async (_config, request) => {
-        expect(_config).toEqual({ model: 'summarizer-default' });
+        expect(_config).toEqual({ model: 'web-fetch-fallback' });
         expect(request[0].parts[0].text).toContain(pageText);
         return {
           candidates: [

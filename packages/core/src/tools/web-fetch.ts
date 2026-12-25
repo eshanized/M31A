@@ -1033,7 +1033,7 @@ ${wrapUntrusted(aggregatedContent)}
       );
       const result = await waitForSignal(
         m31aClient.generateContent(
-          { model: 'summarizer-default' },
+          { model: 'web-fetch-fallback' },
           [{ role: 'user', parts: [{ text: summaryPrompt }] }],
           summaryDeadline.signal,
           LlmRole.UTILITY_TOOL,

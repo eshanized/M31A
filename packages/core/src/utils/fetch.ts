@@ -423,11 +423,11 @@ export interface PrivateIpCheckOptions {
   /** Finite bound in milliseconds; expiry reports unverified (private). */
   timeoutMs?: number;
   /**
-   * Bypass the settled-result cache and re-resolve. Use for gates that must
-   * not reuse an earlier verdict (standalone validation, post-render final
-   * destination checks): a cached "public" result could otherwise mask a
-   * DNS-rebinding flip within the cache TTL. In-flight lookups are still
-   * coalesced, and the fresh result refreshes the cache.
+   * Bypass both the settled-result cache and any in-flight lookup to force a
+   * fresh resolution. Use for gates that must not reuse an earlier verdict
+   * (standalone validation, post-render final destination checks, proxy mode):
+   * a cached or in-flight "public" result could otherwise mask a DNS-rebinding
+   * flip within the cache TTL. The fresh result refreshes the cache.
    */
   skipCache?: boolean;
 }
@@ -435,8 +435,10 @@ export interface PrivateIpCheckOptions {
 /**
  * How long a settled validation-layer DNS result may be reused. This only
  * coalesces repeated preflight/transport validation lookups within a normal
- * operation window; connection-time `safeLookup` always re-resolves and
- * validates addresses immediately before connecting (anti-DNS-rebinding).
+ * operation window; direct connections via `defaultSafeAgent` re-resolve and
+ * validate addresses in `safeLookup` immediately before connecting
+ * (anti-DNS-rebinding). Proxy mode (`createSafeProxyAgent`) does not attach
+ * `safeLookup`, so `fetchWithTimeout` passes `skipCache: true` there.
  * Callers that use a verdict as a standalone gate (rather than pairing it
  * with `fetchWithTimeout`/`safeLookup`) must pass `skipCache` so a cached
  * "public" verdict cannot mask a rebinding flip inside the TTL window.
@@ -449,37 +451,55 @@ const privateIpCache = new Map<
   { isPrivate: boolean; expiresAt: number }
 >();
 const privateIpInFlight = new Map<string, Promise<boolean>>();
+const privateIpGeneration = new Map<string, number>();
+
+function bumpPrivateIpGeneration(hostname: string): number {
+  const next = (privateIpGeneration.get(hostname) ?? 0) + 1;
+  privateIpGeneration.set(hostname, next);
+  return next;
+}
 
 function lookupPrivateIpCoalesced(
   hostname: string,
   url: string,
   skipCache = false,
-): Promise<boolean> {
+): { pending: Promise<boolean>; generation: number } {
   const cached = privateIpCache.get(hostname);
   if (!skipCache && cached && cached.expiresAt > Date.now()) {
-    return Promise.resolve(cached.isPrivate);
+    return {
+      pending: Promise.resolve(cached.isPrivate),
+      generation: privateIpGeneration.get(hostname) ?? 0,
+    };
   }
   if (cached && (skipCache || cached.expiresAt <= Date.now())) {
     privateIpCache.delete(hostname);
   }
 
-  const existing = privateIpInFlight.get(hostname);
-  if (existing) {
-    return existing;
+  if (!skipCache) {
+    const existing = privateIpInFlight.get(hostname);
+    if (existing) {
+      return {
+        pending: existing,
+        generation: privateIpGeneration.get(hostname) ?? 0,
+      };
+    }
   }
 
+  const generation = bumpPrivateIpGeneration(hostname);
   const pending = isPrivateIpAsync(url)
     .then((isPrivate) => {
-      if (privateIpCache.size >= PRIVATE_IP_CACHE_MAX_ENTRIES) {
-        const oldest = privateIpCache.keys().next().value;
-        if (oldest !== undefined) {
-          privateIpCache.delete(oldest);
+      if (privateIpGeneration.get(hostname) === generation) {
+        if (privateIpCache.size >= PRIVATE_IP_CACHE_MAX_ENTRIES) {
+          const oldest = privateIpCache.keys().next().value;
+          if (oldest !== undefined) {
+            privateIpCache.delete(oldest);
+          }
         }
+        privateIpCache.set(hostname, {
+          isPrivate,
+          expiresAt: Date.now() + PRIVATE_IP_DNS_CACHE_TTL_MS,
+        });
       }
-      privateIpCache.set(hostname, {
-        isPrivate,
-        expiresAt: Date.now() + PRIVATE_IP_DNS_CACHE_TTL_MS,
-      });
       return isPrivate;
     })
     .finally(() => {
@@ -488,7 +508,7 @@ function lookupPrivateIpCoalesced(
       }
     });
   privateIpInFlight.set(hostname, pending);
-  return pending;
+  return { pending, generation };
 }
 
 /**
@@ -523,12 +543,16 @@ export async function isPrivateIp(
     return true; // Unparseable URL: fail closed.
   }
 
-  const pending = lookupPrivateIpCoalesced(
+  const { signal, timeoutMs } = options ?? {};
+  if (signal?.aborted) {
+    return true; // Unverified within a cancelled operation: fail closed.
+  }
+
+  const { pending, generation } = lookupPrivateIpCoalesced(
     hostname,
     url,
     options?.skipCache === true,
   );
-  const { signal, timeoutMs } = options ?? {};
   const bounded =
     signal !== undefined ||
     (timeoutMs !== undefined && Number.isFinite(timeoutMs) && timeoutMs > 0);
@@ -540,10 +564,6 @@ export async function isPrivateIp(
     }
   }
 
-  if (signal?.aborted) {
-    return true; // Unverified within a cancelled operation: fail closed.
-  }
-
   return new Promise<boolean>((resolve) => {
     let settled = false;
     const finish = (value: boolean, abandonPending: boolean) => {
@@ -551,8 +571,11 @@ export async function isPrivateIp(
       settled = true;
       cleanup();
       if (abandonPending && privateIpInFlight.get(hostname) === pending) {
-        // Let a later check start a fresh lookup instead of rejoining a
-        // lookup this caller already gave up on.
+        // Invalidate this generation and remove it from in-flight so a later
+        // check starts fresh and this abandoned lookup cannot overwrite cache.
+        if (privateIpGeneration.get(hostname) === generation) {
+          bumpPrivateIpGeneration(hostname);
+        }
         privateIpInFlight.delete(hostname);
       }
       resolve(value);
@@ -819,7 +842,10 @@ export async function fetchWithTimeout(
       };
       controller.signal.addEventListener('abort', onAbort, { once: true });
 
-      isPrivateIp(parsed.href, { signal: controller.signal }).then(
+      isPrivateIp(parsed.href, {
+        signal: controller.signal,
+        skipCache: Boolean(currentProxy),
+      }).then(
         (value) => {
           controller.signal.removeEventListener('abort', onAbort);
           resolve(value);
