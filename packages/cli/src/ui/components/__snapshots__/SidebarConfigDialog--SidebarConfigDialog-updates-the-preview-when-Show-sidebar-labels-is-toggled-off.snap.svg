@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="887" viewBox="0 0 920 887">
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="1057" viewBox="0 0 920 1057">
   <style>
     text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
   </style>
-  <rect width="920" height="887" fill="#000000" />
+  <rect width="920" height="1057" fill="#000000" />
   <g transform="translate(10, 10)">
     <text x="0" y="2" fill="#383d3b" textLength="900" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────────────╮</text>
     <text x="0" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
@@ -26,7 +26,7 @@
     <text x="45" y="121" fill="#8d9893" textLength="234" lengthAdjust="spacingAndGlyphs"> Current working directory</text>
     <text x="585" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="603" y="121" fill="#8ccf7e" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold"> M31A</text>
-    <text x="783" y="121" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">Preview:</text>
+    <text x="756" y="121" fill="#5ec488" textLength="99" lengthAdjust="spacingAndGlyphs">NIM · key </text>
     <text x="864" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
@@ -46,64 +46,65 @@
     <text x="45" y="172" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
     <text x="72" y="172" fill="#edf2ee" textLength="72" lengthAdjust="spacingAndGlyphs"> sandbox</text>
     <text x="585" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="603" y="172" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">master</text>
     <text x="864" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="45" y="189" fill="#8d9893" textLength="297" lengthAdjust="spacingAndGlyphs"> Sandbox type and trust indicator</text>
     <text x="585" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="603" y="189" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">master</text>
+    <text x="603" y="189" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">all tools</text>
     <text x="864" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="45" y="206" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
     <text x="72" y="206" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs"> model-name</text>
     <text x="585" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="603" y="206" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-ultra-550…</text>
     <text x="864" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="45" y="223" fill="#8d9893" textLength="225" lengthAdjust="spacingAndGlyphs"> Current model identifier</text>
     <text x="585" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="603" y="223" fill="#5ec488" textLength="54" lengthAdjust="spacingAndGlyphs">docker</text>
+    <text x="603" y="223" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs">38/50 free today · 12 left …</text>
     <text x="864" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="45" y="240" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
     <text x="72" y="240" fill="#edf2ee" textLength="153" lengthAdjust="spacingAndGlyphs"> openrouter-quota</text>
     <text x="585" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="603" y="240" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">github</text>
+    <text x="657" y="240" fill="#5ec488" textLength="108" lengthAdjust="spacingAndGlyphs"> · Connected</text>
     <text x="864" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="45" y="257" fill="#8d9893" textLength="513" lengthAdjust="spacingAndGlyphs"> OpenRouter free-model daily allowance, key spending when</text>
     <text x="585" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="603" y="257" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-ultra-550…</text>
+    <text x="603" y="257" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">api keys (1/7)</text>
     <text x="864" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="45" y="274" fill="#8d9893" textLength="477" lengthAdjust="spacingAndGlyphs">reported, and M31A-observed requests per minute (this</text>
     <text x="585" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="603" y="274" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs">1 M31A.md file · 1 MCP serv…</text>
     <text x="864" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="45" y="291" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">process only)</text>
     <text x="585" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="603" y="291" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs">38/50 free today · 12 left …</text>
+    <text x="603" y="291" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">turns: 0</text>
+    <text x="765" y="291" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">Alt+S hide</text>
     <text x="864" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="45" y="308" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
     <text x="72" y="308" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs"> mcp-status</text>
-    <text x="585" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="864" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="585" y="308" fill="#383d3b" textLength="288" lengthAdjust="spacingAndGlyphs">┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛</text>
     <text x="891" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="45" y="325" fill="#8d9893" textLength="477" lengthAdjust="spacingAndGlyphs"> Live MCP server connections, effective configuration</text>
-    <text x="585" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="603" y="325" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs">Live MCP server connections…</text>
-    <text x="864" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="45" y="342" fill="#8d9893" textLength="342" lengthAdjust="spacingAndGlyphs">scope, capabilities, and session usage</text>
-    <text x="585" y="342" fill="#383d3b" textLength="288" lengthAdjust="spacingAndGlyphs">┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛</text>
     <text x="891" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="45" y="359" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
@@ -184,26 +185,60 @@
     <rect x="27" y="697" width="540" height="17" fill="#16242f" />
     <text x="891" y="699" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="716" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="716" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">Reset to default sidebar</text>
+    <text x="45" y="716" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
+    <text x="72" y="716" fill="#edf2ee" textLength="135" lengthAdjust="spacingAndGlyphs"> Provider badge</text>
     <text x="891" y="716" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="733" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="733" fill="#8d9893" textLength="441" lengthAdjust="spacingAndGlyphs"> Header setup/provider key badge (e.g. NIM · key)</text>
     <text x="891" y="733" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="750" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="750" fill="#edf2ee" textLength="360" lengthAdjust="spacingAndGlyphs">Always shown when applicable (automatic)</text>
+    <text x="45" y="750" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
+    <text x="72" y="750" fill="#edf2ee" textLength="135" lengthAdjust="spacingAndGlyphs"> API key status</text>
     <text x="891" y="750" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="767" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="767" fill="#8d9893" textLength="477" lengthAdjust="spacingAndGlyphs"> Provider badge · API key status · Session status and</text>
+    <text x="45" y="767" fill="#8d9893" textLength="468" lengthAdjust="spacingAndGlyphs"> Per-provider API key list below the items (compact:</text>
     <text x="891" y="767" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="784" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="784" fill="#8d9893" textLength="441" lengthAdjust="spacingAndGlyphs">todos · Transient indicators · Turn count summary</text>
+    <text x="45" y="784" fill="#8d9893" textLength="180" lengthAdjust="spacingAndGlyphs">configured-keys row)</text>
     <text x="891" y="784" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="801" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="801" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
+    <text x="72" y="801" fill="#edf2ee" textLength="225" lengthAdjust="spacingAndGlyphs"> Session status and todos</text>
     <text x="891" y="801" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="818" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="818" fill="#8d9893" textLength="585" lengthAdjust="spacingAndGlyphs">Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close</text>
+    <text x="45" y="818" fill="#8d9893" textLength="459" lengthAdjust="spacingAndGlyphs"> Context summary line and todo tray below the items</text>
     <text x="891" y="818" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="835" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="835" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
+    <text x="72" y="835" fill="#edf2ee" textLength="135" lengthAdjust="spacingAndGlyphs"> Sidebar footer</text>
     <text x="891" y="835" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="852" fill="#383d3b" textLength="900" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+    <text x="0" y="852" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="852" fill="#8d9893" textLength="477" lengthAdjust="spacingAndGlyphs"> Approval mode, thinking tokens, turn count, and hide</text>
+    <text x="891" y="852" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="869" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="869" fill="#8d9893" textLength="198" lengthAdjust="spacingAndGlyphs">shortcut at the bottom</text>
+    <text x="891" y="869" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="886" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="886" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">Reset to default sidebar</text>
+    <text x="891" y="886" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="903" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="891" y="903" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="920" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="920" fill="#edf2ee" textLength="360" lengthAdjust="spacingAndGlyphs">Always shown when applicable (automatic)</text>
+    <text x="891" y="920" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="937" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="937" fill="#8d9893" textLength="522" lengthAdjust="spacingAndGlyphs"> Transient indicators: Approval mode, vim/shell/copy mode,</text>
+    <text x="891" y="937" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="954" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="954" fill="#8d9893" textLength="387" lengthAdjust="spacingAndGlyphs">reduced motion, and error count when active</text>
+    <text x="891" y="954" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="971" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="891" y="971" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="988" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="27" y="988" fill="#8d9893" textLength="585" lengthAdjust="spacingAndGlyphs">Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close</text>
+    <text x="891" y="988" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="1005" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="891" y="1005" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="1022" fill="#383d3b" textLength="900" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
   </g>
 </svg>

@@ -776,6 +776,46 @@ const SETTINGS_SCHEMA = {
               'Display a second line above the sidebar items with descriptive headers (e.g., /model).',
             showInDialog: false,
           },
+          showProviderBadge: {
+            type: 'boolean',
+            label: 'Show Provider Badge',
+            category: 'UI',
+            requiresRestart: false,
+            default: true,
+            description:
+              'Show the active provider and API key status badge in the sidebar header.',
+            showInDialog: false,
+          },
+          showApiKeys: {
+            type: 'boolean',
+            label: 'Show API Key Status',
+            category: 'UI',
+            requiresRestart: false,
+            default: true,
+            description:
+              'Show the per-provider API key status list in the sidebar.',
+            showInDialog: false,
+          },
+          showSessionStatus: {
+            type: 'boolean',
+            label: 'Show Session Status',
+            category: 'UI',
+            requiresRestart: false,
+            default: true,
+            description:
+              'Show the context summary line and todo tray in the sidebar.',
+            showInDialog: false,
+          },
+          showFooter: {
+            type: 'boolean',
+            label: 'Show Sidebar Footer',
+            category: 'UI',
+            requiresRestart: false,
+            default: true,
+            description:
+              'Show approval mode, thinking tokens, turn count, and the hide shortcut at the bottom of the sidebar.',
+            showInDialog: false,
+          },
           hideCWD: {
             type: 'boolean',
             label: 'Hide CWD',

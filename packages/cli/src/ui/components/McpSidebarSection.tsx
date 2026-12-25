@@ -93,7 +93,7 @@ export const McpSidebarSection: React.FC<McpSidebarSectionProps> = ({
 
       {!compact && (
         <Box flexDirection="column" width="100%">
-          {servers.map((server) => {
+          {servers.map((server, index) => {
             const displayState = server.policyBlocked
               ? 'Blocked by policy'
               : server.enabled
@@ -110,18 +110,32 @@ export const McpSidebarSection: React.FC<McpSidebarSectionProps> = ({
               server.overriddenScopes.length > 0
                 ? `${server.scope} (overrides ${overrideText})`
                 : server.scope;
-            const capabilityText = [
-              `${server.toolCount} tools`,
-              `${server.promptCount} prompts`,
-              `${server.resourceCount} resources`,
-            ].join(' · ');
+            const capabilityParts = [
+              server.toolCount > 0
+                ? `${server.toolCount} tool${server.toolCount === 1 ? '' : 's'}`
+                : null,
+              server.promptCount > 0
+                ? `${server.promptCount} prompt${server.promptCount === 1 ? '' : 's'}`
+                : null,
+              server.resourceCount > 0
+                ? `${server.resourceCount} resource${server.resourceCount === 1 ? '' : 's'}`
+                : null,
+            ].filter((part): part is string => part !== null);
+            const capabilityText =
+              capabilityParts.length > 0
+                ? capabilityParts.join(' · ')
+                : '0 tools · 0 prompts · 0 resources';
             const capabilityLabel =
               server.connection === MCPServerStatus.CONNECTED
                 ? 'Capabilities'
                 : 'Cached capabilities';
 
             return (
-              <Box key={server.name} flexDirection="column" marginTop={1}>
+              <Box
+                key={server.name}
+                flexDirection="column"
+                marginTop={index === 0 ? 0 : 1}
+              >
                 <Box
                   flexDirection="row"
                   justifyContent="space-between"
@@ -161,9 +175,6 @@ export const McpSidebarSection: React.FC<McpSidebarSectionProps> = ({
               </Box>
             );
           })}
-          <Text color={theme.ui.comment} wrap="truncate-end">
-            /mcp reload · /mcp enable · /mcp disable · /mcp auth
-          </Text>
         </Box>
       )}
     </Box>

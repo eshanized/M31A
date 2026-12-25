@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="615" viewBox="0 0 920 615">
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="564" viewBox="0 0 920 564">
   <style>
     text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
   </style>
-  <rect width="920" height="615" fill="#000000" />
+  <rect width="920" height="564" fill="#000000" />
   <g transform="translate(10, 10)">
     <text x="0" y="2" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="2" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
@@ -18,72 +18,68 @@
     <text x="18" y="70" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">branch</text>
     <text x="90" y="70" fill="#edf2ee" textLength="225" lengthAdjust="spacingAndGlyphs">feat/ui-snapshot-coverage</text>
     <text x="0" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/model</text>
     <text x="0" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="104" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/model</text>
+    <text x="18" y="104" fill="#edf2ee" textLength="297" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-ultra-550b-a55b</text>
     <text x="0" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="121" fill="#edf2ee" textLength="297" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-ultra-550b-a55b</text>
+    <text x="18" y="121" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">context</text>
+    <text x="117" y="121" fill="#8d9893" textLength="198" lengthAdjust="spacingAndGlyphs">4.2k / 1m (0%) 1m left</text>
     <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="138" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">context</text>
-    <text x="117" y="138" fill="#8d9893" textLength="198" lengthAdjust="spacingAndGlyphs">4.2k / 1m (0%) 1m left</text>
+    <text x="18" y="138" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">tokens</text>
+    <text x="216" y="138" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs">4.2k tokens</text>
     <text x="0" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="155" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">tokens</text>
-    <text x="216" y="155" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs">4.2k tokens</text>
+    <text x="18" y="155" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">session</text>
+    <text x="243" y="155" fill="#edf2ee" textLength="72" lengthAdjust="spacingAndGlyphs">12345678</text>
     <text x="0" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="172" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">session</text>
-    <text x="243" y="172" fill="#edf2ee" textLength="72" lengthAdjust="spacingAndGlyphs">12345678</text>
     <text x="0" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="189" fill="#383d3b" textLength="297" lengthAdjust="spacingAndGlyphs">─────────────────────────────────</text>
     <text x="0" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="206" fill="#383d3b" textLength="297" lengthAdjust="spacingAndGlyphs">─────────────────────────────────</text>
+    <text x="18" y="206" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs" font-weight="bold">MCP</text>
+    <text x="198" y="206" fill="#5ec488" textLength="117" lengthAdjust="spacingAndGlyphs">1/1 connected</text>
     <text x="0" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="223" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs" font-weight="bold">MCP</text>
-    <text x="198" y="223" fill="#5ec488" textLength="117" lengthAdjust="spacingAndGlyphs">1/1 connected</text>
+    <text x="18" y="223" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">github</text>
+    <text x="234" y="223" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">Connected</text>
     <text x="0" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="240" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">User / Global</text>
     <text x="0" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="257" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">github</text>
-    <text x="234" y="257" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">Connected</text>
+    <text x="18" y="257" fill="#8d9893" textLength="297" lengthAdjust="spacingAndGlyphs">Capabilities: 1 tool · Used this…</text>
     <text x="0" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="274" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">User / Global</text>
     <text x="0" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="291" fill="#8d9893" textLength="297" lengthAdjust="spacingAndGlyphs">Capabilities: 1 tools · 0 prompt…</text>
+    <text x="18" y="291" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">api keys (1/7)</text>
     <text x="0" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="308" fill="#8d9893" textLength="297" lengthAdjust="spacingAndGlyphs">/mcp reload · /mcp enable · /mcp…</text>
+    <text x="18" y="308" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs"> NVIDIA NIM</text>
+    <text x="270" y="308" fill="#5ec488" textLength="45" lengthAdjust="spacingAndGlyphs">key </text>
     <text x="0" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="325" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs">Groq</text>
+    <text x="261" y="325" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="342" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">api keys (1/7)</text>
+    <text x="18" y="342" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">OpenRouter</text>
+    <text x="261" y="342" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="359" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs"> NVIDIA NIM</text>
-    <text x="270" y="359" fill="#5ec488" textLength="45" lengthAdjust="spacingAndGlyphs">key </text>
+    <text x="18" y="359" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs">TokenRouter</text>
+    <text x="261" y="359" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="376" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs">Groq</text>
+    <text x="18" y="376" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">OrcaRouter</text>
     <text x="261" y="376" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="393" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="393" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">OpenRouter</text>
+    <text x="18" y="393" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs">RapidRouter</text>
     <text x="261" y="393" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="410" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="410" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs">TokenRouter</text>
+    <text x="18" y="410" fill="#8d9893" textLength="189" lengthAdjust="spacingAndGlyphs">Cloudflare Workers AI</text>
     <text x="261" y="410" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="427" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="427" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">OrcaRouter</text>
-    <text x="261" y="427" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="444" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="444" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs">RapidRouter</text>
-    <text x="261" y="444" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
+    <text x="27" y="444" fill="#8d9893" textLength="261" lengthAdjust="spacingAndGlyphs">1 M31A.md file · 1 MCP server</text>
     <text x="0" y="461" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="461" fill="#8d9893" textLength="189" lengthAdjust="spacingAndGlyphs">Cloudflare Workers AI</text>
-    <text x="261" y="461" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="478" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="478" fill="#383d3b" textLength="297" lengthAdjust="spacingAndGlyphs">─────────────────────────────────</text>
     <text x="0" y="495" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="495" fill="#8d9893" textLength="261" lengthAdjust="spacingAndGlyphs">1 M31A.md file · 1 MCP server</text>
+    <text x="18" y="495" fill="#8ccf7e" textLength="99" lengthAdjust="spacingAndGlyphs">[auto-edit]</text>
     <text x="0" y="512" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="512" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">think:</text>
+    <text x="252" y="512" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">650 tok</text>
     <text x="0" y="529" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="529" fill="#383d3b" textLength="297" lengthAdjust="spacingAndGlyphs">─────────────────────────────────</text>
-    <text x="0" y="546" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="546" fill="#8ccf7e" textLength="99" lengthAdjust="spacingAndGlyphs">[auto-edit]</text>
-    <text x="0" y="563" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="563" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">think:</text>
-    <text x="252" y="563" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">650 tok</text>
-    <text x="0" y="580" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="580" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">turns: 2</text>
-    <text x="225" y="580" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">Alt+S hide</text>
+    <text x="18" y="529" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">turns: 2</text>
+    <text x="225" y="529" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">Alt+S hide</text>
   </g>
 </svg>

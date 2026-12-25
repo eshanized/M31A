@@ -64,6 +64,10 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `hideContextSummary` | `false` | ইনপুটের উপরে কনটেক্স্ট সারাংশ লুকান। |
 | `sidebar.items` | আনসেট | ক্রমবদ্ধ সাইডবার আইটেম আইডি। |
 | `sidebar.showLabels` | `true` | সাইডবার লেবেল দেখান। |
+| `sidebar.showProviderBadge` | `true` | সাইডবার হেডারে প্রোভাইডার ব্যাজ দেখান। |
+| `sidebar.showApiKeys` | `true` | প্রোভাইডারভিত্তিক API কী তালিকা দেখান। |
+| `sidebar.showSessionStatus` | `true` | কনটেক্সট সারাংশ ও টু-ডো ট্রে দেখান। |
+| `sidebar.showFooter` | `true` | সাইডবার ফুটার দেখান। |
 | `sidebar.hideCWD` | `false` | ওয়ার্কিং ডিরেক্টরি লুকান। |
 | `sidebar.hideSandboxStatus` | `false` | স্যান্ডবক্স ইন্ডিকেটর লুকান। |
 | `sidebar.hideModelInfo` | `false` | মডেল ইনফো লুকান। |
@@ -314,6 +318,10 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `ui.hideContextSummary` | `boolean` | `false` | না |
 | `ui.sidebar.items` | `array` | `unset` | না |
 | `ui.sidebar.showLabels` | `boolean` | `true` | না |
+| `ui.sidebar.showProviderBadge` | `boolean` | `true` | না |
+| `ui.sidebar.showApiKeys` | `boolean` | `true` | না |
+| `ui.sidebar.showSessionStatus` | `boolean` | `true` | না |
+| `ui.sidebar.showFooter` | `boolean` | `true` | না |
 | `ui.sidebar.hideCWD` | `boolean` | `false` | না |
 | `ui.sidebar.hideSandboxStatus` | `boolean` | `false` | না |
 | `ui.sidebar.hideModelInfo` | `boolean` | `false` | না |

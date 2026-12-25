@@ -64,6 +64,10 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `hideContextSummary` | `false` | इनपुट के ऊपर कॉन्टेक्स्ट सारांश छुपाएं। |
 | `sidebar.items` | अनसेट | क्रमबद्ध साइडबार आइटम IDs। |
 | `sidebar.showLabels` | `true` | साइडबार लेबल दिखाएं। |
+| `sidebar.showProviderBadge` | `true` | साइडबार हेडर में प्रोवाइडर बैज दिखाएं। |
+| `sidebar.showApiKeys` | `true` | प्रति-प्रोवाइडर API कुंजी सूची दिखाएं। |
+| `sidebar.showSessionStatus` | `true` | संदर्भ सारांश और टू-डू ट्रे दिखाएं। |
+| `sidebar.showFooter` | `true` | साइडबार फुटर दिखाएं। |
 | `sidebar.hideCWD` | `false` | वर्किंग डायरेक्टरी छुपाएं। |
 | `sidebar.hideSandboxStatus` | `false` | सैंडबॉक्स इंडिकेटर छुपाएं। |
 | `sidebar.hideModelInfo` | `false` | मॉडल इन्फो छुपाएं। |
@@ -314,6 +318,10 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `ui.hideContextSummary` | `boolean` | `false` | नहीं |
 | `ui.sidebar.items` | `array` | `unset` | नहीं |
 | `ui.sidebar.showLabels` | `boolean` | `true` | नहीं |
+| `ui.sidebar.showProviderBadge` | `boolean` | `true` | नहीं |
+| `ui.sidebar.showApiKeys` | `boolean` | `true` | नहीं |
+| `ui.sidebar.showSessionStatus` | `boolean` | `true` | नहीं |
+| `ui.sidebar.showFooter` | `boolean` | `true` | नहीं |
 | `ui.sidebar.hideCWD` | `boolean` | `false` | नहीं |
 | `ui.sidebar.hideSandboxStatus` | `boolean` | `false` | नहीं |
 | `ui.sidebar.hideModelInfo` | `boolean` | `false` | नहीं |

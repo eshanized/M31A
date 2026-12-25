@@ -8,26 +8,26 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │  Select which items to display in the sidebar.                                                                       │
 │                                                                                                                      │
 │    [] workspace                                                                   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
-│     Current working directory                                                      ┃  M31A              Preview: ┃  │
+│     Current working directory                                                      ┃  M31A           NIM · key  ┃  │
 │    [] git-branch                                                                  ┃ ──────────────────────────── ┃  │
-│     Current git branch name (not shown when unavailable)                           ┃ workspace (/directory)       ┃  │
+│     Current git branch name (not shown when unavailable)                           ┃ workspace                    ┃  │
 │    [] sandbox                                                                     ┃ ~/project/path               ┃  │
 │     Sandbox type and trust indicator                                               ┃ branch                       ┃  │
 │    [] model-name                                                                  ┃ master                       ┃  │
 │     Current model identifier                                                       ┃ sandbox                      ┃  │
-│    [] openrouter-quota                                                            ┃ docker                       ┃  │
+│    [] openrouter-quota                                                            ┃ all tools                    ┃  │
 │     OpenRouter free-model daily allowance, key spending when reported, and         ┃ /model                       ┃  │
 │    M31A-observed requests per minute (this process only)                           ┃ nvidia/nemotron-3-ultra-550… ┃  │
 │    [] mcp-status                                                                  ┃ OpenRouter quota             ┃  │
 │     Live MCP server connections, effective configuration scope, capabilities, and  ┃ 38/50 free today · 12 left … ┃  │
 │    session usage                                                                   ┃ MCP servers                  ┃  │
-│    [ ] context-used                                                                ┃ Live MCP server connections… ┃  │
+│    [ ] context-used                                                                ┃ github · Connected           ┃  │
 │     Context window usage (used / total, remaining, and percentage when space       ┃ diff                         ┃  │
 │    permits)                                                                        ┃ +12 -4                       ┃  │
-│    [ ] memory-usage                                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│     Memory used by the application                                                                                   │
-│    [ ] session-id                                                                                                    │
-│     Unique identifier for the current session                                                                        │
+│    [ ] memory-usage                                                                ┃ api keys (1/7)               ┃  │
+│     Memory used by the application                                                 ┃ 1 M31A.md file · 1 MCP serv… ┃  │
+│    [ ] session-id                                                                  ┃ turns: 0          Alt+S hide ┃  │
+│     Unique identifier for the current session                                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │    [ ] hostname                                                                                                      │
 │     Current machine hostname                                                                                         │
 │    [ ] auth                                                                                                          │
@@ -40,11 +40,19 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │     Latest skill attachments and activation status from this session.                                                │
 │    [] Show sidebar labels                                                                                           │
 │                                                                                                                      │
+│    [] Provider badge                                                                                                │
+│     Header setup/provider key badge (e.g. NIM · key)                                                                 │
+│    [] API key status                                                                                                │
+│     Per-provider API key list below the items (compact: configured-keys row)                                         │
+│    [] Session status and todos                                                                                      │
+│     Context summary line and todo tray below the items                                                               │
+│    [] Sidebar footer                                                                                                │
+│     Approval mode, thinking tokens, turn count, and hide shortcut at the bottom                                      │
 │    Reset to default sidebar                                                                                          │
 │                                                                                                                      │
 │    Always shown when applicable (automatic)                                                                          │
-│     Provider badge · API key status · Session status and todos · Transient                                           │
-│    indicators · Turn count summary                                                                                   │
+│     Transient indicators: Approval mode, vim/shell/copy mode, reduced motion, and                                    │
+│    error count when active                                                                                           │
 │                                                                                                                      │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                                                   │
 │                                                                                                                      │
@@ -59,26 +67,26 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │  Select which items to display in the sidebar.                                                   │
 │                                                                                                  │
 │  > [] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
-│     Current working directory                                  ┃  M31A              Preview: ┃  │
+│     Current working directory                                  ┃  M31A           NIM · key  ┃  │
 │    [] git-branch                                              ┃ ──────────────────────────── ┃  │
-│     Current git branch name (not shown when unavailable)       ┃ workspace (/directory)       ┃  │
+│     Current git branch name (not shown when unavailable)       ┃ workspace                    ┃  │
 │    [] sandbox                                                 ┃ ~/project/path               ┃  │
-│     Sandbox type and trust indicator                           ┃                              ┃  │
-│    [] model-name                                              ┃ branch                       ┃  │
-│     Current model identifier                                   ┃ master                       ┃  │
-│    [] openrouter-quota                                        ┃                              ┃  │
-│     OpenRouter free-model daily allowance, key spending when   ┃ sandbox                      ┃  │
-│    reported, and M31A-observed requests per minute (this       ┃ docker                       ┃  │
-│    process only)                                               ┃                              ┃  │
-│    [] mcp-status                                              ┃ /model                       ┃  │
-│     Live MCP server connections, effective configuration       ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    scope, capabilities, and session usage                      ┃                              ┃  │
-│    [ ] context-used                                            ┃ OpenRouter quota             ┃  │
-│     Context window usage (used / total, remaining, and         ┃ 38/50 free today · 12 left … ┃  │
-│    percentage when space permits)                              ┃                              ┃  │
-│    [ ] memory-usage                                            ┃ MCP servers                  ┃  │
-│     Memory used by the application                             ┃ Live MCP server connections… ┃  │
-│    [ ] session-id                                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Sandbox type and trust indicator                           ┃ branch                       ┃  │
+│    [] model-name                                              ┃ master                       ┃  │
+│     Current model identifier                                   ┃ sandbox                      ┃  │
+│    [] openrouter-quota                                        ┃ all tools                    ┃  │
+│     OpenRouter free-model daily allowance, key spending when   ┃ /model                       ┃  │
+│    reported, and M31A-observed requests per minute (this       ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    process only)                                               ┃ OpenRouter quota             ┃  │
+│    [] mcp-status                                              ┃ 38/50 free today · 12 left … ┃  │
+│     Live MCP server connections, effective configuration       ┃ MCP servers                  ┃  │
+│    scope, capabilities, and session usage                      ┃ github · Connected           ┃  │
+│    [ ] context-used                                            ┃ api keys (1/7)               ┃  │
+│     Context window usage (used / total, remaining, and         ┃ 1 M31A.md file · 1 MCP serv… ┃  │
+│    percentage when space permits)                              ┃ turns: 0          Alt+S hide ┃  │
+│    [ ] memory-usage                                            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Memory used by the application                                                               │
+│    [ ] session-id                                                                                │
 │     Unique identifier for the current session                                                    │
 │    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
@@ -94,11 +102,21 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │    session.                                                                                      │
 │    [] Show sidebar labels                                                                       │
 │                                                                                                  │
+│    [] Provider badge                                                                            │
+│     Header setup/provider key badge (e.g. NIM · key)                                             │
+│    [] API key status                                                                            │
+│     Per-provider API key list below the items (compact:                                          │
+│    configured-keys row)                                                                          │
+│    [] Session status and todos                                                                  │
+│     Context summary line and todo tray below the items                                           │
+│    [] Sidebar footer                                                                            │
+│     Approval mode, thinking tokens, turn count, and hide                                         │
+│    shortcut at the bottom                                                                        │
 │    Reset to default sidebar                                                                      │
 │                                                                                                  │
 │    Always shown when applicable (automatic)                                                      │
-│     Provider badge · API key status · Session status and                                         │
-│    todos · Transient indicators · Turn count summary                                             │
+│     Transient indicators: Approval mode, vim/shell/copy mode,                                    │
+│    reduced motion, and error count when active                                                   │
 │                                                                                                  │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                               │
 │                                                                                                  │
@@ -114,26 +132,26 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │  Select which items to display in the sidebar.                                                   │
 │                                                                                                  │
 │  > [] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
-│     Current working directory                                  ┃  M31A              Preview: ┃  │
+│     Current working directory                                  ┃  M31A           NIM · key  ┃  │
 │    [] git-branch                                              ┃ ──────────────────────────── ┃  │
-│     Current git branch name (not shown when unavailable)       ┃ workspace (/directory)       ┃  │
+│     Current git branch name (not shown when unavailable)       ┃ workspace                    ┃  │
 │    [] sandbox                                                 ┃ ~/project/path               ┃  │
-│     Sandbox type and trust indicator                           ┃                              ┃  │
-│    [] model-name                                              ┃ branch                       ┃  │
-│     Current model identifier                                   ┃ master                       ┃  │
-│    [] openrouter-quota                                        ┃                              ┃  │
-│     OpenRouter free-model daily allowance, key spending when   ┃ sandbox                      ┃  │
-│    reported, and M31A-observed requests per minute (this       ┃ docker                       ┃  │
-│    process only)                                               ┃                              ┃  │
-│    [] mcp-status                                              ┃ /model                       ┃  │
-│     Live MCP server connections, effective configuration       ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    scope, capabilities, and session usage                      ┃                              ┃  │
-│    [ ] context-used                                            ┃ OpenRouter quota             ┃  │
-│     Context window usage (used / total, remaining, and         ┃ 38/50 free today · 12 left … ┃  │
-│    percentage when space permits)                              ┃                              ┃  │
-│    [ ] memory-usage                                            ┃ MCP servers                  ┃  │
-│     Memory used by the application                             ┃ Live MCP server connections… ┃  │
-│    [ ] session-id                                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Sandbox type and trust indicator                           ┃ branch                       ┃  │
+│    [] model-name                                              ┃ master                       ┃  │
+│     Current model identifier                                   ┃ sandbox                      ┃  │
+│    [] openrouter-quota                                        ┃ all tools                    ┃  │
+│     OpenRouter free-model daily allowance, key spending when   ┃ /model                       ┃  │
+│    reported, and M31A-observed requests per minute (this       ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    process only)                                               ┃ OpenRouter quota             ┃  │
+│    [] mcp-status                                              ┃ 38/50 free today · 12 left … ┃  │
+│     Live MCP server connections, effective configuration       ┃ MCP servers                  ┃  │
+│    scope, capabilities, and session usage                      ┃ github · Connected           ┃  │
+│    [ ] context-used                                            ┃ api keys (1/7)               ┃  │
+│     Context window usage (used / total, remaining, and         ┃ 1 M31A.md file · 1 MCP serv… ┃  │
+│    percentage when space permits)                              ┃ turns: 0          Alt+S hide ┃  │
+│    [ ] memory-usage                                            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Memory used by the application                                                               │
+│    [ ] session-id                                                                                │
 │     Unique identifier for the current session                                                    │
 │    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
@@ -149,11 +167,21 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │    session.                                                                                      │
 │    [] Show sidebar labels                                                                       │
 │                                                                                                  │
+│    [] Provider badge                                                                            │
+│     Header setup/provider key badge (e.g. NIM · key)                                             │
+│    [] API key status                                                                            │
+│     Per-provider API key list below the items (compact:                                          │
+│    configured-keys row)                                                                          │
+│    [] Session status and todos                                                                  │
+│     Context summary line and todo tray below the items                                           │
+│    [] Sidebar footer                                                                            │
+│     Approval mode, thinking tokens, turn count, and hide                                         │
+│    shortcut at the bottom                                                                        │
 │    Reset to default sidebar                                                                      │
 │                                                                                                  │
 │    Always shown when applicable (automatic)                                                      │
-│     Provider badge · API key status · Session status and                                         │
-│    todos · Transient indicators · Turn count summary                                             │
+│     Transient indicators: Approval mode, vim/shell/copy mode,                                    │
+│    reduced motion, and error count when active                                                   │
 │                                                                                                  │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                               │
 │                                                                                                  │
@@ -168,20 +196,20 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │  Select which items to display in the sidebar.                                                   │
 │                                                                                                  │
 │    [] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
-│     Current working directory                                  ┃  M31A              Preview: ┃  │
+│     Current working directory                                  ┃  M31A           NIM · key  ┃  │
 │    [] git-branch                                              ┃ ──────────────────────────── ┃  │
 │     Current git branch name (not shown when unavailable)       ┃ ~/project/path               ┃  │
-│    [] sandbox                                                 ┃                              ┃  │
-│     Sandbox type and trust indicator                           ┃ master                       ┃  │
-│    [] model-name                                              ┃                              ┃  │
-│     Current model identifier                                   ┃ docker                       ┃  │
-│    [] openrouter-quota                                        ┃                              ┃  │
-│     OpenRouter free-model daily allowance, key spending when   ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    reported, and M31A-observed requests per minute (this       ┃                              ┃  │
-│    process only)                                               ┃ 38/50 free today · 12 left … ┃  │
-│    [] mcp-status                                              ┃                              ┃  │
-│     Live MCP server connections, effective configuration       ┃ Live MCP server connections… ┃  │
-│    scope, capabilities, and session usage                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│    [] sandbox                                                 ┃ master                       ┃  │
+│     Sandbox type and trust indicator                           ┃ all tools                    ┃  │
+│    [] model-name                                              ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│     Current model identifier                                   ┃ 38/50 free today · 12 left … ┃  │
+│    [] openrouter-quota                                        ┃ github · Connected           ┃  │
+│     OpenRouter free-model daily allowance, key spending when   ┃ api keys (1/7)               ┃  │
+│    reported, and M31A-observed requests per minute (this       ┃ 1 M31A.md file · 1 MCP serv… ┃  │
+│    process only)                                               ┃ turns: 0          Alt+S hide ┃  │
+│    [] mcp-status                                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Live MCP server connections, effective configuration                                         │
+│    scope, capabilities, and session usage                                                        │
 │    [ ] context-used                                                                              │
 │     Context window usage (used / total, remaining, and                                           │
 │    percentage when space permits)                                                                │
@@ -203,11 +231,21 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │    session.                                                                                      │
 │  > [ ] Show sidebar labels                                                                       │
 │                                                                                                  │
+│    [] Provider badge                                                                            │
+│     Header setup/provider key badge (e.g. NIM · key)                                             │
+│    [] API key status                                                                            │
+│     Per-provider API key list below the items (compact:                                          │
+│    configured-keys row)                                                                          │
+│    [] Session status and todos                                                                  │
+│     Context summary line and todo tray below the items                                           │
+│    [] Sidebar footer                                                                            │
+│     Approval mode, thinking tokens, turn count, and hide                                         │
+│    shortcut at the bottom                                                                        │
 │    Reset to default sidebar                                                                      │
 │                                                                                                  │
 │    Always shown when applicable (automatic)                                                      │
-│     Provider badge · API key status · Session status and                                         │
-│    todos · Transient indicators · Turn count summary                                             │
+│     Transient indicators: Approval mode, vim/shell/copy mode,                                    │
+│    reduced motion, and error count when active                                                   │
 │                                                                                                  │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                               │
 │                                                                                                  │

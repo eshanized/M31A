@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   ALL_ITEMS,
   AUTOMATIC_SIDEBAR_SECTIONS,
+  DISPLAY_TOGGLES,
   deriveItemsFromLegacySettings,
   resolveSidebarState,
 } from './sidebarItems.js';
@@ -29,6 +30,20 @@ describe('sidebarItems', () => {
       expect(AUTOMATIC_SIDEBAR_SECTIONS.map((s) => s.id)).toContain(
         'api-key-status',
       );
+    });
+
+    it('registers display toggles for the non-ordered sidebar blocks', () => {
+      expect(DISPLAY_TOGGLES.map((t) => t.id)).toEqual([
+        'provider-badge',
+        'api-keys',
+        'session-status',
+        'footer',
+      ]);
+      for (const toggle of DISPLAY_TOGGLES) {
+        expect(toggle.setting).toMatch(/^ui\.sidebar\.show[A-Z]/);
+        expect(toggle.label.length).toBeGreaterThan(0);
+        expect(toggle.description.length).toBeGreaterThan(0);
+      }
     });
   });
 

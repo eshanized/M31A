@@ -70,6 +70,10 @@ Selected keys (the full object contains 36 entries):
 | `hideContextSummary` | `false` | Hide context summary above input. |
 | `sidebar.items` | unset | Ordered sidebar item IDs. |
 | `sidebar.showLabels` | `true` | Show sidebar labels. |
+| `sidebar.showProviderBadge` | `true` | Show provider badge in sidebar header. |
+| `sidebar.showApiKeys` | `true` | Show per-provider API key list. |
+| `sidebar.showSessionStatus` | `true` | Show context summary and todo tray. |
+| `sidebar.showFooter` | `true` | Show sidebar footer (approval, tokens, turns, shortcut). |
 | `sidebar.hideCWD` | `false` | Hide working directory. |
 | `sidebar.hideSandboxStatus` | `false` | Hide sandbox indicator. |
 | `sidebar.hideModelInfo` | `false` | Hide model info. |
@@ -328,6 +332,10 @@ This generated index lists every documented leaf setting, its schema type, defau
 | `ui.hideContextSummary` | `boolean` | `false` | No |
 | `ui.sidebar.items` | `array` | `unset` | No |
 | `ui.sidebar.showLabels` | `boolean` | `true` | No |
+| `ui.sidebar.showProviderBadge` | `boolean` | `true` | No |
+| `ui.sidebar.showApiKeys` | `boolean` | `true` | No |
+| `ui.sidebar.showSessionStatus` | `boolean` | `true` | No |
+| `ui.sidebar.showFooter` | `boolean` | `true` | No |
 | `ui.sidebar.hideCWD` | `boolean` | `false` | No |
 | `ui.sidebar.hideSandboxStatus` | `boolean` | `false` | No |
 | `ui.sidebar.hideModelInfo` | `boolean` | `false` | No |

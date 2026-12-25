@@ -20,16 +20,16 @@
     <text x="648" y="70" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">branch</text>
     <text x="837" y="70" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">master</text>
     <text x="630" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="648" y="87" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/model</text>
     <text x="630" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="648" y="104" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/model</text>
+    <text x="648" y="104" fill="#edf2ee" textLength="243" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-ultra-55…</text>
     <text x="630" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="648" y="121" fill="#edf2ee" textLength="243" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-ultra-55…</text>
+    <text x="648" y="121" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">context</text>
+    <text x="765" y="121" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">1.5k / 1m (0%)</text>
     <text x="630" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="648" y="138" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">context</text>
-    <text x="765" y="138" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">1.5k / 1m (0%)</text>
     <text x="630" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="657" y="155" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">1 M31A.md file</text>
     <text x="630" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="657" y="172" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">1 M31A.md file</text>
     <text x="630" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="630" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="630" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
