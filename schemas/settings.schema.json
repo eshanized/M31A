@@ -2674,6 +2674,47 @@
       },
       "additionalProperties": false
     },
+    "git": {
+      "title": "Git",
+      "description": "Git workflow and AI contribution attribution settings.",
+      "markdownDescription": "Git workflow and AI contribution attribution settings.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `{}`",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "attribution": {
+          "title": "Contribution Attribution",
+          "description": "Controls M31A AI contribution attribution on commits authored or materially modified by M31A. Does not modify your Git user.name, user.email, signing configuration, or hooks.",
+          "markdownDescription": "Controls M31A AI contribution attribution on commits authored or materially modified by M31A. Does not modify your Git user.name, user.email, signing configuration, or hooks.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `{}`",
+          "default": {},
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "title": "Enable Attribution",
+              "description": "Append M31A attribution footers and co-author trailers to qualifying commits authored or materially modified by M31A.",
+              "markdownDescription": "Append M31A attribution footers and co-author trailers to qualifying commits authored or materially modified by M31A.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `true`",
+              "default": true,
+              "type": "boolean"
+            },
+            "name": {
+              "title": "Attribution Name",
+              "description": "Display name used in the generated-by footer and Co-Authored-By trailer.",
+              "markdownDescription": "Display name used in the generated-by footer and Co-Authored-By trailer.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `M31A`",
+              "default": "M31A",
+              "type": "string"
+            },
+            "email": {
+              "title": "Co-Author Email",
+              "description": "Email address used in the Co-Authored-By trailer. Defaults to 373349270+m31a-code[bot]@users.noreply.github.com. When set to an empty string or an invalid value, the generated-by footer is kept and the Co-Authored-By trailer is omitted. For linked GitHub profile attribution, this email must be associated with a GitHub account.",
+              "markdownDescription": "Email address used in the Co-Authored-By trailer. Defaults to 373349270+m31a-code[bot]@users.noreply.github.com. When set to an empty string or an invalid value, the generated-by footer is kept and the Co-Authored-By trailer is omitted. For linked GitHub profile attribution, this email must be associated with a GitHub account.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `373349270+m31a-code[bot]@users.noreply.github.com`",
+              "default": "373349270+m31a-code[bot]@users.noreply.github.com",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "admin": {
       "title": "Admin",
       "description": "Settings configured remotely by enterprise admins.",

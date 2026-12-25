@@ -23,6 +23,9 @@ import {
   DEFAULT_LSP_MAX_CONCURRENT_SERVERS,
   MIN_LSP_MAX_CONCURRENT_SERVERS,
   MAX_LSP_MAX_CONCURRENT_SERVERS,
+  DEFAULT_GIT_ATTRIBUTION_ENABLED,
+  DEFAULT_GIT_ATTRIBUTION_NAME,
+  DEFAULT_GIT_ATTRIBUTION_EMAIL,
   EDITOR_OPTIONS,
   AuthProviderType,
   type LspServerConfigInput,
@@ -3092,6 +3095,68 @@ const SETTINGS_SCHEMA = {
         additionalProperties: {
           type: 'object',
           ref: 'LspServerConfig',
+        },
+      },
+    },
+  },
+
+  git: {
+    type: 'object',
+    label: 'Git',
+    category: 'General',
+    requiresRestart: false,
+    default: {},
+    description: 'Git workflow and AI contribution attribution settings.',
+    showInDialog: false,
+    properties: {
+      attribution: {
+        type: 'object',
+        label: 'Contribution Attribution',
+        category: 'General',
+        requiresRestart: false,
+        default: {},
+        description: oneLine`
+          Controls M31A AI contribution attribution on commits authored or
+          materially modified by M31A. Does not modify your Git user.name,
+          user.email, signing configuration, or hooks.
+        `,
+        showInDialog: false,
+        properties: {
+          enabled: {
+            type: 'boolean',
+            label: 'Enable Attribution',
+            category: 'General',
+            requiresRestart: false,
+            default: DEFAULT_GIT_ATTRIBUTION_ENABLED as boolean,
+            description:
+              'Append M31A attribution footers and co-author trailers to qualifying commits authored or materially modified by M31A.',
+            showInDialog: false,
+          },
+          name: {
+            type: 'string',
+            label: 'Attribution Name',
+            category: 'General',
+            requiresRestart: false,
+            default: DEFAULT_GIT_ATTRIBUTION_NAME as string,
+            description:
+              'Display name used in the generated-by footer and Co-Authored-By trailer.',
+            showInDialog: false,
+          },
+          email: {
+            type: 'string',
+            label: 'Co-Author Email',
+            category: 'General',
+            requiresRestart: false,
+            default: DEFAULT_GIT_ATTRIBUTION_EMAIL as string,
+            description: oneLine`
+              Email address used in the Co-Authored-By trailer. Defaults to
+              ${DEFAULT_GIT_ATTRIBUTION_EMAIL}. When set to an empty string or
+              an invalid value, the generated-by footer is kept and the
+              Co-Authored-By trailer is omitted. For linked GitHub profile
+              attribution, this email must be associated with a GitHub account.
+            `,
+            showInDialog: false,
+          },
         },
       },
     },
