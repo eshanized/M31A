@@ -13,6 +13,9 @@ description: M31A कैसे एक प्रॉम्प्ट को NIM र
 | `packages/core/src/core/m31aChat.ts` | हिस्ट्री, रीट्राई, रिक्वेस्ट निर्माण, और रिकॉर्डिंग का मालिक है। |
 | `packages/core/src/core/turn.ts` | एक स्ट्रीम्ड मॉडल रिस्पांस को टाइप्ड इवेंट्स में बदलता है। |
 | `packages/core/src/core/nvidiaNimContentGenerator.ts` | M31A रिक्वेस्ट को OpenAI-कम्पैटिबल NIM कॉल्स में मैप करता है। |
+| `packages/core/src/prompts/user-request.ts` | प्रामाणिक यूजर रिक्वेस्ट एक्सट्रैक्शन और रनटाइम `WeakMap` पार्ट प्रोवेनेंस। |
+| `packages/core/src/services/taskExecutionController.ts` | स्ट्रक्चर्ड `TaskContract`, फेज़, राइट स्कोप, रिसर्च बजट और सिमेंटिक वॉचडॉग। |
+| `packages/core/src/services/taskShellPolicy.ts` | कैपेबिलिटी-आधारित टूल वर्गीकरण, रीड-ओनली शेल विश्लेषण और वेरिफिकेशन पार्सिंग। |
 | `packages/core/src/scheduler/scheduler.ts` | टूल कॉल्स को वैलिडेट, कन्फर्म, और चलाता है। |
 | `packages/core/src/services/chatRecordingService.ts` | ड्यूरेबल सेशन रिकॉर्ड लिखता है। |
 
@@ -97,7 +100,18 @@ Authorization: Bearer $NVIDIA_API_KEY
 
 विवरण और प्रीसिडेंस के लिए [टूल एक्जीक्यूशन](/hi/concepts/tool-execution) और [पॉलिसी मूल्यांकन](/hi/concepts/policy-evaluation) पढ़ें।
 
-## 6. पर्सिस्टेंस और कंटिन्यूएशन
+## 6. टास्क एक्जीक्यूशन लाइफसाइकिल और सिमेंटिक वॉचडॉग
+
+`TaskExecutionController` (`packages/core/src/services/taskExecutionController.ts`)
+प्रत्येक `promptId` के लिए एक टाइप्ड `TaskContract` बनाए रखता है ताकि लंबे टर्न सीमित, ऑडिटेबल और यूजर के वास्तविक अनुरोध के अनुरूप रहें:
+
+- **प्रामाणिक यूजर रिक्वेस्ट प्रोवेनेंस (`user-request.ts`)।** स्पष्ट कॉलर-प्रदत्त `authoritativeUserRequest` और रनटाइम-ओनली `WeakMap` पार्ट प्रोवेनेंस टैग (`source === 'user'`) संलग्न स्किल निर्देशों, एजेंट नोट्स, हुक पेलोड, MCP रिसोर्सेज और संदर्भित फाइलों को यूजर इंटेंट से अलग रखते हैं। अनट्रस्टेड कंटेंट `<user_request>` निर्देश को जाल नहीं कर सकता या अनुमतियां ओवरराइड नहीं कर सकता।
+- **वैलिडेटेड फेज़ और राइट स्कोप।** प्रत्येक टास्क एक निश्चित इंटेंट (`answer`, `research`, `implementation`, `debugging`, `review`, `planning`, `automation`) ट्रैक करता है, वैलिडेटेड फेज़ (`classification`, `research`, `strategy`, `implementation`, `verification`, `completed`, `blocked`) से गुज़रता है, और रनटाइम-प्रामाणिक `authorizedWriteScope` (`none`, `plan-only`, या `workspace`) लागू करता है।
+- **अडैप्टिव रिसर्च बजट और वॉचडॉग।** `evaluateProgress()` प्रोडक्टिव बनाम अनप्रोडक्टिव डिस्कवरी कॉल, दोहराई गई राइट विफलताओं और ठहराव सीमाओं की निगरानी करता है (सक्रिय टूल एक्जीक्यूशन टर्न-स्टॉल जांच से मुक्त हैं)। टास्क ठहरने पर यह नज या स्टॉप करता है और `LoopType.SEMANTIC_STALL` के साथ `LoopDetectedEvent` उत्सर्जित करता है।
+- **कैपेबिलिटी-आधारित टूल और वेरिफिकेशन पॉलिसी (`taskShellPolicy.ts`)।** टूल्स को `read_only`, `tracker_state`, `workspace_mutation`, `external_mutation`, या `shell_execution` के रूप में वर्गीकृत किया जाता है। रीड-ओनली शेल विश्लेषण साइड इफेक्ट सुरक्षित साबित न होने पर फेल-क्लोज्ड होता है; वेरिफिकेशन रिकॉर्ड एक्जीक्यूटेबल, आर्ग्स, `cwd`, एग्जिट कोड और श्रेणियां (`test`, `build`, `typecheck`, `lint`, `check`) ट्रैक करते हैं।
+- **कॉम्प्रेशन में संरक्षण।** सीरियलाइज़्ड `<task_execution_state>` ब्लॉक हिस्ट्री ट्रंकेशन, कॉन्टेक्स्ट कॉम्प्रेशन और सेशन कंटिन्यूएशन में सुरक्षित रहता है।
+
+## 7. पर्सिस्टेंस और कंटिन्यूएशन
 
 `ChatRecordingService` मेटाडेटा, मैसेज, टूल कॉल्स, थॉट्स, टोकन सारांश, और पैच को प्रोजेक्ट टेम्प डायरेक्टरी के तहत एक JSONL सेशन फाइल में जोड़ता है। सबएजेंट सेशन पैरेंट सेशन ID के तहत नेस्टेड होते हैं। एक्जीक्यूशन से पहले शेड्यूल्ड टूल कॉल्स रिकॉर्ड करने का मतलब है कि एक इंटरप्टेड प्रोसेस फिर भी एक ड्यूरेबल ट्रेस छोड़ता है।
 
@@ -105,7 +119,7 @@ Authorization: Bearer $NVIDIA_API_KEY
 
 रिज्यूम पर, `M31aChat` कैनोनिकल कन्वर्टर का उपयोग करके पर्सिस्टेड रिकॉर्ड से हिस्ट्री को रीबिल्ड करता है, जो टूल कॉल्स और थॉट्स को संरक्षित करता है। कॉम्प्रेशन तब पुराने टूल आउटपुट को कॉलैप्स कर सकता है जबकि सबसे हाल के टर्न्स को प्रोटेक्ट करता है।
 
-## 7. एंड-टू-एंड व्यू
+## 8. एंड-टू-एंड व्यू
 
 ```text
 prompt assembly

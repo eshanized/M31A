@@ -41,7 +41,7 @@ m31a skills link <path>
 m31a skills uninstall <name> [--scope]
 ```
 
-TUI में, `/skills list|link|disable|enable|reload` उपयोग करें। कमांड स्किल्स फीचर सेटिंग द्वारा गेटेड है।
+TUI में, `/skills list|activity|link|disable|enable|reload` उपयोग करें। कमांड स्किल्स फीचर सेटिंग द्वारा गेटेड है। `/skills activity` इस सेशन की स्किल उपलब्धता और एक्टिवेशन हिस्ट्री दिखाता है, जो कॉन्फ़िगरेबल `skill-activity` साइडबार सेक्शन में भी दिखती है।
 
 ## सेटिंग्स
 
@@ -56,7 +56,9 @@ TUI में, `/skills list|link|disable|enable|reload` उपयोग कर�
 
 ## बिल्ट-इन स्किल्स
 
-कोर पैकेज `packages/core/src/skills/builtin/` के तहत बिल्ट-इन स्किल्स शिप करता है, जिसमें `skill-creator` शामिल है। उदाहरण स्किल्स `bundle/examples/skills/` के तहत भी बंडल्ड हैं।
+कोर पैकेज `packages/core/src/skills/builtin/` के तहत 20 बिल्ट-इन स्किल्स शिप करता है, जिनमें `skill-creator`, वेब-डेवलपमेंट पैक (`frontend-design`, `frontend-foundations`, `nextjs`, `react-patterns`, `vue-nuxt`, `svelte-sveltekit`, `angular`, `astro-vite`, `styling-systems`, `web-accessibility`, `web-performance`, `browser-testing`), और बैकएंड/API (`backend-api`), Python (`python-development`), डेटाबेस (`database-design`), DevOps (`devops-delivery`), मोबाइल (`mobile-development`), डॉक्यूमेंटेशन (`documentation-writing`), और टेस्टिंग (`testing-quality`) पैक शामिल हैं। उदाहरण स्किल्स `bundle/examples/skills/` के तहत भी बंडल्ड हैं।
+
+`m31a skills list` और `/skills list` डिफ़ॉल्ट रूप से बिल्ट-इन स्किल्स अलग ग्रुप में दिखाते हैं। डिटेक्टेड प्रोजेक्ट प्रोफाइल से मेल खाने वाली टैग्ड स्किल्स `[Matches project]` के रूप में चिह्नित होती हैं। `ProjectProfileService` (`packages/core/src/project-profile/`) मैनिफेस्ट और लॉकफाइलों से सीमित, रीड-ओनली स्टैक डिटेक्शन करता है (कोड चलाए बिना, सिमलिंक फॉलो किए बिना या `.env*` पढ़े बिना) और वर्तमान टास्क के साथ मिलकर यह तय करता है कि कौन सी टैग्ड स्किल्स मॉडल को विज्ञापित की जाएं। स्किल्स फ्रंटमैटर में वैकल्पिक `applicability` टैग सूची से इस मैचिंग में शामिल हो सकती हैं; अनटैग्ड स्किल्स हमेशा विज्ञापित होती हैं।
 
 ## सर्वोत्तम प्रथाएं
 

@@ -44,7 +44,7 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/rewind` | बातचीत को एक चेकपॉइंट पर रिवाइंड करें। |
 | `/settings` | सेटिंग्स डायलॉग खोलें। |
 | `/shortcuts` | कीबोर्ड शॉर्टकट्स दिखाएं। |
-| `/sidebar` | स्टेटस साइडबार टॉगल या कॉन्फिगर करें (एलायस: `/statusline`)। |
+| `/sidebar` | साइडबार एडिटर खोलकर सेक्शन क्रमबद्ध/टॉगल करें (`mcp-status`, `skill-activity`, कॉन्टेक्स्ट उपयोग आदि), डिस्प्ले ब्लॉक टॉगल करें और लाइव प्रीव्यू देखें (एलायस: `/statusline`)। |
 | `/skills` | एजेंट स्किल्स लिस्ट, लिंक, इनेबल, डिसेबल, या रीलोड करें। |
 | `/setup-github` | GitHub इंटीग्रेशन कॉन्फिगर करें। |
 | `/stats` | सेशन, मॉडल और टूल आँकड़े तथा 196-दिन का इंजीनियरिंग गतिविधि हीटमैप दिखाएं (एलायस: `/usage`)। |
@@ -68,7 +68,7 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | कमांड | सबकमांड्स |
 | --- | --- |
 | `/agents` | `list`, `enable`, `disable`, `config`, `reload` |
-| `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints` |
+| `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints`, `tag <session-id-or-number> <tag>` |
 | `/commands` | `list`, `reload` |
 | `/directory` | `add`, `show` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
@@ -83,7 +83,7 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/stash` | `list`, `save`, `pop`, `clear` |
 | `/stats` | `session`, `model`, `tools`, `heatmap` |
 | `/tools` | `list`, `desc` |
-| `/skills` | `list`, `link`, `disable`, `enable`, `reload` |
+| `/skills` | `list`, `activity`, `link`, `disable`, `enable`, `reload` |
 | `/thinking` | `default`, `off`, `minimal`, `low`, `medium`, `high` |
 | `/voice` | `model` |
 

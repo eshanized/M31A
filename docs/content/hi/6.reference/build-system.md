@@ -16,6 +16,9 @@ M31A सादे Node स्क्रिप्ट्स, TypeScript प्र�
 | `npm run build:sandbox` | `scripts/build_sandbox.js` के माध्यम से कंटेनर सैंडबॉक्स बनाएं। |
 | `npm run build:binary` | `scripts/build_binary.js` के माध्यम से SEA बाइनरी उत्पन्न करें। |
 | `npm run generate` | बिल्ड द्वारा उपयोग की जाने वाली Git कमिट इन्फो जनरेट करें। |
+| `npm run transparency:generate` | डिपेंडेंसी इन्वेंट्री, CycloneDX 1.6 SBOM, और `THIRD_PARTY_NOTICES.md` जनरेट करें। |
+| `npm run transparency:validate` | वेंडर्ड JSON स्कीमा के विरुद्ध CycloneDX 1.6 SBOM वैलिडेट करें। |
+| `npm run transparency:verify-package` | ट्रांसपेरेंसी आर्टिफैक्ट्स और मैनिफेस्ट सटीकता के लिए पैक्ड npm टारबॉल जांचें। |
 | `npm run clean` | `scripts/clean.js` के साथ जनरेटेड आर्टिफैक्ट्स हटाएं। |
 | `npm run preflight` | क्लीन, इंस्टॉल, फॉर्मेट, बिल्ड, लिंट, टाइपचेक, और टेस्ट। |
 
@@ -47,9 +50,9 @@ Node 25.5 और नए पर यह नेटिव `node --build-sea` उप�
 
 - `linux-x64`
 - `linux-arm64`
-- `darwin-arm64`
-- `darwin-x64`
-- `win32-x64`
+- `darwin-arm64` (डिफ़ॉल्ट `macos-26`, `MACOS_ARM64_RUNNER` से ओवरराइड योग्य; बिल्ड और पैकेजिंग एक ही समेकित रनर पर चलते हैं)
+- `darwin-x64` (`macos-15-intel`)
+- `win32-x64` (स्टैंडअलोन `.exe`, ZIP, स्थिर MSI इंस्टॉलर और Chocolatey पैकेज)
 
 `sea/sea-launch.cjs` लॉन्चर बूटस्ट्रैप है; `sea/sea-launch.test.js` इसे वेरिफाई करता है। प्रत्येक रिलीज के साथ `SHA256SUMS` पब्लिश होता है।
 
@@ -63,6 +66,18 @@ Node 25.5 और नए पर यह नेटिव `node --build-sea` उप�
 | `schemas/settings.schema.json` | `npm run schema:settings`। |
 
 जनरेटेड पाथ्स git द्वारा नज़रअंदाज किए जाते हैं और `npm run clean` द्वारा हटा दिए जाते हैं।
+
+## डिपेंडेंसी ट्रांसपेरेंसी और SBOM पाइपलाइन
+
+`npm run bundle` के बाद सप्लाई-चेन आर्टिफैक्ट्स जनरेट और सत्यापित करने के लिए ट्रांसपेरेंसी स्क्रिप्ट्स चलाएं (आउटपुट डायरेक्टरी डिफ़ॉल्ट `dist/transparency`, या `M31A_TRANSPARENCY_OUT_DIR`):
+
+```bash
+npm run transparency:generate
+npm run transparency:validate
+npm run transparency:verify-package
+```
+
+`scripts/generate-dependency-transparency.js` esbuild मेटाडेटा (`bundle/esbuild-cli.meta.json`, `bundle/esbuild-worker.meta.json`, और `bundle/esbuild-externals.json`) पढ़कर `dependency-inventory.json`, `sbom/cyclonedx.json` (CycloneDX 1.6), और `THIRD_PARTY_NOTICES.md` लिखता है। `scripts/validate-sbom.js` `schemas/cyclonedx/` के वेंडर्ड स्कीमा के विरुद्ध SBOM जांचता है, और `scripts/verify-npm-package.js` पैक्ड npm टारबॉल सत्यापित करता है।
 
 ## क्वालिटी गेट्स
 

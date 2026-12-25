@@ -14,6 +14,8 @@ description: टूल्स कैसे खोजे जाते हैं, �
 | `packages/core/src/scheduler/scheduler.ts` | वैलिडेशन, अप्रूवल, शेड्यूलिंग, एक्जीक्यूशन ऑर्केस्ट्रेशन। |
 | `packages/core/src/scheduler/policy.ts` | पॉलिसी लुकअप और कन्फर्मेशन परिणाम हैंडलिंग। |
 | `packages/core/src/scheduler/tool-executor.ts` | इनवोकेशन एक्जीक्यूशन और रिजल्ट शेपिंग। |
+| `packages/core/src/services/taskShellPolicy.ts` | कैपेबिलिटी वर्गीकरण, फेल-क्लोज्ड रीड-ओनली शेल विश्लेषण और वेरिफिकेशन पार्सिंग। |
+| `packages/core/src/services/fileSystemService.ts` | फाइलसिस्टम कैपेबिलिटी डिस्कवरी, `ENOTSUP` एरर और स्ट्रीमिंग BOM-अवेयर रेंज रीड। |
 | `packages/core/src/core/coreToolHookTriggers.ts` | `BeforeTool` और `AfterTool` इनवोकेशन प्लंबिंग। |
 
 ## 1. डिस्कवरी
@@ -64,6 +66,8 @@ model emits function call
 5. **`AfterTool` एक्जीक्यूशन के बाद चलता है** `packages/core/src/core/coreToolHookTriggers.ts` में `executeToolWithHooks()` के माध्यम से। यह रिजल्ट को ब्लॉक कर सकता है, कॉन्टेक्स्ट जोड़ सकता है, या एक टेल टूल कॉल रिक्वेस्ट कर सकता है जिसका रिजल्ट मूल रिस्पांस को रिप्लेस करता है।
 
 एक्जीक्यूटर जानबूझकर एक सेकेंड `BeforeTool` फायर को छोड़ देता है, ताकि एक हुक एक कॉल के लिए दो बार मूल्यांकन न हो।
+
+कन्फर्मेशन और एक्जीक्यूशन से पहले `taskShellPolicy.ts` से टूल कैपेबिलिटी मेटाडेटा (`read_only`, `tracker_state`, `workspace_mutation`, `external_mutation`, या `shell_execution`) सक्रिय टास्क के `authorizedWriteScope` (`none`, `plan-only`, या `workspace`) के विरुद्ध जांचा जाता है। साइड इफेक्ट सुरक्षित साबित न होने पर रीड-ओनली शेल जांच फेल-क्लोज्ड होती है, और शेल एग्जिट कोड, वर्किंग डायरेक्टरी और बाहरी परिणाम टास्क एक्जीक्यूशन स्टेट में रिकॉर्ड होते हैं। फाइलसिस्टम ऑपरेशनों के लिए `getFileSystemCapabilities()` बैकएंड समर्थन स्पष्ट रूप से बताता है; असमर्थित बैकएंड मानकीकृत `ENOTSUP` एरर (`createUnsupportedCapabilityError()`) लौटाते हैं।
 
 ## 4. कन्फर्मेशन और पॉलिसी अपडेट
 

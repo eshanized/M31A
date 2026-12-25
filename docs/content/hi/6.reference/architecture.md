@@ -29,7 +29,7 @@ ESLint वर्कस्पेस के बीच पैकेज इम्प
 
 ## मुख्य सबसिस्टम्स
 
-- **NIM क्लाइंट** — `packages/core/src/core/nvidiaNimContentGenerator.ts`; `NVIDIA_API_KEY` और OpenAI-कम्पैटिबल प्रोटोकॉल मैपिंग का उपयोग करता है।
+- **प्रोवाइडर रजिस्ट्री और मॉडल कैटलॉग** — `packages/core/src/providers/registry.ts` और `packages/core/src/providers/catalogue/` बिल्ट-इन (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) और कस्टम प्रोवाइडर (`openai-chat`, `openai-responses`, और `anthropic` वायर प्रोटोकॉल सहित), मानकीकृत मेटाडेटा/कम्पैटिबिलिटी हेल्पर्स और कैटलॉग कैशिंग संभालते हैं।
 - **टूल सिस्टम** — `packages/core/src/tools/`; [बिल्ट-इन टूल्स](/hi/guides/tools) देखें।
 - **पॉलिसी इंजन** — `packages/core/src/policy/`; [अप्रूवल मोड्स](/hi/guides/approval-modes) देखें।
 - **कॉन्टेक्स्ट कम्प्रेशन** — `packages/core/src/context/`; [सेशन्स और कॉन्टेक्स्ट](/hi/guides/sessions-and-context) देखें।
@@ -37,6 +37,17 @@ ESLint वर्कस्पेस के बीच पैकेज इम्प
 - **हुक्स** — `packages/core/src/hooks/`।
 - **स्किल्स** — `packages/core/src/skills/`।
 - **ACP** — `packages/cli/src/acp/`।
+- **टास्क एक्जीक्यूशन लाइफसाइकिल और शेल पॉलिसी** — `packages/core/src/services/taskExecutionController.ts`, `packages/core/src/services/taskShellPolicy.ts`, और `packages/core/src/prompts/user-request.ts` प्रामाणिक यूजर रिक्वेस्ट प्रोवेनेंस, वैलिडेटेड टास्क फेज़, `authorizedWriteScope`, कैपेबिलिटी-आधारित शेल/वेरिफिकेशन पॉलिसी और सिमेंटिक स्टॉल डिटेक्शन लागू करते हैं।
+- **फाइलसिस्टम सर्विस कैपेबिलिटीज** — `packages/core/src/services/fileSystemService.ts` बैकएंड कैपेबिलिटी फ्लैग्स, मानकीकृत `ENOTSUP` एरर और स्ट्रीमिंग BOM-अवेयर रेंज रीड प्रदान करता है।
+- **प्रोजेक्ट प्रोफाइल** — `packages/core/src/project-profile/` सीमित, रीड-ओनली स्टैक डिटेक्शन और स्किल मैचिंग करता है।
+- **इम्पैक्ट विश्लेषण** — `packages/core/src/impact/`; [Impact Analysis](/hi/guides/impact-analysis) देखें।
+- **नेटिव LSP** — `packages/core/src/lsp/`; [Native LSP](/hi/guides/lsp) देखें।
+- **वेब रेंडरिंग** — `packages/core/src/web/rendering/` और `packages/core/src/web/lightpanda/` (वैकल्पिक Lightpanda JS रेंडरिंग)।
+- **सेफ्टी चेकर्स** — `packages/core/src/safety/` (`allowed-path`, `plan-mode-command-guard`, और एक्सपेरिमेंटल `conseca`)।
+- **रूटिंग, उपलब्धता और फॉलबैक** — `packages/core/src/routing/`, `packages/core/src/availability/`, और `packages/core/src/fallback/`।
+- **एक्सटर्नल सेशन कंटिन्यूएशन** — `packages/core/src/external/`; [External session continuation](/hi/guides/external-session-continuation) देखें।
+- **वॉइस ट्रांसक्रिप्शन** — `packages/core/src/voice/`; [Voice mode](/hi/guides/voice-mode) देखें।
+- **रिमोट गेटवे, हब, शेड्यूल्स और कनेक्टर्स** — `packages/cli/src/remote/`, `packages/cli/src/hub/`, `packages/cli/src/schedules/`, और `packages/cli/src/connectors/`।
 - **सैंडबॉक्स** — `packages/cli/src/utils/sandbox.ts` और macOS प्रोफाइल फाइलें।
 
 ## बिल्ड और बंडल पाइपलाइन

@@ -4,8 +4,13 @@ description: Aliases, overrides, model definitions, ID resolutions, and fallback
 ---
 
 `modelConfigs` is the most detailed settings object in M31A. It controls how a
-requested model name becomes a concrete NVIDIA NIM model request, including
-aliases, tier resolution, and fallback behavior. The generated defaults are in
+requested model name becomes a concrete NVIDIA NIM or configured provider
+request (supporting `openai-chat`, `openai-responses`, and `anthropic` wire
+protocols), including aliases, tier resolution, per-call thinking/output-token
+overrides, and fallback behavior. When `--provider` selects a provider with no
+built-in default model and no explicit `--model`, env var, or matching
+`model.name` is set, the CLI falls back to the most recent matching entry in
+`model.recent`. The generated defaults are in
 `packages/core/src/config/defaultModelConfigs.ts`.
 
 ## Top-level keys

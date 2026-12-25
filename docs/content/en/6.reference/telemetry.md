@@ -76,7 +76,9 @@ Metric export uses a 10-second interval.
   Otherwise the recorded prompt body is a length-only message.
 - Event names cover configuration, user prompts, tool calls, API requests,
   errors and responses, compression, rewind, slash commands, model routing,
-  approval mode, hooks, and agent lifecycle.
+  approval mode, hooks, loop detection (including `LoopType.SEMANTIC_STALL` /
+  `semantic_stall` from the task execution semantic watchdog), and agent
+  lifecycle.
 - Keep `logPrompts` unset for sensitive work, and use
   `security.environmentVariableRedaction` to protect secrets from logs and
   exported sessions.

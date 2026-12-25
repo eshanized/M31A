@@ -47,7 +47,7 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/rewind` | কথোপকথনকে একটি চেকপয়েন্টে রিওয়াইন্ড করুন। |
 | `/settings` | সেটিংস ডায়ালগ খুলুন। |
 | `/shortcuts` | কীবোর্ড শর্টকাট দেখান। |
-| `/sidebar` | স্ট্যাটাস সাইডবার টগল বা কনফিগার করুন (এলিয়াস: `/statusline`)। |
+| `/sidebar` | সাইডবার এডিটর খুলে সেকশন সাজান/টগল করুন (`mcp-status`, `skill-activity`, কনটেক্স্ট ব্যবহার ইত্যাদি), ডিসপ্লে ব্লক টগল করুন ও লাইভ প্রিভিউ দেখুন (এলিয়াস: `/statusline`)। |
 | `/skills` | এজেন্ট স্কিল লিস্ট, লিংক, এনাবল, ডিজেবল, বা রিলোড করুন। |
 | `/setup-github` | GitHub ইন্টিগ্রেশন কনফিগার করুন। |
 | `/stats` | সেশন, মডেল ও টুল পরিসংখ্যান এবং ১৯৬ দিনের ইঞ্জিনিয়ারিং অ্যাক্টিভিটি হিটম্যাপ দেখান (এলিয়াস: `/usage`)। |
@@ -71,7 +71,7 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | কমান্ড | সাবকমান্ড |
 | --- | --- |
 | `/agents` | `list`, `enable`, `disable`, `config`, `reload` |
-| `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints` |
+| `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints`, `tag <session-id-or-number> <tag>` |
 | `/commands` | `list`, `reload` |
 | `/directory` | `add`, `show` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
@@ -86,7 +86,7 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/stash` | `list`, `save`, `pop`, `clear` |
 | `/stats` | `session`, `model`, `tools`, `heatmap` |
 | `/tools` | `list`, `desc` |
-| `/skills` | `list`, `link`, `disable`, `enable`, `reload` |
+| `/skills` | `list`, `activity`, `link`, `disable`, `enable`, `reload` |
 | `/thinking` | `default`, `off`, `minimal`, `low`, `medium`, `high` |
 | `/voice` | `model` |
 

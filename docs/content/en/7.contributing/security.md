@@ -26,6 +26,11 @@ M31A executes code and edits files in your workspace. Its controls are layered:
 3. **Sandboxing** — macOS Seatbelt profiles and container sandboxes.
 4. **Secret hygiene** — environment variable redaction and excluded variables.
 5. **MCP** — allowlists and admin restrictions for external code.
+6. **Request provenance and fail-closed capabilities** — runtime `WeakMap`
+   part provenance (`user-request.ts`) prevents untrusted files, skills, hooks,
+   or MCP payloads from forging user directives; `taskShellPolicy.ts` and
+   `TaskExecutionController` enforce `authorizedWriteScope` and fail-closed
+   read-only shell checks before confirmation and execution.
 
 See [Sandboxing](/en/guides/sandboxing) and
 [Approval modes](/en/guides/approval-modes) for configuration.
@@ -44,6 +49,10 @@ See [Sandboxing](/en/guides/sandboxing) and
 - GitHub Actions are pinned to 40-character commit SHAs and checked in CI.
 - Dependencies are monitored by Dependabot.
 - Release artifacts include a `SHA256SUMS` file for verification.
+- Supply-chain transparency artifacts (`dependency-inventory.json`, CycloneDX
+  1.6 SBOM at `sbom/cyclonedx.json`, and `THIRD_PARTY_NOTICES.md`) are
+  generated and validated via `npm run transparency:generate`,
+  `npm run transparency:validate`, and `npm run transparency:verify-package`.
 
 ## Next steps
 

@@ -29,7 +29,7 @@ ESLint ওয়ার্কস্পেসের মাঝপথে প্যা�
 
 ## মূল সাবসিস্টেম
 
-- **NIM ক্লায়েন্ট** — `packages/core/src/core/nvidiaNimContentGenerator.ts`; `NVIDIA_API_KEY` এবং OpenAI-সামঞ্জস্যপূর্ণ প্রোটোকল ম্যাপিং ব্যবহার করে।
+- **প্রোভাইডার রেজিস্ট্রি ও মডেল ক্যাটালগ** — `packages/core/src/providers/registry.ts` এবং `packages/core/src/providers/catalogue/` বিল্ট-ইন (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) ও কাস্টম প্রোভাইডার (`openai-chat`, `openai-responses`, এবং `anthropic` ওয়্যার প্রোটোকলসহ), স্ট্যান্ডার্ডাইজড মেটাডেটা/কম্প্যাটিবিলিটি হেল্পার ও ক্যাটালগ ক্যাশিং পরিচালনা করে।
 - **টুল সিস্টেম** — `packages/core/src/tools/`; [বিল্ট-ইন টুলস](/bn/guides/tools) দেখুন।
 - **পলিসি ইঞ্জিন** — `packages/core/src/policy/`; [আপ্রুবাল মোড](/bn/guides/approval-modes) দেখুন।
 - **কনটেক্স্ট কম্প্রেশন** — `packages/core/src/context/`; [সেশন এবং কনটেক্সট](/bn/guides/sessions-and-context) দেখুন।
@@ -37,6 +37,17 @@ ESLint ওয়ার্কস্পেসের মাঝপথে প্যা�
 - **হুক** — `packages/core/src/hooks/`।
 - **স্কিল** — `packages/core/src/skills/`।
 - **ACP** — `packages/cli/src/acp/`।
+- **টাস্ক এক্সিকিউশন লাইফসাইকেল ও শেল পলিসি** — `packages/core/src/services/taskExecutionController.ts`, `packages/core/src/services/taskShellPolicy.ts`, এবং `packages/core/src/prompts/user-request.ts` প্রামাণিক ইউজার রিকোয়েস্ট প্রোভেন্যান্স, ভ্যালিডেটেড টাস্ক ফেজ, `authorizedWriteScope`, ক্যাপাবিলিটি-ভিত্তিক শেল/ভেরিফিকেশন পলিসি এবং সিম্যান্টিক স্টল ডিটেকশন প্রয়োগ করে।
+- **ফাইলসিস্টেম সার্ভিস ক্যাপাবিলিটি** — `packages/core/src/services/fileSystemService.ts` ব্যাকএন্ড ক্যাপাবিলিটি ফ্ল্যাগ, স্ট্যান্ডার্ডাইজড `ENOTSUP` এরর এবং স্ট্রিমিং BOM-অ্যাওয়ার রেঞ্জ রিড প্রদান করে।
+- **প্রজেক্ট প্রোফাইল** — `packages/core/src/project-profile/` সীমিত, রিড-ওনলি স্ট্যাক ডিটেকশন এবং স্কিল ম্যাচিং করে।
+- **ইমপ্যাক্ট অ্যানালাইসিস** — `packages/core/src/impact/`; [Impact Analysis](/bn/guides/impact-analysis) দেখুন।
+- **নেটিভ LSP** — `packages/core/src/lsp/`; [Native LSP](/bn/guides/lsp) দেখুন।
+- **ওয়েব রেন্ডারিং** — `packages/core/src/web/rendering/` এবং `packages/core/src/web/lightpanda/` (ঐচ্ছিক Lightpanda JS রেন্ডারিং)।
+- **সেফটি চেকার** — `packages/core/src/safety/` (`allowed-path`, `plan-mode-command-guard`, এবং এক্সপেরিমেন্টাল `conseca`)।
+- **রাউটিং, অ্যাভেইলেবিলিটি ও ফলব্যাক** — `packages/core/src/routing/`, `packages/core/src/availability/`, এবং `packages/core/src/fallback/`।
+- **এক্সটার্নাল সেশন কনটিনিউয়েশন** — `packages/core/src/external/`; [External session continuation](/bn/guides/external-session-continuation) দেখুন।
+- **ভয়েস ট্রান্সক্রিপশন** — `packages/core/src/voice/`; [Voice mode](/bn/guides/voice-mode) দেখুন।
+- **রিমোট গেটওয়ে, হাব, শিডিউল ও কানেক্টর** — `packages/cli/src/remote/`, `packages/cli/src/hub/`, `packages/cli/src/schedules/`, এবং `packages/cli/src/connectors/`।
 - **স্যান্ডবক্স** — `packages/cli/src/utils/sandbox.ts` এবং macOS প্রোফাইল ফাইল।
 
 ## বিল্ড এবং বান্ডেল পাইপলাইন

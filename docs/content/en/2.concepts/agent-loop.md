@@ -15,6 +15,9 @@ The main source files for this page are:
 | `packages/core/src/core/m31aChat.ts` | Owns history, retries, request construction, and recording. |
 | `packages/core/src/core/turn.ts` | Converts one streamed model response into typed events. |
 | `packages/core/src/core/nvidiaNimContentGenerator.ts` | Maps M31A requests to OpenAI-compatible NIM calls. |
+| `packages/core/src/prompts/user-request.ts` | Authoritative user request extraction and runtime `WeakMap` part provenance. |
+| `packages/core/src/services/taskExecutionController.ts` | Structured `TaskContract`, phases, write scope, research budget, and semantic watchdog. |
+| `packages/core/src/services/taskShellPolicy.ts` | Capability-aware tool classification, read-only shell analysis, and verification parsing. |
 | `packages/core/src/scheduler/scheduler.ts` | Validates, confirms, and runs tool calls. |
 | `packages/core/src/services/chatRecordingService.ts` | Writes the durable session record. |
 
@@ -171,7 +174,40 @@ The lifecycle is:
 8. **Remote agents are untrusted.** A remote (A2A) agent may escalate with the same versioned payload, but M31A cannot assume an independently hosted agent follows its internal prompts. Received payloads are strictly validated (protocol version, 2–4 distinct options with non-empty trade-off descriptions, well-formed questions) before any state is created; a malformed or unsupported payload is surfaced with an explicit local warning and treated as ordinary untrusted text — it creates no clarification state, grants no permission, and verifies nothing. Remote agents that do not speak the protocol simply return ordinary text; there is no claimed universal remote compatibility, and continuation on the remote side is only as strong as the agent's A2A context retention.
 9. **Clarification is not authorization.** `ask_user` clarifies intent only; shell, destructive, filesystem, and external actions still go through runtime approval/policy unchanged, and no clarification answer (local or remote) bypasses them.
 
-## 7. Persistence and continuation
+## 7. Task execution lifecycle and semantic watchdog
+
+`TaskExecutionController` (`packages/core/src/services/taskExecutionController.ts`)
+maintains a typed `TaskContract` per `promptId` so long-running turns stay
+bounded, auditable, and aligned with the user's real request:
+
+- **Authoritative user request provenance (`user-request.ts`).** Explicit
+  caller-supplied `authoritativeUserRequest` values and runtime-only `WeakMap`
+  part provenance tags (`source === 'user'`) keep attached skill instructions,
+  agent notes, hook payloads, MCP resources, and referenced files strictly
+  separate from user intent. Untrusted content cannot forge a `<user_request>`
+  directive or override permissions.
+- **Validated phases and write scope.** Each task tracks a deterministic intent
+  (`answer`, `research`, `implementation`, `debugging`, `review`, `planning`,
+  `automation`), transitions through validated phases (`classification`,
+  `research`, `strategy`, `implementation`, `verification`, `completed`,
+  `blocked`), and enforces a runtime-authoritative `authorizedWriteScope`
+  (`none`, `plan-only`, or `workspace`) that the model cannot widen.
+- **Adaptive research budgets and watchdog.** `evaluateProgress()` monitors
+  productive versus unproductive discovery calls, repeated write failures, and
+  stagnation thresholds (with active tool executions exempt from turn-stall
+  checks). When a task stalls it nudges or stops the run and emits a
+  `LoopDetectedEvent` with `LoopType.SEMANTIC_STALL`.
+- **Capability-aware tool and verification policy (`taskShellPolicy.ts`).**
+  Tools are classified as `read_only`, `tracker_state`, `workspace_mutation`,
+  `external_mutation`, or `shell_execution`. Read-only shell analysis fails
+  closed when side effects cannot be proven safe; verification records track
+  executable, args, `cwd`, exit code, and categories (`test`, `build`,
+  `typecheck`, `lint`, `check`).
+- **Persistence across compression.** The serialized `<task_execution_state>`
+  block is preserved deterministically across history truncation, context
+  compression, and session continuation.
+
+## 8. Persistence and continuation
 
 `ChatRecordingService` appends metadata, messages, tool calls, thoughts, token
 summaries, and patches to a JSONL session file under the project temp directory.
@@ -193,7 +229,7 @@ On resume, `M31aChat` rebuilds history from the persisted record using the
 canonical converter, which preserves tool calls and thoughts. Compression can
 then collapse older tool output while protecting the most recent turns.
 
-## 8. End-to-end view
+## 9. End-to-end view
 
 ```text
 prompt assembly

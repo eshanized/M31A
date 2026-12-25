@@ -70,7 +70,7 @@ Hook commands receive JSON on stdin and are expected to emit JSON on stdout.
 names that should not run. Non-event fields in `hooksConfig` are
 `enabled`, `disabled`, and `notifications`.
 
-## ### Event-specific payloads
+## Event-specific payloads
 
 | Event | Additional input | Notable output |
 | --- | --- | --- |

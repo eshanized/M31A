@@ -23,7 +23,7 @@ Agent support `experimental.enableAgents` से नियंत्रित ह
 
 | एजेंट नाम | भूमिका |
 | --- | --- |
-| `codebase_investigator` | रीड-ओनली कोडबेस एक्सप्लोरेशन और आर्किटेक्चर मैपिंग। |
+| `codebase_investigator` | सीमित रीड-ओनली एक्सप्लोरेशन (`list_directory`, `read_file`, `glob`, `grep_search`; अधिकतम `20` टर्न / `5` मिनट) जो स्ट्रक्चर्ड `SummaryOfFindings`, `ExplorationTrace`, `RelevantLocations`, `UnresolvedQuestions`, और `ScopeNote` लौटाता है। |
 | `cli_help` | M31A CLI उपयोग, फ्लैग्स और कॉन्फ़िगरेशन के बारे में प्रश्नों के उत्तर देता है। |
 | `generalist` | नेस्टेड डेलीगेशन (`allow_subagents: true`) के साथ सामान्य कार्य निष्पादन। |
 | `browser_agent` | एक्सपेरिमेंटल Chrome ब्राउज़र ऑटोमेशन (`agents.browser.enabled` सेट होने पर); [Browser Agent गाइड](/hi/guides/browser-agent) देखें। |
@@ -32,7 +32,7 @@ Agent support `experimental.enableAgents` से नियंत्रित ह
 
 Main agent `invoke_agent` से focused investigation या implementation delegate करता है। Runtime में `delegate_to_agent` भी उपलब्ध है।
 
-Custom agent के YAML frontmatter में `allow_subagents: true` देने पर nested delegation सक्षम होती है; custom agents में default रूप से बंद है। Built-in `generalist` इसी safety boundary के भीतर इसे enable करता है। Nested invocation अधिकतम दो subagent levels तक सीमित है। Child agents को agent-team tool नहीं मिलता। वे केवल अनुमत tools उपयोग कर सकते हैं और workspace boundaries लागू रहती हैं।
+Custom agent के YAML frontmatter में `allow_subagents: true` देने पर nested delegation सक्षम होती है; custom agents में default रूप से बंद है। Built-in `generalist` इसी safety boundary के भीतर इसे enable करता है। Nested invocation अधिकतम दो subagent levels तक सीमित है। Child agents को agent-team tool नहीं मिलता। वे केवल अनुमत tools उपयोग कर सकते हैं और workspace boundaries लागू रहती हैं। उपलब्ध होने पर सबएजेंट प्रॉम्प्ट्स को `ProjectProfileService` से कैश्ड प्रोजेक्ट प्रोफाइल भी मिलता है।
 
 उदाहरण:
 

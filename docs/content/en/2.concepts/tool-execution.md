@@ -16,6 +16,8 @@ Key source files:
 | `packages/core/src/scheduler/scheduler.ts` | Validation, approval, scheduling, execution orchestration. |
 | `packages/core/src/scheduler/policy.ts` | Policy lookup and confirmation outcome handling. |
 | `packages/core/src/scheduler/tool-executor.ts` | Invocation execution and result shaping. |
+| `packages/core/src/services/taskShellPolicy.ts` | Capability classification, fail-closed read-only shell analysis, and verification parsing. |
+| `packages/core/src/services/fileSystemService.ts` | Filesystem capability discovery, `ENOTSUP` errors, and streaming BOM-aware range reads. |
 | `packages/core/src/core/coreToolHookTriggers.ts` | `BeforeTool` and `AfterTool` invocation plumbing. |
 
 ## 1. Discovery
@@ -93,6 +95,16 @@ Ordering matters:
 
 The executor deliberately skips a second `BeforeTool` fire, so a hook is not
 evaluated twice for one call.
+
+Before confirmation and execution, tool capability metadata from
+`taskShellPolicy.ts` (`read_only`, `tracker_state`, `workspace_mutation`,
+`external_mutation`, or `shell_execution`) is checked against the active task's
+`authorizedWriteScope` (`none`, `plan-only`, or `workspace`). Read-only shell
+checks fail closed whenever side effects cannot be verified safely, and shell
+exit codes, working directories, and external outcomes are recorded on the task
+execution state. For filesystem operations, `getFileSystemCapabilities()`
+exposes backend support explicitly; unsupported backends return standardized
+`ENOTSUP` errors (`createUnsupportedCapabilityError()`).
 
 ## 4. Confirmation and policy updates
 

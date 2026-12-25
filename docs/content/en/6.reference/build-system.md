@@ -18,6 +18,9 @@ There is no separate monorepo build tool: `npm run build` drives
 | `npm run build:sandbox` | Build the container sandbox via `scripts/build_sandbox.js`. |
 | `npm run build:binary` | Produce a SEA binary via `scripts/build_binary.js`. |
 | `npm run generate` | Generate git commit information used by the build. |
+| `npm run transparency:generate` | Generate dependency inventory, CycloneDX 1.6 SBOM, and `THIRD_PARTY_NOTICES.md`. |
+| `npm run transparency:validate` | Validate the CycloneDX 1.6 SBOM against the vendored JSON Schema. |
+| `npm run transparency:verify-package` | Inspect a packed npm tarball for transparency artifacts and manifest accuracy. |
 | `npm run clean` | Remove generated artifacts with `scripts/clean.js`. |
 | `npm run preflight` | Clean, install, format, build, lint, typecheck, and test. |
 
@@ -75,9 +78,9 @@ The release workflow builds binaries for:
 
 - `linux-x64`
 - `linux-arm64`
-- `darwin-arm64`
-- `darwin-x64`
-- `win32-x64`
+- `darwin-arm64` (defaults to `macos-26`, overridable via `MACOS_ARM64_RUNNER`; build and packaging run on one consolidated runner)
+- `darwin-x64` (`macos-15-intel`)
+- `win32-x64` (standalone `.exe`, ZIP, plus stable MSI installer and Chocolatey package)
 
 `sea/sea-launch.cjs` is the launcher bootstrap; `sea/sea-launch.test.js` verifies
 it. `SHA256SUMS` is published with each release.
@@ -92,6 +95,26 @@ it. `SHA256SUMS` is published with each release.
 | `schemas/settings.schema.json` | `npm run schema:settings`. |
 
 Generated paths are ignored by git and removed by `npm run clean`.
+
+## Dependency transparency and SBOM pipeline
+
+After `npm run bundle`, run the transparency scripts to generate and verify
+supply-chain artifacts (output directory defaults to `dist/transparency`, or
+`M31A_TRANSPARENCY_OUT_DIR`):
+
+```bash
+npm run transparency:generate
+npm run transparency:validate
+npm run transparency:verify-package
+```
+
+`scripts/generate-dependency-transparency.js` reads esbuild metadata
+(`bundle/esbuild-cli.meta.json`, `bundle/esbuild-worker.meta.json`, and
+`bundle/esbuild-externals.json`) and writes `dependency-inventory.json`,
+`sbom/cyclonedx.json` (CycloneDX 1.6), and `THIRD_PARTY_NOTICES.md`.
+`scripts/validate-sbom.js` validates the SBOM against the vendored schemas
+under `schemas/cyclonedx/`, and `scripts/verify-npm-package.js` verifies the
+packed npm tarball.
 
 ## Quality gates
 

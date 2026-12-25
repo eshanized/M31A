@@ -14,6 +14,8 @@ description: টুলস কীভাবে আবিষ্কৃত, মডে
 | `packages/core/src/scheduler/scheduler.ts` | ভ্যালিডেশন, আপ্রুবাল, শেডিউলিং, এক্সিকিউশন অর্কেস্ট্রেশন। |
 | `packages/core/src/scheduler/policy.ts` | পলিসি লুকআপ এবং কনফার্মেশন আউटकাম হ্যান্ডলিং। |
 | `packages/core/src/scheduler/tool-executor.ts` | ইনভোকেশন এক্সিকিউশন এবং রেজাল্ট শেপিং। |
+| `packages/core/src/services/taskShellPolicy.ts` | ক্যাপাবিলিটি শ্রেণিবিন্যাস, ফেইল-ক্লোজড রিড-ওনলি শেল বিশ্লেষণ ও ভেরিফিকেশন পার্সিং। |
+| `packages/core/src/services/fileSystemService.ts` | ফাইলসিস্টেম ক্যাপাবিলিটি ডিসকভারি, `ENOTSUP` এরর ও স্ট্রিমিং BOM-অ্যাওয়ার রেঞ্জ রিড। |
 | `packages/core/src/core/coreToolHookTriggers.ts` | `BeforeTool` এবং `AfterTool` ইনভোকেশন প্লাম্বিং। |
 
 ## ১. আবিষ্কার
@@ -64,6 +66,8 @@ model emits function call
 ৫. **`AfterTool` এক্সিকিউশনের পরে চলে** `packages/core/src/core/coreToolHookTriggers.ts`-এ `executeToolWithHooks()` দিয়ে। এটি রেজাল্ট ব্লক করতে পারে, কনটেক্স্ট যোগ করতে পারে, বা একটি টেল টুল কল রিকোয়েস্ট করতে পারে যার রেজাল্ট মূল রেসপন্স রিপ্লেস করে।
 
 এক্সিকিউটর ইচ্ছাকৃতভাবে দ্বিতীয় `BeforeTool` ইভেন্ট চালায় না, যাতে একই কলের জন্য কোনো হুক দুবার মূল্যায়িত না হয়।
+
+কনফার্মেশন এবং এক্সিকিউশনের আগে `taskShellPolicy.ts` থেকে প্রাপ্ত টুল ক্যাপাবিলিটি মেটাডেটা (`read_only`, `tracker_state`, `workspace_mutation`, `external_mutation`, বা `shell_execution`) সক্রিয় টাস্কের `authorizedWriteScope` (`none`, `plan-only`, বা `workspace`)-এর বিপরীতে যাচাই করা হয়। পার্শ্বপ্রতিক্রিয়া নিরাপদ প্রমাণিত না হলে রিড-ওনলি শেল চেক ফেইল-ক্লোজড হয়, এবং শেল এক্সিট কোড, ওয়ার্কিং ডিরেক্টরি ও বাহ্যিক ফলাফল টাস্ক এক্সিকিউশন স্টেটে রেকর্ড করা হয়। ফাইলসিস্টেম অপারেশনের জন্য `getFileSystemCapabilities()` ব্যাকএন্ড সক্ষমতা স্পষ্টভাবে প্রকাশ করে; অসমর্থিত ব্যাকএন্ড স্ট্যান্ডার্ডাইজড `ENOTSUP` এরর (`createUnsupportedCapabilityError()`) রিটার্ন করে।
 
 ## ৪. কনফার্মেশন এবং পলিসি আপডেট
 

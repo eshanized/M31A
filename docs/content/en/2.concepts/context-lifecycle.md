@@ -19,6 +19,7 @@ The implementation is spread across:
 | `packages/core/src/context/toolDistillationService.ts` | Spills oversized tool output to disk. |
 | `packages/core/src/context/toolOutputMaskingService.ts` | Masks older tool outputs. |
 | `packages/core/src/tools/topicTool.ts` | Maintains topic and intent narration. |
+| `packages/core/src/project-profile/projectProfileService.ts` | Read-only stack detection and cached project profile for prompts and skill matching. |
 
 ## 1. Discovering `M31A.md`
 
@@ -124,8 +125,10 @@ source-history fingerprints before reuse; stale, cancelled, or invalid results
 fall back to synchronous compression.
 
 `PreCompress` hooks run before compaction, so they can back up or analyze the
-conversation. Manual controls are `/compress` (aliases `/summarize` and
-`/compact`) and `/context-window`.
+conversation. Both chat compression and history truncation preserve the active
+`<task_execution_state>` block (alongside `<clarification_state>`) so task
+phase, write scope, and verification records survive compaction. Manual controls
+are `/compress` (aliases `/summarize` and `/compact`) and `/context-window`.
 
 ::note
 `experimental.contextManagement`, `historyWindow`, and the message-limit
@@ -167,7 +170,15 @@ to keep long sessions focused.
 Turn this off when you want minimal output or when a script consumes plain text;
 see [Headless mode](/en/guides/headless-mode).
 
-## 7. Where to observe the result
+## 7. Project profile context
+
+`ProjectProfileService` (`packages/core/src/project-profile/projectProfileService.ts`)
+performs bounded, read-only stack detection across workspace manifests and
+lockfiles (without executing project code, accessing the network, following
+symlinks, or reading `.env*` files). The cached profile is shared with the
+primary agent, subagents, and tagged skill matching.
+
+## 8. Where to observe the result
 
 - `/memory show` and `/memory reload` for discovered instructions.
 - `/context-window` for current usage.

@@ -78,6 +78,27 @@ M31A सेटिंग्स JSON फाइलें हैं जो एक �
 
 बिल्ट-इन थीम्स में **M31A** और **Dracula** शामिल हैं। `ui.theme` सेट करें या `/theme` उपयोग करें। कस्टम थीम्स `ui.customThemes` में घोषित होती हैं।
 
+## साइडबार कस्टमाइज़ेशन
+
+लाइव प्रीव्यू के साथ इंटरैक्टिव साइडबार एडिटर खोलने के लिए `/sidebar` (एलायस `/statusline`) चलाएं। क्रमबद्ध सेक्शन में `workspace`, `git-branch`, `sandbox`, `model-name`, `openrouter-quota`, `context-used`, `memory-usage`, `session-id`, `hostname`, `auth`, `code-changes`, `token-count`, `mcp-status`, और `skill-activity` शामिल हैं। क्रमबद्ध सूची के बाहर के डिस्प्ले ब्लॉक इन सेटिंग्स से टॉगल होते हैं:
+
+- `ui.sidebar.showProviderBadge` (डिफ़ॉल्ट `true`)
+- `ui.sidebar.showApiKeys` (डिफ़ॉल्ट `true`)
+- `ui.sidebar.showSessionStatus` (डिफ़ॉल्ट `true`)
+- `ui.sidebar.showFooter` (डिफ़ॉल्ट `true`)
+
+महत्वपूर्ण स्थिति गलती से छिप न जाए इसलिए ट्रांजिएंट अप्रूवल/मोड/एरर इंडिकेटर्स स्वचालित रहते हैं।
+
+## AI योगदान एट्रिब्यूशन
+
+`git.attribution` आपकी अपनी Git author/committer पहचान या शैडो चेकपॉइंटिंग बदले बिना वैकल्पिक कमिट ट्रेलर कॉन्फ़िगर करता है:
+
+- `git.attribution.enabled` (डिफ़ॉल्ट `true`)
+- `git.attribution.name` (डिफ़ॉल्ट `M31A`)
+- `git.attribution.email` (डिफ़ॉल्ट `373349270+m31a-code[bot]@users.noreply.github.com`)
+
+वैलिडेशन और ऑप्ट-आउट विवरण के लिए [सेटिंग्स रेफरेंस](/hi/reference/settings) देखें।
+
 ## जनरेटेड डॉक्यूमेंटेशन और स्कीमा
 
 रिपॉजिटरी मशीन-पठनीय और मानव-पठनीय सेटिंग्स डॉक्यूमेंटेशन रीजनरेट कर सकती है:

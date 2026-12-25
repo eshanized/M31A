@@ -42,7 +42,7 @@ m31a skills link <path>
 m31a skills uninstall <name> [--scope]
 ```
 
-TUI-তে, `/skills list|link|disable|enable|reload` ব্যবহার করুন। কমান্ডটি স্কিলস ফিচার সেটিং দ্বারা গেটেড।
+TUI-তে, `/skills list|activity|link|disable|enable|reload` ব্যবহার করুন। কমান্ডটি স্কিলস ফিচার সেটিং দ্বারা গেটেড। `/skills activity` এই সেশনের স্কিল প্রাপ্যতা ও অ্যাক্টিভেশন ইতিহাস দেখায়, যা কনফিগারেবল `skill-activity` সাইডবার সেকশনেও পাওয়া যায়।
 
 ## সেটিংস
 
@@ -57,7 +57,9 @@ TUI-তে, `/skills list|link|disable|enable|reload` ব্যবহার ক�
 
 ## বিল্ট-ইন স্কিলস
 
-কোর প্যাকেজ `packages/core/src/skills/builtin/`-এর অধীনে বিল্ট-ইন স্কিল শিপ করে, যার মধ্যে `skill-creator` আছে। উদাহরণ স্কিলগুলোও `bundle/examples/skills/`-এর অধীনে বান্ডেলড।
+কোর প্যাকেজ `packages/core/src/skills/builtin/`-এর অধীনে ২০টি বিল্ট-ইন স্কিল শিপ করে, যার মধ্যে `skill-creator`, ওয়েব-ডেভেলপমেন্ট প্যাক (`frontend-design`, `frontend-foundations`, `nextjs`, `react-patterns`, `vue-nuxt`, `svelte-sveltekit`, `angular`, `astro-vite`, `styling-systems`, `web-accessibility`, `web-performance`, `browser-testing`) এবং ব্যাকএন্ড/API (`backend-api`), Python (`python-development`), ডেটাবেজ (`database-design`), DevOps (`devops-delivery`), মোবাইল (`mobile-development`), ডকুমেন্টেশন (`documentation-writing`) ও টেস্টিং (`testing-quality`) প্যাক রয়েছে। উদাহরণ স্কিলগুলোও `bundle/examples/skills/`-এর অধীনে বান্ডেলড।
+
+`m31a skills list` এবং `/skills list` ডিফল্টভাবে বিল্ট-ইন স্কিলগুলো আলাদা গ্রুপে দেখায়। ডিটেক্টেড প্রজেক্ট প্রোফাইলের সাথে মেলা ট্যাগড স্কিলগুলো `[Matches project]` হিসেবে চিহ্নিত থাকে। `ProjectProfileService` (`packages/core/src/project-profile/`) ম্যানিফেস্ট ও লকফাইল থেকে সীমিত, রিড-ওনলি স্ট্যাক ডিটেকশন করে (কোড না চালিয়ে, সিমলিংক অনুসরণ না করে বা `.env*` না পড়ে) এবং বর্তমান টাস্কের সাথে মিলিয়ে কোন ট্যাগড স্কিল মডেলকে বিজ্ঞাপন করা হবে তা নির্ধারণ করে। ফ্রন্ট ম্যাটারে ঐচ্ছিক `applicability` ট্যাগ লিস্ট দিয়ে স্কিল এই ম্যাচিংয়ে যুক্ত হতে পারে; আনট্যাগড স্কিল সবসময় বিজ্ঞাপিত হয়।
 
 ## সেরা অনুশীলন
 

@@ -50,11 +50,13 @@ than relative paths across workspaces.
   `packages/core/src/providers/catalogue/` manage built-in (`nvidia-nim`,
   `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`,
   `cloudflare-workers-ai`)
-  and custom providers, per-provider discovery adapters, normalized model
-  metadata/pricing, and persistent catalogue caching. OrcaRouter's adapter
-  normalizes its inline `architecture`, `supported_endpoint_types`,
-  `endpoint_capabilities`, `supported_parameters`, and `pricing` fields without
-  external metadata lookups.
+  and custom providers (supporting `openai-chat`, `openai-responses`, and
+  `anthropic` wire protocols), standardized metadata and compatibility helpers,
+  per-provider discovery adapters, normalized model metadata/pricing, and
+  persistent catalogue caching. OrcaRouter's adapter normalizes its inline
+  `architecture`, `supported_endpoint_types`, `endpoint_capabilities`,
+  `supported_parameters`, and `pricing` fields without external metadata
+  lookups.
 - **Content generators** —
   `packages/core/src/providers/openaiChatGenerator.ts` (generic OpenAI chat
   completions) and `packages/core/src/core/nvidiaNimContentGenerator.ts`
@@ -70,6 +72,33 @@ than relative paths across workspaces.
 - **Hooks** — `packages/core/src/hooks/`.
 - **Skills** — `packages/core/src/skills/`.
 - **ACP** — `packages/cli/src/acp/`.
+- **Task execution lifecycle & shell policy** —
+  `packages/core/src/services/taskExecutionController.ts`,
+  `packages/core/src/services/taskShellPolicy.ts`, and
+  `packages/core/src/prompts/user-request.ts` enforce authoritative user
+  request provenance, validated task phases, `authorizedWriteScope`,
+  capability-aware shell/verification policies, and semantic stall detection.
+- **Filesystem service capabilities** —
+  `packages/core/src/services/fileSystemService.ts` exposes backend capability
+  flags, standardized `ENOTSUP` errors, and streaming BOM-aware range reads.
+- **Project profile** — `packages/core/src/project-profile/` performs bounded,
+  read-only stack detection and skill matching.
+- **Impact analysis** — `packages/core/src/impact/`; see
+  [Impact Analysis](/en/guides/impact-analysis).
+- **Native LSP** — `packages/core/src/lsp/`; see [Native LSP](/en/guides/lsp).
+- **Web rendering** — `packages/core/src/web/rendering/` and
+  `packages/core/src/web/lightpanda/` (optional Lightpanda JS rendering).
+- **Safety checkers** — `packages/core/src/safety/` (`allowed-path`,
+  `plan-mode-command-guard`, and experimental `conseca`).
+- **Routing, availability, and fallback** — `packages/core/src/routing/`,
+  `packages/core/src/availability/`, and `packages/core/src/fallback/`.
+- **External session continuation** — `packages/core/src/external/`; see
+  [External session continuation](/en/guides/external-session-continuation).
+- **Voice transcription** — `packages/core/src/voice/`; see
+  [Voice mode](/en/guides/voice-mode).
+- **Remote gateway, hub, schedules, and connectors** —
+  `packages/cli/src/remote/`, `packages/cli/src/hub/`,
+  `packages/cli/src/schedules/`, and `packages/cli/src/connectors/`.
 - **Sandbox** — `packages/cli/src/utils/sandbox.ts` and macOS profile files.
 
 ## Build and bundle pipeline

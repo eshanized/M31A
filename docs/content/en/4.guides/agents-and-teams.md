@@ -25,7 +25,7 @@ Agent support is controlled by `experimental.enableAgents` (enabled by default).
 
 | Agent name | Role |
 | --- | --- |
-| `codebase_investigator` | Read-only codebase exploration and architecture mapping. |
+| `codebase_investigator` | Bounded read-only exploration (`list_directory`, `read_file`, `glob`, `grep_search`; up to `20` turns / `5` minutes) returning structured `SummaryOfFindings`, `ExplorationTrace`, `RelevantLocations`, `UnresolvedQuestions`, and `ScopeNote`. |
 | `cli_help` | Answers questions about M31A CLI usage, flags, and configuration. |
 | `generalist` | General task execution with nested delegation (`allow_subagents: true`). |
 | `browser_agent` | Experimental Chrome browser automation (enabled when `agents.browser.enabled` is set); see [Browser Agent](/en/guides/browser-agent). |
@@ -36,7 +36,7 @@ The main agent can use `invoke_agent` to delegate a focused investigation or imp
 
 Custom agent definitions opt into nested delegation with `allow_subagents: true` in YAML frontmatter. Custom agents do not receive nested delegation by default. The built-in `generalist` enables it within the same safety boundary.
 
-Nested invocation is bounded to two subagent levels. The agent-team tool is not exposed to child agents. A child agent can use only the tools available to it; tool permissions and workspace boundaries continue to apply.
+Nested invocation is bounded to two subagent levels. The agent-team tool is not exposed to child agents. A child agent can use only the tools available to it; tool permissions and workspace boundaries continue to apply. Subagent prompts also receive the cached project profile from `ProjectProfileService` when available.
 
 Example frontmatter:
 

@@ -89,6 +89,35 @@ project memory.
 Built-in themes include **M31A** and **Dracula**. Set `ui.theme` or use `/theme`.
 Custom themes are declared in `ui.customThemes`.
 
+## Sidebar customization
+
+Run `/sidebar` (alias `/statusline`) to open the interactive sidebar editor
+with a live preview. Ordered sections include `workspace`, `git-branch`,
+`sandbox`, `model-name`, `openrouter-quota`, `context-used`, `memory-usage`,
+`session-id`, `hostname`, `auth`, `code-changes`, `token-count`, `mcp-status`,
+and `skill-activity`. Display blocks outside the ordered list can be toggled
+with:
+
+- `ui.sidebar.showProviderBadge` (default `true`)
+- `ui.sidebar.showApiKeys` (default `true`)
+- `ui.sidebar.showSessionStatus` (default `true`)
+- `ui.sidebar.showFooter` (default `true`)
+
+Transient approval/mode/error indicators remain automatic so critical status
+cannot be hidden accidentally.
+
+## AI contribution attribution
+
+`git.attribution` configures optional commit trailers without changing your
+own Git author/committer identity or shadow checkpointing:
+
+- `git.attribution.enabled` (default `true`)
+- `git.attribution.name` (default `M31A`)
+- `git.attribution.email` (default `373349270+m31a-code[bot]@users.noreply.github.com`)
+
+See [Settings reference](/en/reference/settings) for validation and opt-out
+details.
+
 ## Generated documentation and schema
 
 The repository can regenerate machine-readable and human-readable settings

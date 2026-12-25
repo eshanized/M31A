@@ -47,7 +47,7 @@ settings or feature flags.
 | `/rewind` | Rewind the conversation to a checkpoint. |
 | `/settings` | Open the settings dialog. |
 | `/shortcuts` | Show keyboard shortcuts. |
-| `/sidebar` | Toggle or configure the status sidebar (alias: `/statusline`). |
+| `/sidebar` | Open the sidebar editor to reorder/toggle sections (`mcp-status`, `skill-activity`, context usage, etc.), toggle display blocks, and preview changes live (alias: `/statusline`). |
 | `/skills` | List, link, enable, disable, or reload agent skills. |
 | `/setup-github` | Configure GitHub integration. |
 | `/stats` | Show session, model, and tool statistics, plus the 196-day engineering activity heatmap (alias: `/usage`). |
@@ -89,7 +89,7 @@ Several commands accept a second keyword:
 | Command | Subcommands |
 | --- | --- |
 | `/agents` | `list`, `enable`, `disable`, `config`, `reload` |
-| `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints` |
+| `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints`, `tag <session-id-or-number> <tag>` |
 | `/commands` | `list`, `reload` |
 | `/directory` | `add`, `show` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
@@ -104,7 +104,7 @@ Several commands accept a second keyword:
 | `/stash` | `list`, `save`, `pop`, `clear` |
 | `/stats` | `session`, `model`, `tools`, `heatmap` |
 | `/tools` | `list`, `desc` |
-| `/skills` | `list`, `link`, `disable`, `enable`, `reload` |
+| `/skills` | `list`, `activity`, `link`, `disable`, `enable`, `reload` |
 | `/thinking` | `default`, `off`, `minimal`, `low`, `medium`, `high` |
 | `/voice` | `model` |
 

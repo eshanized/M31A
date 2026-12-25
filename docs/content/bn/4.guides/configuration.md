@@ -78,6 +78,27 @@ M31A সেটিংস JSON ফাইল যেগুলো একটি জে
 
 বিল্ট-ইন থিম হিসেবে **M31A** এবং **Dracula** আছে। `ui.theme` সেট করুন বা `/theme` ব্যবহার করুন। কাস্টম থিম `ui.customThemes`-এ ডিক্লেয়ার করা হয়।
 
+## সাইডবার কাস্টমাইজেশন
+
+লাইভ প্রিভিউসহ ইন্টারঅ্যাক্টিভ সাইডবার এডিটর খুলতে `/sidebar` (এলিয়াস `/statusline`) চালান। অর্ডারড সেকশনগুলোতে `workspace`, `git-branch`, `sandbox`, `model-name`, `openrouter-quota`, `context-used`, `memory-usage`, `session-id`, `hostname`, `auth`, `code-changes`, `token-count`, `mcp-status`, এবং `skill-activity` অন্তর্ভুক্ত। অর্ডারড লিস্টের বাইরের ডিসপ্লে ব্লকগুলো টগল করা যায়:
+
+- `ui.sidebar.showProviderBadge` (ডিফল্ট `true`)
+- `ui.sidebar.showApiKeys` (ডিফল্ট `true`)
+- `ui.sidebar.showSessionStatus` (ডিফল্ট `true`)
+- `ui.sidebar.showFooter` (ডিফল্ট `true`)
+
+জরুরি স্ট্যাটাস দুর্ঘটনাবশত লুকিয়ে যাওয়া ঠেকাতে ট্রানজিয়েন্ট অ্যাপ্রুভাল/মোড/এরর নির্দেশকগুলো স্বয়ংক্রিয় থাকে।
+
+## AI অবদান অ্যাট্রিবিউশন
+
+`git.attribution` আপনার নিজস্ব Git author/committer পরিচয় বা শ্যাডো চেকপয়েন্টিং পরিবর্তন না করে ঐচ্ছিক কমিট ট্রেইলার কনফিগার করে:
+
+- `git.attribution.enabled` (ডিফল্ট `true`)
+- `git.attribution.name` (ডিফল্ট `M31A`)
+- `git.attribution.email` (ডিফল্ট `373349270+m31a-code[bot]@users.noreply.github.com`)
+
+ভ্যালিডেশন ও অপ্ট-আউট বিবরণের জন্য [সেটিংস রেফারেন্স](/bn/reference/settings) দেখুন।
+
 ## জেনারেটেড ডকুমেন্টেশন এবং স্কিমা
 
 রিপোজিটরি মেশিন-রিডেবল এবং হিউম্যান-রিডেবল সেটিংস ডকুমেন্টেশন রি-জেনারেট করতে পারে:

@@ -71,6 +71,7 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `M31A_HOME` | Override the per-user configuration home. |
 | `M31A_CONFIG_DIR` | Override the configuration directory. |
 | `M31A_TRUST_WORKSPACE` | `true` or `false` to force workspace trust state. |
+| `M31A_RESTRICTED_MODE` | Set to `true` to force untrusted/restricted workspace mode. |
 | `M31A_SYSTEM_MD` | Additional system context content. |
 | `M31A_WRITE_SYSTEM_MD` | Controls writing system context to disk. |
 | `M31A_PLANS_DIR` | Directory used for plan artifacts in hooks. |
@@ -114,6 +115,11 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `M31A_DEBUG_LOG_FILE` | Write debug logs to this file. |
 | `M31A_ACTIVITY_LOG` | Activity log output target. |
 | `M31A_ACTIVITY_LOG_TARGET` | Activity log destination. |
+| `M31A_CONTEXT_TRACE_DIR` | Directory for writing context tracing debug output. |
+| `M31A_STRICT_TELEMETRY_LIMITS` | Enforce strict telemetry payload/attribute limits. |
+| `M31A_MEMORY_MONITOR_INTERVAL` | Interval for memory monitoring telemetry. |
+| `M31A_EVENT_LOOP_MONITOR_ENABLED` | Enable event-loop lag monitoring telemetry. |
+| `M31A_TRANSPARENCY_OUT_DIR` | Override output directory for `npm run transparency:generate` (default `dist/transparency`). |
 
 ## Terminal and rendering
 
@@ -123,6 +129,9 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `FORCE_COLOR` | Force color output. |
 | `TERM` / `COLORTERM` | Terminal capability detection. |
 | `M31A_REDUCED_MOTION` | Reduce UI spinner/animation updates when set. |
+| `M31A_ICON_MODE` | Override terminal icon mode (e.g. `ascii` or `nerd-font`); takes precedence over `ui.iconMode`. |
+| `M31A_NO_FONT_INSTALL` | Set to `1` to skip automatic per-user Cascadia Mono NF font installation on Windows. |
+| `M31A_NO_RELAUNCH` | Disable automatic process relaunching (used by hub, remote gateway, schedules, and ACP adapters). |
 | `DEBUG` | General debug flag; excluded from project context by default. |
 | `CI` / `GITHUB_ACTIONS` | CI environment detection. |
 
