@@ -12,6 +12,7 @@ on:
       - 'package-lock.json'
       - 'packages/**'
       - 'assets/**'
+      - 'schemas/cyclonedx/**'
       - 'scripts/**'
       - 'tsconfig*.json'
       - 'eslint.config.js'

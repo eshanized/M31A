@@ -24,6 +24,7 @@ COPY packages/ ./packages/
 COPY tsconfig*.json ./
 COPY eslint.config.js ./
 COPY scripts/ ./scripts/
+COPY schemas/cyclonedx ./schemas/cyclonedx
 COPY assets/fonts/cascadia-mono-nf ./assets/fonts/cascadia-mono-nf
 COPY esbuild.config.js ./
 COPY README.md LICENSE ./
@@ -32,9 +33,11 @@ COPY README.md LICENSE ./
 ARG GIT_COMMIT=unknown
 ENV GIT_COMMIT=$GIT_COMMIT
 
-# Build, bundle, and pack self-contained CLI tarball
+# Build, bundle, generate/validate transparency artifacts, and pack self-contained CLI tarball
 RUN HUSKY=0 npm run build && \
     HUSKY=0 npm run bundle && \
+    HUSKY=0 npm run transparency:generate && \
+    HUSKY=0 npm run transparency:validate && \
     node scripts/prepare-npm-release.js && \
     mkdir -p /tmp/dist-npm && \
     npm pack ./dist/npm-release/m31a --pack-destination /tmp/dist-npm
