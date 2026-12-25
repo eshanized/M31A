@@ -1810,6 +1810,7 @@ export class M31aClient {
     prompt_id: string,
   ): void {
     const parts = Array.isArray(request) ? request : [request];
+    let recordedAnyOutcome = false;
     for (const part of parts) {
       if (
         typeof part !== 'object' ||
@@ -1894,6 +1895,9 @@ export class M31aClient {
         },
         prompt_id,
       );
+      recordedAnyOutcome = true;
+    }
+    if (recordedAnyOutcome) {
       this.updateSystemInstruction();
     }
   }

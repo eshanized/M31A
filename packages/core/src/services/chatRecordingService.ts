@@ -2340,11 +2340,15 @@ export class ChatRecordingService {
     if (
       this.canonicalAttemptByMessage.get(handle.messageId) === handle.attemptId
     ) {
-      const msg = this.cachedConversation?.messages.find(
-        (m) => m.id === handle.messageId,
-      );
-      if (msg) {
-        msg.content = appendVisibleTextToContent(msg.content ?? '', text);
+      const messages = this.cachedConversation?.messages;
+      if (messages) {
+        for (let i = messages.length - 1; i >= 0; i--) {
+          const msg = messages[i];
+          if (msg.id === handle.messageId) {
+            msg.content = appendVisibleTextToContent(msg.content ?? '', text);
+            break;
+          }
+        }
       }
     }
     const pending =
@@ -2994,10 +2998,11 @@ export class ChatRecordingService {
     if (!this.conversationFile || !this.cachedConversation) return;
     try {
       this.appendRecord({ $historyEvent: event });
-      this.cachedConversation.historyEvents = [
-        ...(this.cachedConversation.historyEvents ?? []),
-        event,
-      ];
+      if (!this.cachedConversation.historyEvents) {
+        this.cachedConversation.historyEvents = [event];
+      } else {
+        this.cachedConversation.historyEvents.push(event);
+      }
       this.cachedConversation.lastUpdated = event.timestamp;
       this.appendRecord({ $set: { lastUpdated: event.timestamp } });
     } catch (error) {
@@ -3024,26 +3029,35 @@ export class ChatRecordingService {
       : { ...activity, error: undefined };
 
     const previous = this.cachedConversation.historyEvents ?? [];
-    const matching = previous
-      .map((event) => event.skillActivity)
-      .filter(
-        (entry): entry is SkillActivityRecord =>
-          entry !== undefined &&
-          entry.promptId === activity.promptId &&
-          (entry.agentId ?? 'main') === (activity.agentId ?? 'main') &&
-          entry.skillName === activity.skillName &&
-          entry.source === activity.source,
-      );
+    const targetAgentId = activity.agentId ?? 'main';
+    let hasAvailableMatch = false;
+    let hasCallStatusMatch = false;
+    for (let i = previous.length - 1; i >= 0; i--) {
+      const entry = previous[i].skillActivity;
+      if (
+        entry !== undefined &&
+        entry.promptId === activity.promptId &&
+        (entry.agentId ?? 'main') === targetAgentId &&
+        entry.skillName === activity.skillName &&
+        entry.source === activity.source
+      ) {
+        if (activity.status === 'available') {
+          hasAvailableMatch = true;
+          break;
+        }
+        if (
+          activity.callId &&
+          entry.callId === activity.callId &&
+          entry.status === activity.status
+        ) {
+          hasCallStatusMatch = true;
+          break;
+        }
+      }
+    }
 
     // Availability is a per-turn fact, not a new event on every model retry.
-    if (activity.status === 'available' && matching.length > 0) return;
-    if (
-      activity.callId &&
-      matching.some(
-        (entry) =>
-          entry.callId === activity.callId && entry.status === activity.status,
-      )
-    ) {
+    if (hasAvailableMatch || hasCallStatusMatch) {
       return;
     }
 
@@ -3470,6 +3484,7 @@ export class ChatRecordingService {
 
     try {
       const previousMessageOrder = [...this.messageOrder];
+      const previousMessageOrderSet = new Set(previousMessageOrder);
       const historyIds = history.map((turn) => turn.id);
       const historyIdSet = new Set(historyIds);
       // Compute the compaction diff and persist source evidence before mutating
@@ -3484,12 +3499,21 @@ export class ChatRecordingService {
           ...(options?.preserveMessageIds ?? []),
           ...implicitPreserved,
         ].filter(
-          (id) => previousMessageOrder.includes(id) && !historyIdSet.has(id),
+          (id) => previousMessageOrderSet.has(id) && !historyIdSet.has(id),
         ),
       );
       const removedIds = previousMessageOrder.filter(
         (id) => !historyIdSet.has(id) && !preservedSet.has(id),
       );
+      const cachedDigestByTurnId = new Map<string, string>();
+      const getTurnDigest = (turn: (typeof history)[number]): string => {
+        let digest = cachedDigestByTurnId.get(turn.id);
+        if (digest === undefined) {
+          digest = computeContentDigest(turn.content.parts || []);
+          cachedDigestByTurnId.set(turn.id, digest);
+        }
+        return digest;
+      };
 
       if (options?.preserveCanonicalHistory) {
         const archiveSourceConversation =
@@ -3507,8 +3531,7 @@ export class ChatRecordingService {
             const existingMeta = this.messageMetaMap.get(turn.id);
             return (
               existingMeta !== undefined &&
-              computeContentDigest(turn.content.parts || []) !==
-                existingMeta.contentFp.digest
+              getTurnDigest(turn) !== existingMeta.contentFp.digest
             );
           })
           .map((turn) => turn.id);
@@ -3547,14 +3570,16 @@ export class ChatRecordingService {
               'Cannot compact session history because the source archive could not be persisted.',
             );
           }
-          this.cachedConversation.contextArchives = [
-            ...(this.cachedConversation.contextArchives ?? []),
-            archive,
-          ];
-          this.cachedConversation.archivedMessages = [
-            ...(this.cachedConversation.archivedMessages ?? []),
-            ...archive.messages,
-          ];
+          if (!this.cachedConversation.contextArchives) {
+            this.cachedConversation.contextArchives = [archive];
+          } else {
+            this.cachedConversation.contextArchives.push(archive);
+          }
+          if (!this.cachedConversation.archivedMessages) {
+            this.cachedConversation.archivedMessages = [...archive.messages];
+          } else {
+            this.cachedConversation.archivedMessages.push(...archive.messages);
+          }
         }
       }
 
@@ -3571,22 +3596,29 @@ export class ChatRecordingService {
         return patch;
       };
 
+      // Build O(1) index over cached messages for sync & masking updates
+      const cachedMsgIndexById = new Map<string, number>();
+      for (let i = 0; i < this.cachedConversation.messages.length; i++) {
+        cachedMsgIndexById.set(this.cachedConversation.messages[i].id, i);
+      }
+
       // 1. Sync content and IDs
       for (const turn of history) {
         const turnParts = turn.content.parts || [];
         const existingMeta = this.messageMetaMap.get(turn.id);
 
         if (existingMeta) {
-          const contentChanged = updateFingerprintIfChanged(
-            existingMeta.contentFp,
-            turnParts,
-          );
+          const cachedDigest = cachedDigestByTurnId.get(turn.id);
+          const contentChanged =
+            cachedDigest !== undefined
+              ? cachedDigest !== existingMeta.contentFp.digest
+                ? updateFingerprintIfChanged(existingMeta.contentFp, turnParts)
+                : false
+              : updateFingerprintIfChanged(existingMeta.contentFp, turnParts);
           if (contentChanged) {
             anyChange = true;
-            const cachedIdx = this.cachedConversation.messages.findIndex(
-              (m) => m.id === turn.id,
-            );
-            if (cachedIdx !== -1) {
+            const cachedIdx = cachedMsgIndexById.get(turn.id);
+            if (cachedIdx !== undefined) {
               this.cachedConversation.messages[cachedIdx] = {
                 ...this.cachedConversation.messages[cachedIdx],
                 content: turnParts,
@@ -3612,6 +3644,10 @@ export class ChatRecordingService {
           );
           this.appendRecord(newMsg);
           this.indexMessage(newMsg);
+          cachedMsgIndexById.set(
+            newMsg.id,
+            this.cachedConversation.messages.length,
+          );
           this.cachedConversation.messages.push(newMsg);
         }
       }
@@ -3622,17 +3658,26 @@ export class ChatRecordingService {
       for (const turn of history) {
         if (turn.content.role !== 'user') continue;
         const turnParts = turn.content.parts || [];
+        let turnDigest: string | undefined;
         for (const part of turnParts) {
           if (part.functionResponse) {
             const callId = part.functionResponse.id;
             if (!callId) continue;
             const tcMeta = this.toolCallMetaMap.get(callId);
             if (tcMeta) {
-              if (updateFingerprintIfChanged(tcMeta.resultFp, turnParts)) {
+              if (turnDigest === undefined) {
+                turnDigest =
+                  cachedDigestByTurnId.get(turn.id) ??
+                  computeContentDigest(turnParts);
+              }
+              if (turnDigest !== tcMeta.resultFp.digest) {
+                updateFingerprintIfChanged(tcMeta.resultFp, turnParts);
                 anyChange = true;
-                const m31aMsg = this.cachedConversation.messages.find(
-                  (m) => m.id === tcMeta.messageId && m.type === 'm31a',
-                );
+                const m31aIdx = cachedMsgIndexById.get(tcMeta.messageId);
+                const m31aMsg =
+                  m31aIdx !== undefined
+                    ? this.cachedConversation.messages[m31aIdx]
+                    : undefined;
                 if (m31aMsg && m31aMsg.type === 'm31a' && m31aMsg.toolCalls) {
                   const tc = m31aMsg.toolCalls.find((t) => t.id === callId);
                   if (tc) {

@@ -1329,11 +1329,15 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
+          let start = 0;
           let idx: number;
-          while ((idx = buffer.indexOf('\n')) >= 0) {
-            const line = buffer.slice(0, idx);
-            buffer = buffer.slice(idx + 1);
+          while ((idx = buffer.indexOf('\n', start)) >= 0) {
+            const line = buffer.slice(start, idx);
+            start = idx + 1;
             yield* processLine(line);
+          }
+          if (start > 0) {
+            buffer = buffer.slice(start);
           }
         }
         buffer += decoder.decode();
@@ -1373,13 +1377,24 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
     request: CountTokensParameters,
   ): Promise<CountTokensResponse> {
     const contents = contentUnionToContents(request.contents);
-    const text = contents
-      .flatMap((c) => c.parts ?? [])
-      // Media parts contribute only their MIME type, never their serialized
-      // base64 payload (#167); see partTextForTokenEstimation.
-      .map((p) => (typeof p === 'string' ? p : partTextForTokenEstimation(p)))
-      .join(' ');
-    const totalTokens = Math.ceil(text.length / 4);
+    let charCount = 0;
+    let partCount = 0;
+    for (const c of contents) {
+      const parts = c.parts;
+      if (!parts) continue;
+      for (const p of parts) {
+        // Media parts contribute only their MIME type, never their serialized
+        // base64 payload (#167); see partTextForTokenEstimation.
+        const partText =
+          typeof p === 'string' ? p : partTextForTokenEstimation(p);
+        charCount += partText.length;
+        partCount++;
+      }
+    }
+    if (partCount > 1) {
+      charCount += partCount - 1;
+    }
+    const totalTokens = Math.ceil(charCount / 4);
     return { totalTokens };
   }
 

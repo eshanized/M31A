@@ -582,11 +582,15 @@ export class AnthropicContentGenerator implements ContentGenerator {
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
+          let start = 0;
           let idx: number;
-          while ((idx = buffer.indexOf('\n')) >= 0) {
-            const line = buffer.slice(0, idx);
-            buffer = buffer.slice(idx + 1);
+          while ((idx = buffer.indexOf('\n', start)) >= 0) {
+            const line = buffer.slice(start, idx);
+            start = idx + 1;
             yield* processLine(line);
+          }
+          if (start > 0) {
+            buffer = buffer.slice(start);
           }
         }
         buffer += decoder.decode();
@@ -895,11 +899,15 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
+          let start = 0;
           let idx: number;
-          while ((idx = buffer.indexOf('\n')) >= 0) {
-            const line = buffer.slice(0, idx);
-            buffer = buffer.slice(idx + 1);
+          while ((idx = buffer.indexOf('\n', start)) >= 0) {
+            const line = buffer.slice(start, idx);
+            start = idx + 1;
             yield* processLine(line);
+          }
+          if (start > 0) {
+            buffer = buffer.slice(start);
           }
         }
         buffer += decoder.decode();

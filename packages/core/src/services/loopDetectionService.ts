@@ -431,14 +431,15 @@ export class LoopDetectionService {
    */
   private analyzeContentChunksForLoop(): boolean {
     while (this.hasMoreChunksToProcess()) {
-      // Extract current chunk of text
+      // Extract current chunk of text (CONTENT_CHUNK_SIZE=50 is shorter than
+      // a 64-char SHA-256 hex digest, so keying the map directly is both faster
+      // and uses less memory with zero hash collisions.)
       const currentChunk = this.streamContentHistory.substring(
         this.lastContentIndex,
         this.lastContentIndex + CONTENT_CHUNK_SIZE,
       );
-      const chunkHash = createHash('sha256').update(currentChunk).digest('hex');
 
-      if (this.isLoopDetectedForChunk(currentChunk, chunkHash)) {
+      if (this.isLoopDetectedForChunk(currentChunk, currentChunk)) {
         return true;
       }
 

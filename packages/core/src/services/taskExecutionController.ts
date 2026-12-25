@@ -2542,6 +2542,7 @@ export class TaskExecutionController {
     this.activePromptId = undefined;
     this.activeToolCalls.clear();
     this.pendingToolCalls.clear();
+    this.pendingOperations.clear();
   }
 
   private cloneContract(contract: TaskContract): TaskContract {
