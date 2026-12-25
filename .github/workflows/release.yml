@@ -102,6 +102,11 @@ jobs:
           VERSION_OUT="$(node ./bundle/m31a.js --version)"
           echo "Bundle reported version: ${VERSION_OUT}"
 
+      - name: 'Generate & validate dependency transparency artifacts'
+        run: |
+          npm run transparency:generate
+          npm run transparency:validate
+
       - name: 'Prepare npm & bundle release artifacts'
         env:
           RELEASE_TAG: '${{ steps.meta.outputs.tag }}'
@@ -109,6 +114,14 @@ jobs:
           mkdir -p release-assets
           node scripts/prepare-npm-release.js
           npm pack ./dist/npm-release/m31a --pack-destination release-assets
+          TARBALL="$(find release-assets -maxdepth 1 -name 'm31a-*.tgz' ! -name '*-bundle.tar.gz' | head -n 1)"
+          if [[ -z "${TARBALL}" ]]; then
+            echo "Error: packed npm tarball not found in release-assets/" >&2
+            exit 1
+          fi
+          node scripts/verify-npm-package.js "${TARBALL}"
+          cp dist/transparency/sbom/cyclonedx.json "release-assets/m31a-${RELEASE_TAG}-sbom.cdx.json"
+          cp dist/transparency/THIRD_PARTY_NOTICES.md "release-assets/m31a-${RELEASE_TAG}-THIRD_PARTY_NOTICES.md"
           tar -czf "release-assets/m31a-${RELEASE_TAG}-bundle.tar.gz" bundle/
 
       - name: 'Upload npm & bundle artifacts'
@@ -752,6 +765,8 @@ jobs:
               const v = m.formatTargetVersions(process.env.RELEASE_VERSION);
               const expected = [
                 `m31a-${v.tag}-bundle.tar.gz`,
+                `m31a-${v.tag}-sbom.cdx.json`,
+                `m31a-${v.tag}-THIRD_PARTY_NOTICES.md`,
                 `m31a-${v.tag}-linux-x64.tar.gz`,
                 `m31a-${v.tag}-linux-arm64.tar.gz`,
                 `m31a-${v.tag}-darwin-x64.tar.gz`,

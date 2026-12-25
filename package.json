@@ -73,6 +73,9 @@
     "release:version": "node scripts/version.js",
     "telemetry": "node scripts/telemetry.js",
     "check:lockfile": "node scripts/check-lockfile.js",
+    "transparency:generate": "node scripts/generate-dependency-transparency.js",
+    "transparency:validate": "node scripts/validate-sbom.js",
+    "transparency:verify-package": "node scripts/verify-npm-package.js",
     "clean": "node scripts/clean.js",
     "branches:purge": "tsx ./scripts/purge-branches.ts",
     "pre-commit": "node scripts/pre-commit.js"

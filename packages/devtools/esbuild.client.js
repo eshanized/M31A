@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 mkdirSync('dist/client', { recursive: true });
 
-await esbuild.build({
+const result = await esbuild.build({
   entryPoints: ['client/src/main.tsx'],
   bundle: true,
   minify: true,
@@ -11,10 +11,16 @@ await esbuild.build({
   target: 'es2020',
   jsx: 'automatic',
   outfile: 'dist/client/main.js',
+  metafile: true,
   define: {
     'process.env.NODE_ENV': '"production"',
   },
 });
+
+writeFileSync(
+  'dist/client/metafile.json',
+  JSON.stringify(result.metafile, null, 2),
+);
 
 // Embed client assets as string constants so the devtools server can be
 // bundled into the CLI without needing readFileSync + __dirname at runtime.

@@ -126,14 +126,22 @@ jobs:
       - name: 'Bundle CLI'
         run: 'npm run bundle'
 
+      - name: 'Generate & validate dependency transparency artifacts'
+        run: |
+          npm run transparency:generate
+          npm run transparency:validate
+
       - name: 'Smoke test bundle'
         run: 'node ./bundle/m31a.js --version'
 
       - name: 'Smoke test npx tarball'
         run: |
-          TARBALL=$(npm pack | tail -n 1)
+          node scripts/prepare-npm-release.js
+          TMP_PACK_DIR=$(mktemp -d)
+          TARBALL=$(npm pack ./dist/npm-release/m31a --pack-destination "$TMP_PACK_DIR" | tail -n 1)
+          node scripts/verify-npm-package.js "$TMP_PACK_DIR/$TARBALL"
           mkdir -p ../smoke-test-dir
-          mv "$TARBALL" ../smoke-test-dir/
+          mv "$TMP_PACK_DIR/$TARBALL" ../smoke-test-dir/
           cd ../smoke-test-dir
           npm init -y >/dev/null
           npm install --no-audit --no-fund --ignore-scripts "./$TARBALL"

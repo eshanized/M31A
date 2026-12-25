@@ -22,7 +22,15 @@ describe('prepare-npm-release', () => {
     }
   });
 
-  function makeFixtureRoot(): string {
+  function makeFixtureRoot(options?: {
+    withTransparency?: boolean;
+    externalRuntimePackages?: Array<{
+      name: string;
+      version: string;
+      purl: string;
+    }>;
+  }): string {
+    const withTransparency = options?.withTransparency ?? true;
     const root = mkdtempSync(join(tmpdir(), 'm31a-prepare-npm-'));
     tempRoots.push(root);
     writeFileSync(
@@ -34,7 +42,7 @@ describe('prepare-npm-release', () => {
         type: 'module',
         dependencies: {
           ink: 'npm:@jrichman/ink@6.6.9',
-          'simple-git': '4.0.2',
+          'some-external-lib': '1.2.3',
         },
         devDependencies: {
           vitest: '3.2.7',
@@ -46,51 +54,124 @@ describe('prepare-npm-release', () => {
         },
       }),
     );
-    mkdirSync(join(root, 'bundle'), { recursive: true });
+    mkdirSync(join(root, 'bundle', 'bundled'), { recursive: true });
+    mkdirSync(join(root, 'bundle', 'vendor', 'lightpanda'), {
+      recursive: true,
+    });
     writeFileSync(join(root, 'bundle', 'm31a.js'), '// stub bundle\n');
     writeFileSync(join(root, 'bundle', 'esbuild.json'), '{}');
+    writeFileSync(join(root, 'bundle', 'esbuild-cli.meta.json'), '{}');
+    writeFileSync(join(root, 'bundle', 'esbuild-worker.meta.json'), '{}');
+    writeFileSync(join(root, 'bundle', 'esbuild-externals.json'), '{}');
+    writeFileSync(join(root, 'bundle', 'bundled', 'metafile.json'), '{}');
+    writeFileSync(
+      join(root, 'bundle', 'bundled', 'build-externals.json'),
+      '{}',
+    );
+    writeFileSync(
+      join(root, 'bundle', 'vendor', 'lightpanda', 'lightpanda-linux-x64'),
+      'binary',
+    );
     writeFileSync(join(root, 'README.md'), '# fixture\n');
     writeFileSync(join(root, 'LICENSE'), 'MIT\n');
+
+    if (withTransparency) {
+      mkdirSync(join(root, 'dist', 'transparency', 'sbom'), {
+        recursive: true,
+      });
+      writeFileSync(
+        join(root, 'dist', 'transparency', 'THIRD_PARTY_NOTICES.md'),
+        '# Notices\n',
+      );
+      writeFileSync(
+        join(root, 'dist', 'transparency', 'sbom', 'cyclonedx.json'),
+        JSON.stringify({ bomFormat: 'CycloneDX', specVersion: '1.6' }),
+      );
+      writeFileSync(
+        join(root, 'dist', 'transparency', 'dependency-inventory.json'),
+        JSON.stringify({
+          externalRuntimePackages: options?.externalRuntimePackages ?? [],
+        }),
+      );
+    }
+
     return root;
   }
 
-  it('includes runtime dependencies in the publish manifest', () => {
-    const root = makeFixtureRoot();
+  it('publishes only external runtime and optional dependencies and includes transparency artifacts', () => {
+    const root = makeFixtureRoot({
+      externalRuntimePackages: [
+        {
+          name: 'some-external-lib',
+          version: '1.2.3',
+          purl: 'pkg:npm/some-external-lib@1.2.3',
+        },
+      ],
+    });
     const result = spawnSync(process.execPath, [SCRIPT_PATH], {
       cwd: root,
       encoding: 'utf8',
     });
     expect(result.status).toBe(0);
 
-    const manifestPath = join(
-      root,
-      'dist',
-      'npm-release',
-      'm31a',
-      'package.json',
-    );
-    expect(existsSync(manifestPath)).toBe(true);
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+    const outDir = join(root, 'dist', 'npm-release', 'm31a');
+    const manifest = JSON.parse(
+      readFileSync(join(outDir, 'package.json'), 'utf8'),
+    ) as {
+      files?: string[];
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
       optionalDependencies?: Record<string, string>;
     };
+
+    // Bundled `ink` must not be listed; genuinely external runtime dep stays.
     expect(manifest.dependencies).toEqual({
-      ink: 'npm:@jrichman/ink@6.6.9',
-      'simple-git': '4.0.2',
+      'some-external-lib': '1.2.3',
     });
-    expect(manifest.devDependencies).toEqual({
-      vitest: '3.2.7',
-      typescript: '5.9.3',
-    });
+    // devDependencies must never leak into published package metadata.
+    expect(manifest.devDependencies).toBeUndefined();
     // Internal devtools package stays excluded from the publish manifest.
     expect(manifest.optionalDependencies).toEqual({ 'node-pty': '1.0.0' });
-    // Bundler metadata must not ship in the package.
+    expect(manifest.files).toEqual([
+      'bundle/',
+      'README.md',
+      'LICENSE',
+      'THIRD_PARTY_NOTICES.md',
+      'sbom/',
+    ]);
+
+    // Transparency artifacts must be shipped at package root.
+    expect(existsSync(join(outDir, 'THIRD_PARTY_NOTICES.md'))).toBe(true);
+    expect(existsSync(join(outDir, 'sbom', 'cyclonedx.json'))).toBe(true);
+
+    // Build metadata and SEA-only vendor binaries must be stripped.
+    expect(existsSync(join(outDir, 'bundle', 'esbuild.json'))).toBe(false);
+    expect(existsSync(join(outDir, 'bundle', 'esbuild-cli.meta.json'))).toBe(
+      false,
+    );
+    expect(existsSync(join(outDir, 'bundle', 'esbuild-worker.meta.json'))).toBe(
+      false,
+    );
+    expect(existsSync(join(outDir, 'bundle', 'esbuild-externals.json'))).toBe(
+      false,
+    );
+    expect(existsSync(join(outDir, 'bundle', 'bundled', 'metafile.json'))).toBe(
+      false,
+    );
     expect(
-      existsSync(
-        join(root, 'dist', 'npm-release', 'm31a', 'bundle', 'esbuild.json'),
-      ),
+      existsSync(join(outDir, 'bundle', 'bundled', 'build-externals.json')),
     ).toBe(false);
+    expect(existsSync(join(outDir, 'bundle', 'vendor'))).toBe(false);
+  });
+
+  it('fails closed when transparency artifacts are missing', () => {
+    const root = makeFixtureRoot({ withTransparency: false });
+    const result = spawnSync(process.execPath, [SCRIPT_PATH], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('THIRD_PARTY_NOTICES.md');
   });
 
   it('rewrites assets SVG logo links for npm README rendering', () => {

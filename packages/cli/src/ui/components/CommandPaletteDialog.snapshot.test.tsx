@@ -81,6 +81,7 @@ describe('<CommandPaletteDialog /> visual snapshots', () => {
     });
     await waitFor(() => {
       expect(renderResult.lastFrame()).toContain('zzzz-no-match');
+      expect(renderResult.lastFrame()).toContain('No matching commands found.');
     });
     await expect(renderResult).toMatchSvgSnapshot();
     renderResult.unmount();

@@ -554,6 +554,33 @@ documentation alongside user-facing changes.
 - [Security advisories](https://github.com/eshanized/M31A/security/advisories)
 - [Project roadmap](./ROADMAP.md)
 
+## Third-Party Dependencies and SBOM
+
+M31A bundles its workspace packages and JavaScript runtime dependencies into
+`bundle/` with esbuild. Because npm only counts packages that remain external
+and must be installed separately, the dependency counter on npmjs.com does
+**not** reflect M31A's complete third-party software footprint (optional native
+modules such as `node-pty`, `@lydell/node-pty`, and `@github/keytar` remain in
+`optionalDependencies`).
+
+Every published npm package and GitHub Release includes generated,
+schema-validated transparency artifacts describing the exact shipped build:
+
+- **`THIRD_PARTY_NOTICES.md`** — human-readable inventory grouped by
+  classification (bundled, external runtime, optional, platform-specific,
+  embedded components, and static third-party assets) together with copyright
+  and license texts.
+- **`sbom/cyclonedx.json`** (and `m31a-<tag>-sbom.cdx.json` on GitHub Releases)
+  — machine-readable CycloneDX 1.6 JSON SBOM validated against the official
+  schema.
+
+To generate and validate these artifacts locally after `npm run bundle`:
+
+```bash
+npm run transparency:generate
+npm run transparency:validate
+```
+
 ## License
 
 M31A is maintained by [Eshan Roy](https://github.com/eshanized) and distributed

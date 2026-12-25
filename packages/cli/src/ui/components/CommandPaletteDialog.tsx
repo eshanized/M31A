@@ -25,6 +25,7 @@ export interface CommandPaletteDialogProps {
 }
 
 const MAX_VISIBLE_ITEMS = 12;
+const NOOP_ON_CHANGE = (): void => {};
 
 export function buildCommandPaletteActions(
   slashCommands: readonly SlashCommand[],
@@ -79,11 +80,13 @@ function CommandPaletteDialogInner({
   onClose,
   terminalWidth = 80,
 }: CommandPaletteDialogProps): React.JSX.Element {
-  const [query, setQuery] = useState('');
   const searchBuffer = useSearchBuffer({
     initialText: '',
-    onChange: setQuery,
+    onChange: NOOP_ON_CHANGE,
   });
+  // Derive query synchronously from searchBuffer.text so the filtered list
+  // never lags a frame behind TextInput (useTextBuffer invokes onChange in an effect).
+  const query = searchBuffer.text;
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const orderedActions = useMemo(() => {

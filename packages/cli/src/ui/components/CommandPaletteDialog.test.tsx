@@ -102,6 +102,37 @@ describe('CommandPaletteDialog', () => {
     unmount();
   });
 
+  it('shows empty state synchronously for non-matching queries and ignores Enter selection', async () => {
+    const onSelect = vi.fn();
+    const onClose = vi.fn();
+    const { lastFrame, stdin, waitUntilReady, unmount } =
+      await renderWithProviders(
+        <CommandPaletteDialog
+          actions={[{ ...sampleActions[0], onSelect }]}
+          onClose={onClose}
+        />,
+      );
+    await waitUntilReady();
+
+    await act(async () => {
+      stdin.write('zzzz-no-match');
+    });
+    await waitFor(() => {
+      expect(lastFrame()).toContain('zzzz-no-match');
+    });
+    expect(lastFrame()).toContain('No matching commands found.');
+    expect(lastFrame()).not.toContain('Switch Theme');
+
+    await act(async () => {
+      stdin.write('\r');
+    });
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(onSelect).not.toHaveBeenCalled();
+    unmount();
+  });
+
   it('closes on Escape without invoking action', async () => {
     const onSelect = vi.fn();
     const onClose = vi.fn();

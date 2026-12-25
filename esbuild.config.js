@@ -131,6 +131,7 @@ const workerConfig = {
   },
   plugins: createWasmPlugins(),
   alias: commonAliases,
+  metafile: true,
 };
 
 function cleanStaleBundleArtifacts() {
@@ -139,7 +140,10 @@ function cleanStaleBundleArtifacts() {
     for (const entry of readdirSync(bundleDir, { withFileTypes: true })) {
       if (
         entry.isFile() &&
-        (entry.name.endsWith('.js') || entry.name.endsWith('.js.map'))
+        (entry.name.endsWith('.js') ||
+          entry.name.endsWith('.js.map') ||
+          entry.name.endsWith('.meta.json') ||
+          entry.name === 'esbuild-externals.json')
       ) {
         rmSync(path.join(bundleDir, entry.name), { force: true });
       }
@@ -153,11 +157,20 @@ cleanStaleBundleArtifacts();
 
 Promise.allSettled([
   esbuild.build(cliConfig).then(({ metafile }) => {
+    writeFileSync(
+      './bundle/esbuild-cli.meta.json',
+      JSON.stringify(metafile, null, 2),
+    );
     if (process.env.DEV === 'true') {
       writeFileSync('./bundle/esbuild.json', JSON.stringify(metafile, null, 2));
     }
   }),
-  esbuild.build(workerConfig),
+  esbuild.build(workerConfig).then(({ metafile }) => {
+    writeFileSync(
+      './bundle/esbuild-worker.meta.json',
+      JSON.stringify(metafile, null, 2),
+    );
+  }),
 ]).then((results) => {
   const [cliResult, workerResult] = results;
   if (cliResult.status === 'rejected') {
@@ -168,4 +181,8 @@ Promise.allSettled([
     console.error('worker-entry.js build failed:', workerResult.reason);
     process.exit(1);
   }
+  writeFileSync(
+    './bundle/esbuild-externals.json',
+    JSON.stringify({ external, aliases: Object.keys(commonAliases) }, null, 2),
+  );
 });

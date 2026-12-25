@@ -47,7 +47,12 @@ async function bundle() {
       __dirname,
       '../../../node_modules/chrome-devtools-mcp/build/src/bin/chrome-devtools-mcp-main.js',
     );
-    await esbuild.build({
+    const external = [
+      'puppeteer-core',
+      '/bundled/*',
+      '../../../node_modules/puppeteer-core/*',
+    ];
+    const buildResult = await esbuild.build({
       entryPoints: [entryPoint],
       bundle: true,
       outfile: path.resolve(
@@ -56,16 +61,32 @@ async function bundle() {
       ),
       format: 'esm',
       platform: 'node',
+      metafile: true,
       plugins: [emptyModulePlugin],
-      external: [
-        'puppeteer-core',
-        '/bundled/*',
-        '../../../node_modules/puppeteer-core/*',
-      ],
+      external,
       banner: {
         js: 'import { createRequire as __createRequire } from "module"; const require = __createRequire(import.meta.url);',
       },
     });
+    fs.writeFileSync(
+      path.resolve(__dirname, '../dist/bundled/metafile.json'),
+      JSON.stringify(buildResult.metafile, null, 2),
+    );
+    fs.writeFileSync(
+      path.resolve(__dirname, '../dist/bundled/build-externals.json'),
+      JSON.stringify(
+        {
+          external,
+          excludedTools: excludedToolsFiles,
+          excludedThirdPartyFiles: [
+            'lighthouse-devtools-mcp-bundle.js',
+            'devtools-formatter-worker.js',
+          ],
+        },
+        null,
+        2,
+      ),
+    );
 
     // Copy third_party assets
     const srcThirdParty = path.resolve(
