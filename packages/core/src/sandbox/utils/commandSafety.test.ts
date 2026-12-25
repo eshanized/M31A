@@ -239,7 +239,8 @@ describe('commandSafety', () => {
         expect(await isStrictlyApproved('echo', ['"unterminated'])).toBe(false);
       });
 
-      it('rejects partial parses that omit a trailing dangerous command', async () => {
+      it('rejects malformed input that could hide a trailing dangerous command', async () => {
+        // Unterminated quote exercises the hasError path, not a partial parse.
         expect(
           await isStrictlyApproved(
             'bash',
@@ -301,6 +302,21 @@ describe('commandSafety', () => {
         vi.mocked(shellUtils.splitCommands).mockImplementationOnce(() => [
           'ls -la',
         ]);
+        expect(
+          await isStrictlyApproved('bash', ['-c', 'ls -la && pwd'], ['cat']),
+        ).toBe(false);
+      });
+
+      it('rejects a hasError:false parse whose details omit a split segment', async () => {
+        // Approval layer can only detect truncation when parse details and
+        // pipeline segments diverge; a parser that truncates both equally is
+        // outside what this length check can observe (see PR description).
+        vi.mocked(shellUtils.parseCommandDetails).mockImplementationOnce(
+          () => ({
+            details: [{ name: 'ls', text: 'ls -la', startIndex: 0 }],
+            hasError: false,
+          }),
+        );
         expect(
           await isStrictlyApproved('bash', ['-c', 'ls -la && pwd'], ['cat']),
         ).toBe(false);

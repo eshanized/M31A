@@ -43,7 +43,10 @@ export async function isStrictlyApproved(
   // command. splitCommands[Async]() collapses all of those states to [], so
   // approval is gated on the explicit parse result and on complete coverage
   // of its executable details. The parse variant follows the same
-  // default/stubbed seam as the existing split variant.
+  // default/stubbed seam as the existing split variant. The silent
+  // PowerShell-to-Bash parser fallback is disabled here: a command that
+  // PowerShell failed to parse must not be approved via a Bash
+  // interpretation (#224).
   try {
     await initializeShellParsers();
 
@@ -55,8 +58,12 @@ export async function isStrictlyApproved(
 
     const useAsync = isDefaultSplitCommands(splitCommands);
     const parsed = useAsync
-      ? await parseCommandDetailsAsync(stripped)
-      : parseCommandDetails(stripped);
+      ? await parseCommandDetailsAsync(stripped, undefined, undefined, {
+          allowBashFallback: false,
+        })
+      : parseCommandDetails(stripped, undefined, {
+          allowBashFallback: false,
+        });
     if (!parsed || parsed.hasError) {
       return false;
     }
@@ -68,8 +75,10 @@ export async function isStrictlyApproved(
     }
 
     const pipelineCommands = useAsync
-      ? await splitCommandsAsync(stripped)
-      : splitCommands(stripped);
+      ? await splitCommandsAsync(stripped, undefined, undefined, {
+          allowBashFallback: false,
+        })
+      : splitCommands(stripped, undefined, { allowBashFallback: false });
     if (
       pipelineCommands.length === 0 ||
       pipelineCommands.length !== executableDetails.length

@@ -158,7 +158,8 @@ describe('Windows commandSafety', () => {
       ).toBe(false);
     });
 
-    it('rejects partial parses that omit a trailing dangerous command', async () => {
+    it('rejects malformed input that could hide a trailing dangerous command', async () => {
+      // Unterminated quote exercises the hasError path, not a partial parse.
       expect(
         await isStrictlyApproved(
           'echo',
@@ -222,6 +223,51 @@ describe('Windows commandSafety', () => {
     it('rejects an asynchronous split that returns no commands', async () => {
       vi.mocked(shellUtils.splitCommandsAsync).mockResolvedValueOnce([]);
       expect(await isStrictlyApproved('echo', ['hello'])).toBe(false);
+    });
+
+    it('rejects a partial asynchronous split that omits a trailing command', async () => {
+      vi.mocked(shellUtils.splitCommandsAsync).mockResolvedValueOnce([
+        'echo hi',
+      ]);
+      expect(await isStrictlyApproved('echo', ['hi && dir'])).toBe(false);
+    });
+
+    it('rejects a hasError:false parse whose details omit a split segment', async () => {
+      // Approval layer can only detect truncation when parse details and
+      // pipeline segments diverge; a parser that truncates both equally is
+      // outside what this length check can observe (see PR description).
+      vi.mocked(shellUtils.parseCommandDetailsAsync).mockResolvedValueOnce({
+        details: [{ name: 'echo', text: 'echo hi', startIndex: 0 }],
+        hasError: false,
+      });
+      expect(await isStrictlyApproved('echo', ['hi && dir'])).toBe(false);
+    });
+
+    it('uses the sync parse/split seam when splitCommands is stubbed', async () => {
+      const parseSpy = vi
+        .spyOn(shellUtils, 'parseCommandDetails')
+        .mockImplementationOnce(() => ({
+          details: [
+            { name: 'echo', text: 'echo hi', startIndex: 0 },
+            { name: 'dir', text: 'dir', startIndex: 9 },
+          ],
+          hasError: false,
+        }));
+      const splitSpy = vi
+        .spyOn(shellUtils, 'splitCommands')
+        .mockImplementationOnce(() => ['echo hi']);
+      try {
+        expect(await isStrictlyApproved('echo', ['hi && dir'])).toBe(false);
+        expect(parseSpy).toHaveBeenCalledWith('echo hi && dir', undefined, {
+          allowBashFallback: false,
+        });
+        expect(splitSpy).toHaveBeenCalledWith('echo hi && dir', undefined, {
+          allowBashFallback: false,
+        });
+      } finally {
+        parseSpy.mockRestore();
+        splitSpy.mockRestore();
+      }
     });
   });
 });

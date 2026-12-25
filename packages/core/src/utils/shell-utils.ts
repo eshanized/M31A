@@ -861,9 +861,22 @@ async function parsePowerShellCommandDetailsAsync(
   return parsePromise;
 }
 
+export interface CommandParseOptions {
+  /**
+   * When false, a failed/errored PowerShell parse is returned as an explicit
+   * error instead of falling back to the Bash parser. Security-sensitive
+   * approval paths must pass false: a command PowerShell could not parse
+   * must never be approved on the strength of a Bash interpretation.
+   * Defaults to true, preserving the existing fallback for other callers
+   * (e.g. ConstrainedLanguage hosts where `powershell.exe` cannot run).
+   */
+  allowBashFallback?: boolean;
+}
+
 export function parseCommandDetails(
   command: string,
   cache?: CommandParseCache,
+  options?: CommandParseOptions,
 ): CommandParseResult | null {
   const configuration = getShellConfiguration();
 
@@ -879,6 +892,9 @@ export function parseCommandDetails(
       // escaping, and subexpression grammars (e.g. @(...), bare (...)
       // subexpressions, backtick escapes, and Unicode quotes).
       if (detectPowerShellSubstitution(command)) {
+        return result ?? { details: [], hasError: true };
+      }
+      if (options?.allowBashFallback === false) {
         return result ?? { details: [], hasError: true };
       }
       // Fallback to bash parser which is usually good enough for simple commands
@@ -902,6 +918,7 @@ export async function parseCommandDetailsAsync(
   command: string,
   cache?: CommandParseCache,
   signal?: AbortSignal,
+  options?: CommandParseOptions,
 ): Promise<CommandParseResult | null> {
   if (signal?.aborted) {
     return null;
@@ -921,6 +938,9 @@ export async function parseCommandDetailsAsync(
     }
     if (!result || result.hasError) {
       if (detectPowerShellSubstitution(command)) {
+        return result ?? { details: [], hasError: true };
+      }
+      if (options?.allowBashFallback === false) {
         return result ?? { details: [], hasError: true };
       }
       await initializeShellParsers();
@@ -1377,8 +1397,9 @@ export function hasUnresolvedShellExpansion(command: string): boolean {
 export function splitCommands(
   command: string,
   cache?: CommandParseCache,
+  options?: CommandParseOptions,
 ): string[] {
-  const parsed = parseCommandDetails(command, cache);
+  const parsed = parseCommandDetails(command, cache, options);
   if (!parsed || parsed.hasError) {
     return [];
   }
@@ -1393,8 +1414,14 @@ export async function splitCommandsAsync(
   command: string,
   cache?: CommandParseCache,
   signal?: AbortSignal,
+  options?: CommandParseOptions,
 ): Promise<string[]> {
-  const parsed = await parseCommandDetailsAsync(command, cache, signal);
+  const parsed = await parseCommandDetailsAsync(
+    command,
+    cache,
+    signal,
+    options,
+  );
   if (!parsed || parsed.hasError) {
     return [];
   }
@@ -1441,12 +1468,13 @@ export async function getCommandRootAsync(
 export function getCommandRoots(
   command: string,
   cache?: CommandParseCache,
+  options?: CommandParseOptions,
 ): string[] {
   if (!command) {
     return [];
   }
 
-  const parsed = parseCommandDetails(command, cache);
+  const parsed = parseCommandDetails(command, cache, options);
   if (!parsed || parsed.hasError) {
     return [];
   }
@@ -1461,12 +1489,18 @@ export async function getCommandRootsAsync(
   command: string,
   cache?: CommandParseCache,
   signal?: AbortSignal,
+  options?: CommandParseOptions,
 ): Promise<string[]> {
   if (!command) {
     return [];
   }
 
-  const parsed = await parseCommandDetailsAsync(command, cache, signal);
+  const parsed = await parseCommandDetailsAsync(
+    command,
+    cache,
+    signal,
+    options,
+  );
   if (!parsed || parsed.hasError) {
     return [];
   }

@@ -352,6 +352,88 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
       expect(fromNonZero).toEqual(['echo hello', 'cat']);
     });
 
+    it('does not fall back to Bash parser when allowBashFallback is false (async)', async () => {
+      mockSpawn.mockImplementation(() =>
+        createFakeChildProcess({
+          emitError: new Error('ENOENT'),
+        }),
+      );
+
+      // Default behaviour is unchanged: Bash fallback still applies.
+      const defaultResult = await parseCommandDetailsAsync('echo hello');
+      expect(defaultResult?.hasError).toBe(false);
+      expect(defaultResult?.details[0]?.name).toBe('echo');
+
+      expect(
+        await parseCommandDetailsAsync('echo hello', undefined, undefined, {
+          allowBashFallback: false,
+        }),
+      ).toEqual({ details: [], hasError: true });
+      expect(
+        await getCommandRootsAsync('echo hello', undefined, undefined, {
+          allowBashFallback: false,
+        }),
+      ).toEqual([]);
+      expect(
+        await splitCommandsAsync('echo hello', undefined, undefined, {
+          allowBashFallback: false,
+        }),
+      ).toEqual([]);
+    });
+
+    it('still parses via PowerShell when allowBashFallback is false and PowerShell succeeds', async () => {
+      mockSpawn.mockImplementation(() =>
+        createFakeChildProcess({
+          stdout: JSON.stringify({
+            success: true,
+            commands: [
+              { name: 'echo', text: 'echo hello', startIndex: 0, args: [] },
+            ],
+            hasRedirection: false,
+            hasCommandSubstitution: false,
+          }),
+        }),
+      );
+
+      const result = await parseCommandDetailsAsync(
+        'echo hello',
+        undefined,
+        undefined,
+        { allowBashFallback: false },
+      );
+      expect(result?.hasError).toBe(false);
+      expect(result?.details[0]?.name).toBe('echo');
+    });
+
+    it('does not fall back to Bash parser when allowBashFallback is false (sync)', () => {
+      mockSpawnSync.mockImplementation(() => ({
+        error: new Error('ENOENT powershell.exe'),
+        stdout: Buffer.from(''),
+        stderr: Buffer.from(''),
+        status: 1,
+      }));
+
+      const defaultResult = parseCommandDetails('echo hello');
+      expect(defaultResult?.hasError).toBe(false);
+      expect(defaultResult?.details[0]?.name).toBe('echo');
+
+      expect(
+        parseCommandDetails('echo hello', undefined, {
+          allowBashFallback: false,
+        }),
+      ).toEqual({ details: [], hasError: true });
+      expect(
+        getCommandRoots('echo hello', undefined, {
+          allowBashFallback: false,
+        }),
+      ).toEqual([]);
+      expect(
+        splitCommands('echo hello', undefined, {
+          allowBashFallback: false,
+        }),
+      ).toEqual([]);
+    });
+
     it('never falls back to Bash parser when PowerShell command substitution is detected', async () => {
       mockSpawn.mockImplementation(() =>
         createFakeChildProcess({

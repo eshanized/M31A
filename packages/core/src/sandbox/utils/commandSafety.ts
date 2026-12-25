@@ -68,7 +68,9 @@ export async function isStrictlyApproved(
       return false;
     }
 
-    const parsed = parseCommandDetails(stripped);
+    const parsed = parseCommandDetails(stripped, undefined, {
+      allowBashFallback: false,
+    });
     if (!parsed || parsed.hasError) {
       return false;
     }
@@ -83,7 +85,9 @@ export async function isStrictlyApproved(
     // before the command runs, so only explicitly approved tools qualify then.
     const hasExpansion = hasUnresolvedShellExpansion(stripped);
 
-    const pipelineCommands = splitCommands(stripped);
+    const pipelineCommands = splitCommands(stripped, undefined, {
+      allowBashFallback: false,
+    });
     if (
       pipelineCommands.length === 0 ||
       pipelineCommands.length !== executableDetails.length

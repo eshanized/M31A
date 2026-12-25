@@ -38,7 +38,12 @@ export async function isStrictlyApproved(
       const stripped = stripShellWrapper(fullCmd);
       if (!stripped.trim()) return false;
 
-      const parsed = await parseCommandDetailsAsync(stripped);
+      const parsed = await parseCommandDetailsAsync(
+        stripped,
+        undefined,
+        undefined,
+        { allowBashFallback: false },
+      );
       if (!parsed || parsed.hasError) return false;
       const executableDetails = parsed.details.filter(
         (detail) => !REDIRECTION_NAMES.has(detail.name),
@@ -46,8 +51,12 @@ export async function isStrictlyApproved(
       if (executableDetails.length === 0) return false;
 
       const roots = isDefaultGetCommandRoots(getCommandRoots)
-        ? await getCommandRootsAsync(stripped)
-        : getCommandRoots(stripped);
+        ? await getCommandRootsAsync(stripped, undefined, undefined, {
+            allowBashFallback: false,
+          })
+        : getCommandRoots(stripped, undefined, {
+            allowBashFallback: false,
+          });
       if (roots.length === 0) return false;
       if (roots.length !== executableDetails.length) return false;
 
@@ -65,8 +74,12 @@ export async function isStrictlyApproved(
       }
 
       const pipelineCommands = isDefaultSplitCommands(splitCommands)
-        ? await splitCommandsAsync(stripped)
-        : splitCommands(stripped);
+        ? await splitCommandsAsync(stripped, undefined, undefined, {
+            allowBashFallback: false,
+          })
+        : splitCommands(stripped, undefined, {
+            allowBashFallback: false,
+          });
       if (pipelineCommands.length === 0) return false;
       if (pipelineCommands.length !== executableDetails.length) return false;
 
