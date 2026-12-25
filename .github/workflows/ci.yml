@@ -334,6 +334,7 @@ jobs:
           $usage = & $bundleHelper 2>&1 | Out-String
           $helperExit = $LASTEXITCODE
           if ($helperExit -ne 1 -or $usage -notmatch 'Usage: M31aSandbox\.exe') { throw "Packaging assertion failed: bundled helper did not run as expected (exit=$helperExit output=$usage)" }
+          $global:LASTEXITCODE = 0
           Write-Host "Verified Windows sandbox helper packaging: $bundleHelper"
 
       - name: 'Run Windows sandbox tests'

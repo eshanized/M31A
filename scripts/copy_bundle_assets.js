@@ -141,15 +141,32 @@ if (!existsSync(sandboxHelperSrc)) {
     // Fall through to the fail-closed check below with a clear message.
   }
 }
+const requireWindowsSandboxHelper =
+  process.platform === 'win32' ||
+  Boolean(process.env['CI']) ||
+  process.env['M31A_REQUIRE_WINDOWS_SANDBOX_HELPER'] === '1';
 if (!existsSync(sandboxHelperSrc) || !existsSync(sandboxHelperSourceSrc)) {
-  console.error(
-    `Error: Windows sandbox helper not found (exe: ${sandboxHelperSrc}, source: ${sandboxHelperSourceSrc}).\n` +
-      `Run "npm run build --workspace=@m31a/core" on Windows, or install the .NET SDK so the helper can be cross-compiled (issue #226).`,
+  if (requireWindowsSandboxHelper) {
+    console.error(
+      `Error: Windows sandbox helper not found (exe: ${sandboxHelperSrc}, source: ${sandboxHelperSourceSrc}).\n` +
+        `Run "npm run build --workspace=@m31a/core" on Windows, or install the .NET SDK so the helper can be cross-compiled (issue #226).`,
+    );
+    process.exit(1);
+  }
+  console.warn(
+    `Warning: Windows sandbox helper not found (exe: ${sandboxHelperSrc}). ` +
+      `Skipping bundle copy on ${process.platform}; install the .NET SDK or set M31A_REQUIRE_WINDOWS_SANDBOX_HELPER=1 to require it (issue #226).`,
   );
-  process.exit(1);
+  if (existsSync(sandboxHelperSourceSrc)) {
+    copyFileSync(sandboxHelperSourceSrc, join(bundleDir, 'M31aSandbox.cs'));
+    console.log(
+      'Copied Windows sandbox helper source (M31aSandbox.cs) to bundle/',
+    );
+  }
+} else {
+  copyFileSync(sandboxHelperSrc, join(bundleDir, 'M31aSandbox.exe'));
+  copyFileSync(sandboxHelperSourceSrc, join(bundleDir, 'M31aSandbox.cs'));
+  console.log('Copied Windows sandbox helper (M31aSandbox.exe/.cs) to bundle/');
 }
-copyFileSync(sandboxHelperSrc, join(bundleDir, 'M31aSandbox.exe'));
-copyFileSync(sandboxHelperSourceSrc, join(bundleDir, 'M31aSandbox.cs'));
-console.log('Copied Windows sandbox helper (M31aSandbox.exe/.cs) to bundle/');
 
 console.log('Assets copied to bundle/');
