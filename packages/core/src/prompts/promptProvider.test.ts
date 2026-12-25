@@ -11,6 +11,7 @@ import {
 } from '../tools/memoryTool.js';
 import { DEFAULT_M31A_MODEL } from '../config/models.js';
 import { ApprovalMode } from '../policy/types.js';
+import { isGitRepository } from '../utils/gitUtils.js';
 import { DiscoveredMCPTool } from '../tools/mcp-tool.js';
 import { MockTool } from '../test-utils/mock-tool.js';
 import {
@@ -929,6 +930,94 @@ describe('PromptProvider', () => {
       const prompt = new PromptProvider().getCoreSystemPrompt(mockConfig);
 
       expect(countOccurrences(prompt, 'id="project-profile"')).toBe(1);
+    });
+  });
+
+  describe('git attribution instructions', () => {
+    it('omits git instructions and attribution policy outside a git repository', () => {
+      vi.mocked(isGitRepository).mockReturnValue(false);
+      mockConfig.getGitAttributionConfig = vi.fn().mockReturnValue({
+        enabled: true,
+        name: 'M31A',
+        email: 'm31a-bot@example.com',
+      });
+
+      const prompt = new PromptProvider().getCoreSystemPrompt(mockConfig);
+      expect(prompt).not.toContain('# Git Repository');
+      expect(prompt).not.toContain('AI Contribution Attribution');
+    });
+
+    it('includes attribution rules without fabricating an email when email is cleared', () => {
+      vi.mocked(isGitRepository).mockReturnValue(true);
+      mockConfig.getGitAttributionConfig = vi.fn().mockReturnValue({
+        enabled: true,
+        name: 'M31A',
+        email: '',
+      });
+
+      const prompt = new PromptProvider().getCoreSystemPrompt(mockConfig);
+      expect(prompt).toContain('# Git Repository');
+      expect(prompt).toContain(
+        '**NEVER** stage or commit your changes, unless you are explicitly instructed to commit.',
+      );
+      expect(prompt).toContain(
+        'Never amend or rewrite historical commits without explicit authorization.',
+      );
+      expect(prompt).toContain('🤖 Generated with M31A');
+      expect(prompt).toContain(
+        'no valid `git.attribution.email` is configured',
+      );
+      expect(prompt).not.toContain('m31a@users.noreply.github.com');
+    });
+
+    it('includes the default co-author email when git attribution uses defaults', () => {
+      vi.mocked(isGitRepository).mockReturnValue(true);
+      mockConfig.getGitAttributionConfig = vi.fn().mockReturnValue({
+        enabled: true,
+        name: 'M31A',
+      });
+
+      const prompt = new PromptProvider().getCoreSystemPrompt(mockConfig);
+      expect(prompt).toContain('# Git Repository');
+      expect(prompt).toContain('🤖 Generated with M31A');
+      expect(prompt).toContain(
+        'Co-Authored-By: M31A <m31a@tonmoyinfrastructure.org>',
+      );
+      expect(prompt).not.toContain('m31a@users.noreply.github.com');
+    });
+
+    it('passes configured attribution name and email into the rendered prompt', () => {
+      vi.mocked(isGitRepository).mockReturnValue(true);
+      mockConfig.getGitAttributionConfig = vi.fn().mockReturnValue({
+        enabled: true,
+        name: 'Team M31A',
+        email: 'team-m31a@example.com',
+      });
+
+      const prompt = new PromptProvider().getCoreSystemPrompt(mockConfig);
+      expect(prompt).toContain('🤖 Generated with Team M31A');
+      expect(prompt).toContain(
+        'Co-Authored-By: Team M31A <team-m31a@example.com>',
+      );
+      expect(prompt).toContain(
+        'Respect explicit user instructions and repository instructions that prohibit AI attribution',
+      );
+    });
+
+    it('disables attribution trailers when git.attribution.enabled is false', () => {
+      vi.mocked(isGitRepository).mockReturnValue(true);
+      mockConfig.getGitAttributionConfig = vi.fn().mockReturnValue({
+        enabled: false,
+        name: 'M31A',
+        email: 'team-m31a@example.com',
+      });
+
+      const prompt = new PromptProvider().getCoreSystemPrompt(mockConfig);
+      expect(prompt).toContain('# Git Repository');
+      expect(prompt).toContain('AI Contribution Attribution (Disabled)');
+      expect(prompt).not.toContain(
+        'Co-Authored-By: M31A <team-m31a@example.com>',
+      );
     });
   });
 });

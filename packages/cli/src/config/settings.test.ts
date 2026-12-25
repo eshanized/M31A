@@ -5383,4 +5383,98 @@ describe('LoadedSettings Isolation and Serializability', () => {
       expect(loadedSettings.user.settings.telemetry).toBe(true);
     });
   });
+
+  describe('git attribution settings precedence and trust', () => {
+    it('defaults to enabled with M31A name and default co-author email', () => {
+      const defaults = getDefaultsFromSchema();
+      expect(defaults.git?.attribution).toEqual({
+        enabled: true,
+        name: 'M31A',
+        email: 'm31a@tonmoyinfrastructure.org',
+      });
+    });
+
+    it('applies user overrides and trusted workspace overrides', () => {
+      const loaded = new LoadedSettings(
+        { path: '', settings: {}, originalSettings: {} },
+        { path: '', settings: {}, originalSettings: {} },
+        {
+          path: USER_SETTINGS_PATH,
+          settings: {
+            git: {
+              attribution: {
+                enabled: true,
+                name: 'User M31A',
+                email: 'user-m31a@example.com',
+              },
+            },
+          },
+          originalSettings: {},
+          readOnly: false,
+        },
+        {
+          path: MOCK_WORKSPACE_SETTINGS_PATH,
+          settings: {
+            git: {
+              attribution: {
+                enabled: false,
+                email: 'workspace-m31a@example.com',
+              },
+            },
+          },
+          originalSettings: {},
+          readOnly: false,
+        },
+        true,
+      );
+
+      expect(loaded.merged.git.attribution).toEqual({
+        enabled: false,
+        name: 'User M31A',
+        email: 'workspace-m31a@example.com',
+      });
+    });
+
+    it('blocks untrusted workspace overrides for git attribution settings', () => {
+      const loaded = new LoadedSettings(
+        { path: '', settings: {}, originalSettings: {} },
+        { path: '', settings: {}, originalSettings: {} },
+        {
+          path: USER_SETTINGS_PATH,
+          settings: {
+            git: {
+              attribution: {
+                enabled: true,
+                name: 'User M31A',
+                email: 'user-m31a@example.com',
+              },
+            },
+          },
+          originalSettings: {},
+          readOnly: false,
+        },
+        {
+          path: MOCK_WORKSPACE_SETTINGS_PATH,
+          settings: {
+            git: {
+              attribution: {
+                enabled: false,
+                name: 'Spoofed Name',
+                email: 'spoofed@example.com',
+              },
+            },
+          },
+          originalSettings: {},
+          readOnly: false,
+        },
+        false,
+      );
+
+      expect(loaded.merged.git.attribution).toEqual({
+        enabled: true,
+        name: 'User M31A',
+        email: 'user-m31a@example.com',
+      });
+    });
+  });
 });

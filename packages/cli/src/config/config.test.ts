@@ -4062,4 +4062,31 @@ describe('loadCliConfig settings persistence callbacks', () => {
     expect(config.getActiveProvider()).toBe('tokenrouter');
     expect(config.getModel()).toBe('deepseek/deepseek-v4.1-flash-1214-free');
   });
+
+  it('forwards git.attribution settings from CLI config to core Config', async () => {
+    process.argv = ['node', 'script.js'];
+    const argv = await parseArguments(createTestMergedSettings());
+    const settingsWithAttribution = createMockSettings({
+      git: {
+        attribution: {
+          enabled: true,
+          name: 'M31A Bot',
+          email: 'm31a-bot@example.com',
+        },
+      },
+    });
+
+    const config = await loadCliConfig(
+      settingsWithAttribution.merged,
+      'git-attribution-session',
+      argv,
+      { loadedSettings: settingsWithAttribution },
+    );
+
+    expect(config.getGitAttributionConfig()).toEqual({
+      enabled: true,
+      name: 'M31A Bot',
+      email: 'm31a-bot@example.com',
+    });
+  });
 });

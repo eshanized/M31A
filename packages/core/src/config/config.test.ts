@@ -3778,3 +3778,57 @@ describe('ADKSettings', () => {
     });
   });
 });
+
+describe('gitAttribution config', () => {
+  const baseParams: ConfigParameters = {
+    sessionId: 'test',
+    targetDir: '.',
+    debugMode: false,
+    model: 'test-model',
+    cwd: '.',
+  };
+
+  it('defaults to enabled with M31A name and default co-author email', () => {
+    const config = new Config(baseParams);
+    expect(config.getGitAttributionConfig()).toEqual({
+      enabled: true,
+      name: 'M31A',
+      email: 'm31a@tonmoyinfrastructure.org',
+    });
+  });
+
+  it('stores validated attribution settings and returns a defensive copy', () => {
+    const config = new Config({
+      ...baseParams,
+      gitAttribution: {
+        enabled: true,
+        name: ' Custom M31A ',
+        email: ' custom-m31a@example.com ',
+      },
+    });
+    const first = config.getGitAttributionConfig();
+    expect(first).toEqual({
+      enabled: true,
+      name: 'Custom M31A',
+      email: 'custom-m31a@example.com',
+    });
+
+    first.name = 'mutated';
+    expect(config.getGitAttributionConfig().name).toBe('Custom M31A');
+  });
+
+  it('drops blank or invalid email addresses', () => {
+    const config = new Config({
+      ...baseParams,
+      gitAttribution: {
+        enabled: false,
+        name: '   ',
+        email: 'not-a-valid-email',
+      },
+    });
+    expect(config.getGitAttributionConfig()).toEqual({
+      enabled: false,
+      name: 'M31A',
+    });
+  });
+});
