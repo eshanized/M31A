@@ -841,7 +841,12 @@ export class LightpandaRenderer implements PageRenderer {
 
     try {
       return await Promise.race([
-        isPrivateIp(finalUrl, { signal, timeoutMs }).catch(() => true),
+        // skipCache: this runs after navigation, potentially long after any
+        // preflight verdict for the same host was cached. A cached "public"
+        // verdict must not mask a rebinding flip during the render.
+        isPrivateIp(finalUrl, { signal, timeoutMs, skipCache: true }).catch(
+          () => true,
+        ),
         aborted,
         timedOut,
       ]);

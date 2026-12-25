@@ -41,7 +41,10 @@ import { WEB_FETCH_DEFINITION } from './definitions/coreTools.js';
 import { resolveToolDeclaration } from './definitions/resolver.js';
 import { LRUCache } from 'mnemonist';
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
-import { LightpandaRenderer } from '../web/lightpanda/lightpanda-renderer.js';
+import {
+  LightpandaRenderer,
+  sanitizeUrlForLog,
+} from '../web/lightpanda/lightpanda-renderer.js';
 import type { PageRenderer } from '../web/rendering/page-renderer.js';
 import {
   normalizeWebConfig,
@@ -544,7 +547,10 @@ class WebFetchToolInvocation extends BaseToolInvocation<
       ) {
         return true;
       }
-      return await waitForSignal(isPrivateIp(urlStr), signal);
+      // Pass the signal into isPrivateIp itself (not just the waitForSignal
+      // race) so an abandoned lookup is deregistered from the shared
+      // in-flight map instead of being rejoined by later checks.
+      return await waitForSignal(isPrivateIp(urlStr, { signal }), signal);
     } catch (error) {
       if (signal.aborted) {
         throw signal.reason ?? error;
@@ -953,7 +959,9 @@ class WebFetchToolInvocation extends BaseToolInvocation<
       errors.length === 0
         ? ''
         : '[Warning] Some requested URLs could not be fetched:\n' +
-          errors.map((e) => `- ${e.url}: ${e.message}`).join('\n') +
+          errors
+            .map((e) => `- ${sanitizeUrlForLog(e.url)}: ${e.message}`)
+            .join('\n') +
           '\n\n';
 
     const usedLightpanda = successes.some(
@@ -1075,11 +1083,13 @@ ${wrapUntrusted(aggregatedContent)}
       }
       // HTTP retrieval has already succeeded. Preserve a bounded amount of the
       // actual content if the optional model summarization step is unavailable.
-      const timeBudgetExpired =
-        isDeadlineTimeout(signal.reason) || summaryDeadline.timedOut;
-      const errorMessage = timeBudgetExpired
+      const totalBudgetExpired = isDeadlineTimeout(signal.reason);
+      const summaryTimedOut = !totalBudgetExpired && summaryDeadline.timedOut;
+      const errorMessage = totalBudgetExpired
         ? 'The total WebFetch time budget expired during summarization.'
-        : `Page content was retrieved, but summarization failed: ${getErrorMessage(e)}`;
+        : summaryTimedOut
+          ? 'Summarization exceeded its time budget; returning retrieved content.'
+          : `Page content was retrieved, but summarization failed: ${getErrorMessage(e)}`;
       debugLogger.warn(`[WebFetchTool] ${errorMessage}`);
       return {
         llmContent: wrapUntrusted(
@@ -1090,9 +1100,11 @@ ${wrapUntrusted(aggregatedContent)}
               TRUNCATION_WARNING,
             ),
         ),
-        returnDisplay: timeBudgetExpired
+        returnDisplay: totalBudgetExpired
           ? `Retrieved content from ${successes.length} URL(s); the total time budget expired during summarization.`
-          : `Retrieved content from ${successes.length} URL(s); model summarization was unavailable.`,
+          : summaryTimedOut
+            ? `Retrieved content from ${successes.length} URL(s); summarization timed out, returning retrieved content.`
+            : `Retrieved content from ${successes.length} URL(s); model summarization was unavailable.`,
       };
     } finally {
       this.summaryPhaseMs = Date.now() - summaryStartedAtMs;

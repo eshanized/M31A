@@ -422,6 +422,14 @@ export interface PrivateIpCheckOptions {
   signal?: AbortSignal;
   /** Finite bound in milliseconds; expiry reports unverified (private). */
   timeoutMs?: number;
+  /**
+   * Bypass the settled-result cache and re-resolve. Use for gates that must
+   * not reuse an earlier verdict (standalone validation, post-render final
+   * destination checks): a cached "public" result could otherwise mask a
+   * DNS-rebinding flip within the cache TTL. In-flight lookups are still
+   * coalesced, and the fresh result refreshes the cache.
+   */
+  skipCache?: boolean;
 }
 
 /**
@@ -429,6 +437,9 @@ export interface PrivateIpCheckOptions {
  * coalesces repeated preflight/transport validation lookups within a normal
  * operation window; connection-time `safeLookup` always re-resolves and
  * validates addresses immediately before connecting (anti-DNS-rebinding).
+ * Callers that use a verdict as a standalone gate (rather than pairing it
+ * with `fetchWithTimeout`/`safeLookup`) must pass `skipCache` so a cached
+ * "public" verdict cannot mask a rebinding flip inside the TTL window.
  */
 export const PRIVATE_IP_DNS_CACHE_TTL_MS = 30_000;
 const PRIVATE_IP_CACHE_MAX_ENTRIES = 1_000;
@@ -442,12 +453,13 @@ const privateIpInFlight = new Map<string, Promise<boolean>>();
 function lookupPrivateIpCoalesced(
   hostname: string,
   url: string,
+  skipCache = false,
 ): Promise<boolean> {
   const cached = privateIpCache.get(hostname);
-  if (cached && cached.expiresAt > Date.now()) {
+  if (!skipCache && cached && cached.expiresAt > Date.now()) {
     return Promise.resolve(cached.isPrivate);
   }
-  if (cached) {
+  if (cached && (skipCache || cached.expiresAt <= Date.now())) {
     privateIpCache.delete(hostname);
   }
 
@@ -495,7 +507,9 @@ function lookupPrivateIpCoalesced(
  *
  * @param url - The URL string to inspect
  * @param options - Optional abort signal / finite timeout bounding the wait.
- *   Expiry or abort reports unverified as `true` (fail closed).
+ *   Expiry or abort reports unverified as `true` (fail closed). Pass
+ *   `skipCache` to force a fresh resolution instead of reusing a cached
+ *   verdict (see {@link PrivateIpCheckOptions.skipCache}).
  * @returns Promise resolving to `true` if private/reserved or resolution failed, `false` if safe public IP
  */
 export async function isPrivateIp(
@@ -506,10 +520,14 @@ export async function isPrivateIp(
   try {
     hostname = sanitizeHostname(new URL(url).hostname);
   } catch {
-    return false;
+    return true; // Unparseable URL: fail closed.
   }
 
-  const pending = lookupPrivateIpCoalesced(hostname, url);
+  const pending = lookupPrivateIpCoalesced(
+    hostname,
+    url,
+    options?.skipCache === true,
+  );
   const { signal, timeoutMs } = options ?? {};
   const bounded =
     signal !== undefined ||
@@ -563,6 +581,12 @@ export async function isPrivateIp(
  * Returns `false` if the destination is private, reserved, invalid, or cannot be
  * resolved (fail-closed security posture).
  *
+ * This always performs a fresh resolution (`skipCache`): because this is a
+ * standalone gate, it must not reuse a cached "public" verdict that a DNS
+ * rebinding flip could have invalidated. Pairing with `fetchWithTimeout`
+ * (whose `safeLookup` re-validates at connect time) makes a cached
+ * validation verdict safe; this standalone helper does not assume that.
+ *
  * @example
  * ```ts
  * import { validateUrlDestination } from '@m31a/core';
@@ -577,7 +601,7 @@ export async function isPrivateIp(
  */
 export async function validateUrlDestination(url: string): Promise<boolean> {
   try {
-    const isPrivate = await isPrivateIp(url);
+    const isPrivate = await isPrivateIp(url, { skipCache: true });
     return !isPrivate;
   } catch {
     return false; // Fail closed
@@ -795,7 +819,7 @@ export async function fetchWithTimeout(
       };
       controller.signal.addEventListener('abort', onAbort, { once: true });
 
-      isPrivateIp(parsed.href).then(
+      isPrivateIp(parsed.href, { signal: controller.signal }).then(
         (value) => {
           controller.signal.removeEventListener('abort', onAbort);
           resolve(value);

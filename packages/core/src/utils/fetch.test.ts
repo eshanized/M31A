@@ -36,9 +36,11 @@ const {
   readResponseBodyWithLimit,
   getMaxWebFetchResponseBytes,
   PrivateIpError,
+  PRIVATE_IP_DNS_CACHE_TTL_MS,
   setGlobalProxy,
   createSafeProxyAgent,
   createSafeAgent,
+  validateUrlDestination,
 } = await import('./fetch.js');
 interface ErrorWithCode extends Error {
   code?: string;
@@ -194,6 +196,72 @@ describe('fetch utils', () => {
       await Promise.all([isPrivateIp(url), isPrivateIp(url)]);
       expect(await isPrivateIp(url)).toBe(false);
       expect(lookups).toBe(1);
+    });
+
+    it('re-resolves past the cached verdict when skipCache is set', async () => {
+      let lookups = 0;
+      let currentAddress = '93.184.216.34';
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(async () => {
+        lookups += 1;
+        return [{ address: currentAddress, family: 4 }];
+      });
+
+      const url = 'https://skip-cache-example.com/page';
+      expect(await isPrivateIp(url)).toBe(false);
+      expect(await isPrivateIp(url)).toBe(false);
+      expect(lookups).toBe(1);
+
+      // DNS rebinding flip: a fresh check must observe the private address
+      // even though a "public" verdict is still cached.
+      currentAddress = '192.168.1.10';
+      expect(await isPrivateIp(url, { skipCache: true })).toBe(true);
+      expect(lookups).toBe(2);
+
+      // The standalone gate always resolves fresh.
+      expect(await validateUrlDestination(url)).toBe(false);
+      expect(lookups).toBe(3);
+    });
+
+    it('expires cached verdicts after the TTL', async () => {
+      let lookups = 0;
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(async () => {
+        lookups += 1;
+        return [{ address: '93.184.216.34', family: 4 }];
+      });
+
+      const nowSpy = vi.spyOn(Date, 'now');
+      let now = 1_000_000;
+      nowSpy.mockImplementation(() => now);
+      try {
+        const url = 'https://ttl-expiry-example.com/page';
+        expect(await isPrivateIp(url)).toBe(false);
+        expect(lookups).toBe(1);
+
+        now += PRIVATE_IP_DNS_CACHE_TTL_MS - 1_000;
+        expect(await isPrivateIp(url)).toBe(false);
+        expect(lookups).toBe(1);
+
+        now += 2_000;
+        expect(await isPrivateIp(url)).toBe(false);
+        expect(lookups).toBe(2);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
+    it('fails closed for an unparseable URL', async () => {
+      expect(await isPrivateIp('not-a-url')).toBe(true);
+      expect(await validateUrlDestination('not-a-url')).toBe(false);
     });
   });
 

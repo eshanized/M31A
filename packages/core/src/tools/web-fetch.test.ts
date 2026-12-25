@@ -651,7 +651,7 @@ describe('WebFetchTool', () => {
       }
     });
 
-    it('returns fetched content when the total deadline expires during summarization', async () => {
+    it('returns fetched content when summarization exceeds its time budget', async () => {
       const pageText = 'The retrieved page remains available after timeout.';
       mockFetch('https://summary-deadline.example/', {
         status: 200,
@@ -683,12 +683,17 @@ describe('WebFetchTool', () => {
           .execute({ abortSignal: new AbortController().signal });
 
         await summaryStarted;
-        await vi.advanceTimersByTimeAsync(90_000);
+        // The summary phase has its own 20s budget, well inside the 90s
+        // total operation deadline, so advancing past 20s (not 90s) is what
+        // expires it.
+        await vi.advanceTimersByTimeAsync(20_000);
         const result = await pending;
 
         expect(result.error).toBeUndefined();
         expect(result.llmContent).toContain(pageText);
-        expect(result.returnDisplay).toContain(
+        expect(result.returnDisplay).toContain('summarization timed out');
+        expect(result.returnDisplay).toContain('summary=20000ms');
+        expect(result.returnDisplay).not.toContain(
           'total time budget expired during summarization',
         );
       } finally {

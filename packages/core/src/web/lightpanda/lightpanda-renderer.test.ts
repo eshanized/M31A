@@ -975,6 +975,11 @@ while :; do sleep 1; done`,
           maxOutputBytes: 50_000,
         }),
       ).rejects.toMatchObject({ code: 'BLOCKED_DESTINATION' });
+      // The post-render check must not reuse a cached preflight verdict.
+      expect(vi.mocked(fetchUtils.isPrivateIp)).toHaveBeenCalledWith(
+        'https://hanging-dns.example/final',
+        expect.objectContaining({ skipCache: true }),
+      );
     },
   );
 
