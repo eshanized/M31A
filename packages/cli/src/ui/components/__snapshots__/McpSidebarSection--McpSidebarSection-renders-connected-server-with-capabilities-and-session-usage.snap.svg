@@ -1,16 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="704" height="156" viewBox="0 0 704 156">
+<svg xmlns="http://www.w3.org/2000/svg" width="704" height="122" viewBox="0 0 704 122">
   <style>
     text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
   </style>
-  <rect width="704" height="156" fill="#000000" />
+  <rect width="704" height="122" fill="#000000" />
   <g transform="translate(10, 10)">
     <text x="0" y="19" fill="#383d3b" textLength="684" lengthAdjust="spacingAndGlyphs">────────────────────────────────────────────────────────────────────────────</text>
     <text x="0" y="36" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs" font-weight="bold">MCP</text>
     <text x="567" y="36" fill="#5ec488" textLength="117" lengthAdjust="spacingAndGlyphs">1/1 connected</text>
-    <text x="0" y="70" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">github</text>
-    <text x="603" y="70" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">Connected</text>
-    <text x="0" y="87" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">User / Global</text>
-    <text x="0" y="104" fill="#8d9893" textLength="639" lengthAdjust="spacingAndGlyphs">Capabilities: 2 tools · 1 prompts · 1 resources · Used this session (3)</text>
-    <text x="0" y="121" fill="#8d9893" textLength="468" lengthAdjust="spacingAndGlyphs">/mcp reload · /mcp enable · /mcp disable · /mcp auth</text>
+    <text x="0" y="53" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">github</text>
+    <text x="603" y="53" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">Connected</text>
+    <text x="0" y="70" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">User / Global</text>
+    <text x="0" y="87" fill="#8d9893" textLength="621" lengthAdjust="spacingAndGlyphs">Capabilities: 2 tools · 1 prompt · 1 resource · Used this session (3)</text>
   </g>
 </svg>

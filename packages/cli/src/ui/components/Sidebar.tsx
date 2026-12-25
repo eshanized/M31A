@@ -27,13 +27,6 @@ interface SidebarProps {
 
 const COMPACT_MAX_ITEMS = 5;
 
-const ENV_GROUP_IDS = new Set([
-  'workspace',
-  'git-branch',
-  'sandbox',
-  'hostname',
-]);
-
 const INLINE_VALUE_IDS = new Set([
   'git-branch',
   'sandbox',
@@ -44,20 +37,6 @@ const INLINE_VALUE_IDS = new Set([
   'code-changes',
   'token-count',
 ]);
-
-function getSidebarGroup(id: string): 'meta' | 'env' | 'session' {
-  if (
-    id === 'debug' ||
-    id === 'vim' ||
-    id === 'shell-mode' ||
-    id === 'copy-mode' ||
-    id === 'reduced-motion' ||
-    id === 'error-count'
-  ) {
-    return 'meta';
-  }
-  return ENV_GROUP_IDS.has(id) ? 'env' : 'session';
-}
 
 function getRestrainedLabel(id: string, header: string): string {
   if (id === 'workspace') {
@@ -159,6 +138,14 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
   const providerBadge = activeStatus?.badge ?? 'NIM';
   const keyPresent = activeStatus?.configured ?? false;
   const showUserIdentity = settings.merged.ui.showUserIdentity !== false;
+  // Display toggles for blocks outside the ordered item list (see
+  // DISPLAY_TOGGLES in sidebarItems.ts); all default to shown.
+  const showProviderBadge =
+    settings.merged.ui.sidebar.showProviderBadge !== false;
+  const showApiKeys = settings.merged.ui.sidebar.showApiKeys !== false;
+  const showSessionStatus =
+    settings.merged.ui.sidebar.showSessionStatus !== false;
+  const showFooter = settings.merged.ui.sidebar.showFooter !== false;
   const configuredKeys = providerStatuses.filter((entry) => entry.configured);
   // Authoritative visibility source for sections rendered outside the
   // configurable columns (currently only the thinking-token row, which is
@@ -205,37 +192,31 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
               M31A
             </Text>
           </Text>
-          <Text
-            color={
-              !isProviderConfigured
-                ? theme.text.secondary
+          {showProviderBadge && (
+            <Text
+              color={
+                !isProviderConfigured
+                  ? theme.text.secondary
+                  : keyPresent
+                    ? theme.status.success
+                    : theme.status.warning
+              }
+              wrap="truncate-end"
+            >
+              {!isProviderConfigured
+                ? 'SETUP'
                 : keyPresent
-                  ? theme.status.success
-                  : theme.status.warning
-            }
-            wrap="truncate-end"
-          >
-            {!isProviderConfigured
-              ? 'SETUP'
-              : keyPresent
-                ? `${providerBadge} · key ${checkGlyph}`
-                : `${providerBadge} · no key`}
-          </Text>
+                  ? `${providerBadge} · key ${checkGlyph}`
+                  : `${providerBadge} · no key`}
+            </Text>
+          )}
         </Box>
 
         <HorizontalLine dim />
 
         <Box flexDirection="column" width="100%">
-          {visibleColumns.map((col, idx) => {
+          {visibleColumns.map((col) => {
             const label = getRestrainedLabel(col.id, col.header);
-            const currentGroup = getSidebarGroup(col.id);
-            const prevGroup =
-              idx > 0 ? getSidebarGroup(visibleColumns[idx - 1].id) : undefined;
-            const isGroupStart =
-              !compact &&
-              !isShortTerminal &&
-              idx > 0 &&
-              currentGroup !== prevGroup;
             const useInlineRow =
               compact ||
               (showLabels &&
@@ -248,13 +229,14 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
                 key={col.id}
                 flexDirection={useInlineRow ? 'row' : 'column'}
                 justifyContent={useInlineRow ? 'space-between' : 'flex-start'}
-                marginTop={isGroupStart ? 1 : 0}
                 width="100%"
               >
                 {showLabels && label && (
-                  <Text color={theme.ui.comment} wrap="truncate-end">
-                    {compact ? `${label.split(' ')[0]}:` : label}
-                  </Text>
+                  <Box flexShrink={0}>
+                    <Text color={theme.ui.comment} wrap="truncate-end">
+                      {compact ? `${label.split(' ')[0]}:` : label}
+                    </Text>
+                  </Box>
                 )}
                 <Box
                   flexShrink={1}
@@ -280,9 +262,11 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
                 width="100%"
               >
                 {showLabels && (
-                  <Text color={theme.ui.comment} wrap="truncate-end">
-                    think:
-                  </Text>
+                  <Box flexShrink={0}>
+                    <Text color={theme.ui.comment} wrap="truncate-end">
+                      think:
+                    </Text>
+                  </Box>
                 )}
                 <Text color={theme.text.secondary} wrap="truncate-end">
                   {formattedThoughtTokens} tok
@@ -298,6 +282,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
             )}
 
           {showUserIdentity &&
+            showApiKeys &&
             providerStatuses.length > 0 &&
             (compact || terminalHeight < 18 ? (
               <Box
@@ -306,9 +291,11 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
                 width="100%"
               >
                 {showLabels && (
-                  <Text color={theme.ui.comment} wrap="truncate-end">
-                    keys:
-                  </Text>
+                  <Box flexShrink={0}>
+                    <Text color={theme.ui.comment} wrap="truncate-end">
+                      keys:
+                    </Text>
+                  </Box>
                 )}
                 <Box
                   flexShrink={1}
@@ -391,7 +378,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
             ))}
         </Box>
 
-        {!compact && (
+        {!compact && showSessionStatus && (
           <Box
             flexDirection="column"
             width="100%"
@@ -403,7 +390,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
         )}
       </Box>
 
-      {!compact && (
+      {!compact && showFooter && (
         <Box
           flexDirection="column"
           width="100%"

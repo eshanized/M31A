@@ -4,7 +4,11 @@ import { waitFor } from '../../test-utils/async.js';
 import { SidebarConfigDialog } from './SidebarConfigDialog.js';
 import { Icons } from '../icons/index.js';
 import { createMockSettings } from '../../test-utils/settings.js';
-import { ALL_ITEMS, resolveSidebarState } from '../../config/sidebarItems.js';
+import {
+  ALL_ITEMS,
+  DISPLAY_TOGGLES,
+  resolveSidebarState,
+} from '../../config/sidebarItems.js';
 import { act } from 'react';
 
 describe('<SidebarConfigDialog />', () => {
@@ -163,9 +167,9 @@ describe('<SidebarConfigDialog />', () => {
     await waitFor(
       () => {
         const output = lastFrame();
-        expect(output).toContain('Preview:');
+        expect(output).toContain(`NIM · key ${Icons.success}`);
         expect(output).not.toContain('~/project/path');
-        expect(output).not.toContain('docker');
+        expect(output).not.toContain('all tools');
       },
       { timeout: 2000 },
     );
@@ -218,8 +222,9 @@ describe('<SidebarConfigDialog />', () => {
 
     const { lastFrame, stdin } = renderResult;
 
-    // By default labels are on
-    expect(lastFrame()).toContain('workspace (/directory)');
+    // By default labels are on, with the restrained workspace header the
+    // live sidebar uses (never the raw registry header).
+    expect(lastFrame()).not.toContain('workspace (/directory)');
     expect(lastFrame()).toContain('sandbox');
     expect(lastFrame()).toContain('/model');
 
@@ -253,13 +258,15 @@ describe('<SidebarConfigDialog />', () => {
       const pathLineIdx = lines.findIndex((line) =>
         line.includes('~/project/path'),
       );
-      const dockerLineIdx = lines.findIndex((line) => line.includes('docker'));
+      const sandboxLineIdx = lines.findIndex((line) =>
+        line.includes('all tools'),
+      );
       const modelLineIdx = lines.findIndex((line) =>
         line.includes('nvidia/nemotron-3'),
       );
       expect(pathLineIdx).toBeGreaterThan(-1);
-      expect(dockerLineIdx).toBeGreaterThan(pathLineIdx);
-      expect(modelLineIdx).toBeGreaterThan(dockerLineIdx);
+      expect(sandboxLineIdx).toBeGreaterThan(pathLineIdx);
+      expect(modelLineIdx).toBeGreaterThan(sandboxLineIdx);
     });
 
     await expect(renderResult).toMatchSvgSnapshot();
@@ -276,11 +283,12 @@ describe('<SidebarConfigDialog />', () => {
 
     const initialFrame = lastFrame();
     expect(initialFrame).toContain('Reset to default sidebar');
-    expect(initialFrame.toLowerCase()).not.toContain('footer');
+    expect(initialFrame).toContain('Sidebar footer');
     expect(initialFrame).toContain('[ ] workspace');
 
-    // Navigate down to "Reset to default sidebar" (12 items + Show sidebar labels = 13 steps)
-    for (let i = 0; i < ALL_ITEMS.length + 1; i++) {
+    // Navigate down to "Reset to default sidebar": registry items, then
+    // Show sidebar labels, then the display toggles.
+    for (let i = 0; i < ALL_ITEMS.length + 1 + DISPLAY_TOGGLES.length; i++) {
       act(() => {
         stdin.write('\u001b[B');
       });
@@ -358,9 +366,13 @@ describe('<SidebarConfigDialog />', () => {
       { settings: createMockSettings(), width: 120 },
     );
 
-    // Navigate past all configurable items, Show sidebar labels, and Reset
-    // to land on the automatic-sections information row.
-    for (let i = 0; i < ALL_ITEMS.length + 2; i++) {
+    // Navigate past all configurable items, Show sidebar labels, the
+    // display toggles, and Reset to land on the automatic-sections row.
+    for (
+      let i = 0;
+      i < ALL_ITEMS.length + 1 + DISPLAY_TOGGLES.length + 1;
+      i++
+    ) {
       act(() => {
         stdin.write('\u001b[B');
       });
@@ -369,8 +381,56 @@ describe('<SidebarConfigDialog />', () => {
     await waitFor(() => {
       const frame = lastFrame();
       expect(frame).toContain('Always shown when applicable (automatic)');
-      expect(frame).toContain('Provider badge');
-      expect(frame).toContain('API key status');
+      expect(frame).toContain('Transient indicators');
+    });
+    unmount();
+  });
+
+  it('toggles display blocks (provider badge, API keys) from the editor', async () => {
+    const { lastFrame, stdin, unmount } = await renderWithProviders(
+      <SidebarConfigDialog onClose={mockOnClose} />,
+      { settings: createMockSettings(), width: 120 },
+    );
+
+    // Navigate past registry items + Show sidebar labels to the first
+    // display toggle (provider badge).
+    for (let i = 0; i < ALL_ITEMS.length + 1; i++) {
+      act(() => {
+        stdin.write('\u001b[B');
+      });
+    }
+    await waitFor(() => {
+      expect(lastFrame()).toMatch(
+        new RegExp(`> \\[${Icons.success}\\] Provider badge`),
+      );
+      expect(lastFrame()).toContain(`NIM · key ${Icons.success}`);
+    });
+
+    act(() => {
+      stdin.write('\r');
+    });
+    await waitFor(() => {
+      expect(lastFrame()).toMatch(/> \[ \] Provider badge/);
+      // Preview header falls back to the Preview label without the badge.
+      expect(lastFrame()).toContain('Preview');
+    });
+
+    // Next toggle: API key status hides its preview line.
+    act(() => {
+      stdin.write('\u001b[B');
+    });
+    await waitFor(() => {
+      expect(lastFrame()).toMatch(
+        new RegExp(`> \\[${Icons.success}\\] API key status`),
+      );
+      expect(lastFrame()).toContain('api keys (1/7)');
+    });
+    act(() => {
+      stdin.write('\r');
+    });
+    await waitFor(() => {
+      expect(lastFrame()).toMatch(/> \[ \] API key status/);
+      expect(lastFrame()).not.toContain('api keys (1/7)');
     });
     unmount();
   });

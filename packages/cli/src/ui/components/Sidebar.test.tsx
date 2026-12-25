@@ -629,6 +629,43 @@ describe('<Sidebar />', () => {
     hiddenRender.unmount();
   });
 
+  it('hides provider badge, API keys, session status, and footer when display toggles are off', async () => {
+    vi.stubEnv('NVIDIA_API_KEY', 'nvapi-secret-key');
+    const { lastFrame, unmount } = await renderWithProviders(
+      <Sidebar width={34} />,
+      {
+        config: mockConfig,
+        settings: createMockSettings({
+          ui: {
+            sidebar: {
+              showProviderBadge: false,
+              showApiKeys: false,
+              showSessionStatus: false,
+              showFooter: false,
+            },
+          },
+        }),
+        uiState: {
+          currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
+          terminalHeight: 32,
+          m31aMdFileCount: 1,
+          contextFileNames: ['M31A.md'],
+          history: [{ id: 1, type: 'user', text: 'hi' }],
+        },
+      },
+    );
+
+    const frame = lastFrame();
+    expect(frame).toContain('M31A');
+    expect(frame).not.toMatch(/NIM · key/);
+    expect(frame).not.toContain('SETUP');
+    expect(frame).not.toContain('api keys (');
+    expect(frame).not.toContain('M31A.md file');
+    expect(frame).not.toContain('turns:');
+    expect(frame).not.toContain('Alt+S hide');
+    unmount();
+  });
+
   it('recognizes stored keychain keys and catalogue snapshots in getProviderKeyStatuses', () => {
     const cfg = createMockConfig({
       getActiveProvider: () => 'groq',

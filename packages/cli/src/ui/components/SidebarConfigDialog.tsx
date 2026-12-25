@@ -10,6 +10,7 @@ import { HorizontalLine } from './shared/HorizontalLine.js';
 import {
   ALL_ITEMS,
   AUTOMATIC_SIDEBAR_SECTIONS,
+  DISPLAY_TOGGLES,
   resolveSidebarState,
   deriveItemsFromLegacySettings,
 } from '../../config/sidebarItems.js';
@@ -29,7 +30,9 @@ interface SidebarConfigItem {
   id: string;
   label: string;
   description?: string;
-  type: 'config' | 'labels-toggle' | 'reset' | 'info';
+  type: 'config' | 'labels-toggle' | 'display-toggle' | 'reset' | 'info';
+  /** Settings path for display toggles, e.g. `ui.sidebar.showApiKeys`. */
+  setting?: string;
 }
 
 interface SidebarConfigState {
@@ -128,6 +131,23 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
       },
     });
 
+    // Display toggles for blocks outside the ordered item list (provider
+    // badge, API key status, session status/todos, footer). The renderer
+    // honors each setting, so these are real toggles, not placeholders.
+    for (const toggle of DISPLAY_TOGGLES) {
+      items.push({
+        key: toggle.id,
+        value: {
+          key: toggle.id,
+          id: toggle.id,
+          label: toggle.label,
+          description: toggle.description,
+          type: 'display-toggle',
+          setting: toggle.setting,
+        },
+      });
+    }
+
     items.push({
       key: 'reset',
       value: {
@@ -138,16 +158,20 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
       },
     });
 
-    // Automatic sections are documented here (derived from the shared
-    // registry in `sidebarItems.ts`) rather than offered as toggles the
-    // renderer would ignore.
+    // Transient indicators stay automatic (always shown when active) so
+    // mode/error visibility cannot be hidden; documented here rather than
+    // offered as a toggle the renderer would ignore.
     items.push({
       key: 'automatic-sections',
       value: {
         key: 'automatic-sections',
         id: 'automatic-sections',
         label: 'Always shown when applicable (automatic)',
-        description: AUTOMATIC_SIDEBAR_SECTIONS.map((s) => s.label).join(' · '),
+        description: AUTOMATIC_SIDEBAR_SECTIONS.filter(
+          (s) => s.id === 'transient-indicators',
+        )
+          .map((s) => `${s.label}: ${s.description}`)
+          .join(' · '),
         type: 'info',
       },
     });
@@ -171,6 +195,9 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
 
   const handleResetToDefaults = useCallback(() => {
     setSetting(SettingScope.User, 'ui.sidebar.items', undefined);
+    for (const toggle of DISPLAY_TOGGLES) {
+      setSetting(SettingScope.User, toggle.setting, undefined);
+    }
     const resetSettings = {
       ...settings.merged,
       ui: {
@@ -191,17 +218,37 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
     setSetting(SettingScope.User, 'ui.sidebar.showLabels', !current);
   }, [setSetting, settings.merged.ui.sidebar.showLabels]);
 
+  const getDisplayToggleValue = useCallback(
+    (setting: string): boolean => {
+      const key = setting.split('.').pop() ?? '';
+      const sidebar = settings.merged.ui.sidebar as Record<string, unknown>;
+      return sidebar[key] !== false;
+    },
+    [settings.merged.ui.sidebar],
+  );
+
   const handleSelect = useCallback(
     (item: SidebarConfigItem) => {
       if (item.type === 'config') {
         dispatch({ type: 'TOGGLE_ITEM', id: item.id });
       } else if (item.type === 'labels-toggle') {
         handleToggleLabels();
+      } else if (item.type === 'display-toggle' && item.setting) {
+        setSetting(
+          SettingScope.User,
+          item.setting,
+          !getDisplayToggleValue(item.setting),
+        );
       } else if (item.type === 'reset') {
         handleResetToDefaults();
       }
     },
-    [handleResetToDefaults, handleToggleLabels],
+    [
+      handleResetToDefaults,
+      handleToggleLabels,
+      getDisplayToggleValue,
+      setSetting,
+    ],
   );
 
   const handleHighlight = useCallback((item: SidebarConfigItem) => {
@@ -235,6 +282,15 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
   );
 
   const showLabels = settings.merged.ui.sidebar.showLabels !== false;
+  const showProviderBadge =
+    settings.merged.ui.sidebar.showProviderBadge !== false;
+  const showApiKeysPreview =
+    settings.merged.ui.sidebar.showApiKeys !== false &&
+    settings.merged.ui.showUserIdentity !== false;
+  const showSessionStatus =
+    settings.merged.ui.sidebar.showSessionStatus !== false;
+  const showFooter = settings.merged.ui.sidebar.showFooter !== false;
+  const checkGlyph = getIconGlyph('success', iconMode);
 
   // Preview logic
   const previewContent = useMemo(() => {
@@ -275,7 +331,7 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
         </Text>
       ),
       sandbox: (
-        <Text color={getColor('sandbox', theme.status.success)}>docker</Text>
+        <Text color={getColor('sandbox', theme.status.success)}>all tools</Text>
       ),
       'model-name': (
         <Text color={getColor('model-name', itemColor)} wrap="truncate-end">
@@ -291,7 +347,7 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
         </Text>
       ),
       'context-used': (
-        <Text color={getColor('context-used', itemColor)}>85% used</Text>
+        <Text color={getColor('context-used', itemColor)}>4.2k / 1m (0%)</Text>
       ),
       'memory-usage': (
         <Text color={getColor('memory-usage', itemColor)}>260 MB</Text>
@@ -315,7 +371,13 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
       ),
       auth: (
         <Text color={getColor('auth', itemColor)} wrap="truncate-end">
-          test@example.com
+          NIM (key {checkGlyph}) · 3/6 keys
+        </Text>
+      ),
+      'mcp-status': (
+        <Text wrap="truncate-end">
+          <Text color={getColor('mcp-status', itemColor)}>github</Text>
+          <Text color={theme.status.success}> · Connected</Text>
         </Text>
       ),
       'token-count': (
@@ -337,18 +399,31 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
           {ALL_ITEMS.find((i) => i.id === id)?.description ?? id}
         </Text>
       );
-    const compactSpacing = itemsToPreview.length > 6;
+    const autoLine = (
+      toggleId: string,
+      node: React.ReactNode,
+    ): React.ReactNode => (
+      <Box
+        width="100%"
+        backgroundColor={
+          focusKey === toggleId ? theme.background.focus : undefined
+        }
+      >
+        {node}
+      </Box>
+    );
 
     return (
       <Box flexDirection="column" width="100%">
-        {itemsToPreview.map((id: string, idx: number) => {
+        {itemsToPreview.map((id: string) => {
           const isFocused = id === focusKey;
-          const header = ALL_ITEMS.find((i) => i.id === id)?.header ?? id;
+          const rawHeader = ALL_ITEMS.find((i) => i.id === id)?.header ?? id;
+          // Mirror the live sidebar's restrained workspace label.
+          const header = id === 'workspace' ? 'workspace' : rawHeader;
           return (
             <Box
               key={id}
               flexDirection="column"
-              marginTop={!compactSpacing && idx > 0 ? 1 : 0}
               backgroundColor={isFocused ? theme.background.focus : undefined}
               aria-state={isFocused ? { selected: true } : undefined}
               width="100%"
@@ -366,9 +441,44 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
             </Box>
           );
         })}
+        {showApiKeysPreview &&
+          autoLine(
+            'api-keys',
+            <Text color={theme.ui.comment} wrap="truncate-end">
+              api keys (1/7)
+            </Text>,
+          )}
+        {showSessionStatus &&
+          autoLine(
+            'session-status',
+            <Text color={theme.text.secondary} wrap="truncate-end">
+              1 M31A.md file · 1 MCP server
+            </Text>,
+          )}
+        {showFooter &&
+          autoLine(
+            'footer',
+            <Box
+              flexDirection="row"
+              justifyContent="space-between"
+              width="100%"
+            >
+              <Text color={theme.text.secondary}>turns: 0</Text>
+              <Text color={theme.ui.comment}>Alt+S hide</Text>
+            </Box>,
+          )}
       </Box>
     );
-  }, [orderedIds, selectedIds, focusKey, showLabels]);
+  }, [
+    orderedIds,
+    selectedIds,
+    focusKey,
+    showLabels,
+    showApiKeysPreview,
+    showSessionStatus,
+    showFooter,
+    checkGlyph,
+  ]);
 
   const contentWidth = mainAreaWidth || terminalWidth || 100;
   const sideBySidePreview = contentWidth >= 85;
@@ -416,7 +526,13 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
           <Icon name="agent" color={theme.text.accent} trailingSpace />
           M31A
         </Text>
-        <Text color={theme.text.secondary}>Preview:</Text>
+        {showProviderBadge ? (
+          <Text color={theme.status.success} wrap="truncate-end">
+            NIM · key {checkGlyph}
+          </Text>
+        ) : (
+          <Text color={theme.ui.comment}>Preview</Text>
+        )}
       </Box>
       <HorizontalLine dim />
       {previewContent}
@@ -460,13 +576,16 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
                   ? selectedIds.has(configItem.id)
                   : configItem.type === 'labels-toggle'
                     ? showLabels
-                    : false;
+                    : configItem.type === 'display-toggle' && configItem.setting
+                      ? getDisplayToggleValue(configItem.setting)
+                      : false;
 
               return (
                 <Box flexDirection="column" minHeight={2}>
                   <Box flexDirection="row">
                     {(configItem.type === 'config' ||
-                      configItem.type === 'labels-toggle') && (
+                      configItem.type === 'labels-toggle' ||
+                      configItem.type === 'display-toggle') && (
                       <Text
                         color={
                           isChecked
@@ -485,7 +604,8 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
                       }
                     >
                       {configItem.type === 'config' ||
-                      configItem.type === 'labels-toggle'
+                      configItem.type === 'labels-toggle' ||
+                      configItem.type === 'display-toggle'
                         ? ' '
                         : ''}
                       {configItem.label}

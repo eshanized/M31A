@@ -4,7 +4,6 @@ exports[`<McpSidebarSection /> > renders OAuth authenticated, expired, and unaut
 "
 ────────────────────────────────────────────
 MCP                 1/3 connected · 2 issues
-
 oauth-expired                   Disconnected
 Runtime / unknown
 Cached capabilities: 0 tools · 0 prompts · …
@@ -18,8 +17,7 @@ OAuth: unauthenticated
 oauth-ok                           Connected
 Runtime / unknown
 Capabilities: 0 tools · 0 prompts · 0 resou…
-OAuth: authenticated
-/mcp reload · /mcp enable · /mcp disable · …"
+OAuth: authenticated"
 `;
 
 exports[`<McpSidebarSection /> > renders compact summary line only 1`] = `
@@ -31,41 +29,35 @@ exports[`<McpSidebarSection /> > renders connected server with capabilities and 
 "
 ────────────────────────────────────────────────────────────────────────────
 MCP                                                            1/1 connected
-
 github                                                             Connected
 User / Global
-Capabilities: 2 tools · 1 prompts · 1 resources · Used this session (3)
-/mcp reload · /mcp enable · /mcp disable · /mcp auth"
+Capabilities: 2 tools · 1 prompt · 1 resource · Used this session (3)"
 `;
 
 exports[`<McpSidebarSection /> > renders connecting, disconnected with error, and blocked servers 1`] = `
 "
 ────────────────────────────────────────────
 MCP                 0/3 connected · 2 issues
-
 docs                              Connecting
 User / Global
 Cached capabilities: 0 tools · 0 prompts · …
 
 jira                            Disconnected
 User / Global
-Cached capabilities: 1 tools · 0 prompts · …
+Cached capabilities: 1 tool
 Error: Connection timed out
 
 legacy                     Blocked by policy
 User / Global
 Blocked by MCP allowlist or policy
-Cached capabilities: 0 tools · 0 prompts · …
-/mcp reload · /mcp enable · /mcp disable · …"
+Cached capabilities: 0 tools · 0 prompts · …"
 `;
 
 exports[`<McpSidebarSection /> > renders session-disabled server state 1`] = `
 "
 ──────────────────────────────────────────
 MCP               0/1 connected · 1 issues
-
 analytics        Disabled for this session
 Runtime / unknown
-Cached capabilities: 0 tools · 0 prompts …
-/mcp reload · /mcp enable · /mcp disable …"
+Cached capabilities: 0 tools · 0 prompts …"
 `;

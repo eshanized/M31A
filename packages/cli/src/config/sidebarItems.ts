@@ -109,28 +109,31 @@ export interface AutomaticSidebarSection {
 }
 
 /**
- * Sections the live sidebar always renders when applicable. These are
- * intentionally not user-configurable toggles; they are documented here (and
- * surfaced in the editor as automatic, non-toggle information) so the
- * configurable/automatic distinction is explicit rather than implicit in
+ * Sections rendered outside the ordered item list. Most now have a display
+ * toggle in `DISPLAY_TOGGLES` below (surfaced in the sidebar editor); only
+ * transient indicators remain always-on when active, so mode and error
+ * visibility cannot be hidden accidentally. Documented here so the
+ * ordered/automatic distinction is explicit rather than implicit in
  * component code.
  */
 export const AUTOMATIC_SIDEBAR_SECTIONS: readonly AutomaticSidebarSection[] = [
   {
     id: 'provider-badge',
     label: 'Provider badge',
-    description: 'Header setup and active-provider key status',
+    description:
+      'Header setup and active-provider key status (toggle: showProviderBadge)',
   },
   {
     id: 'api-key-status',
     label: 'API key status',
     description:
-      'Per-provider API key status (hidden when user identity is hidden)',
+      'Per-provider API key status (toggle: showApiKeys; also hidden when user identity is hidden)',
   },
   {
     id: 'status-and-todos',
     label: 'Session status and todos',
-    description: 'Context summary and todo tray in the full layout',
+    description:
+      'Context summary and todo tray in the full layout (toggle: showSessionStatus)',
   },
   {
     id: 'transient-indicators',
@@ -141,7 +144,51 @@ export const AUTOMATIC_SIDEBAR_SECTIONS: readonly AutomaticSidebarSection[] = [
   {
     id: 'turn-summary',
     label: 'Turn count summary',
-    description: 'Turn count and the sidebar hide shortcut',
+    description:
+      'Sidebar footer: approval mode, thinking tokens, turn count, and the hide shortcut (toggle: showFooter)',
+  },
+];
+
+export interface SidebarDisplayToggle {
+  id: string;
+  label: string;
+  description: string;
+  /** Full settings path, e.g. `ui.sidebar.showApiKeys`. */
+  setting: string;
+}
+
+/**
+ * Boolean display toggles for sidebar blocks that live outside the ordered
+ * item list. The sidebar editor renders one checkbox per entry; the live
+ * sidebar treats a missing/false setting as off only when explicitly false
+ * (all default to shown).
+ */
+export const DISPLAY_TOGGLES: readonly SidebarDisplayToggle[] = [
+  {
+    id: 'provider-badge',
+    label: 'Provider badge',
+    description: 'Header setup/provider key badge (e.g. NIM · key)',
+    setting: 'ui.sidebar.showProviderBadge',
+  },
+  {
+    id: 'api-keys',
+    label: 'API key status',
+    description:
+      'Per-provider API key list below the items (compact: configured-keys row)',
+    setting: 'ui.sidebar.showApiKeys',
+  },
+  {
+    id: 'session-status',
+    label: 'Session status and todos',
+    description: 'Context summary line and todo tray below the items',
+    setting: 'ui.sidebar.showSessionStatus',
+  },
+  {
+    id: 'footer',
+    label: 'Sidebar footer',
+    description:
+      'Approval mode, thinking tokens, turn count, and hide shortcut at the bottom',
+    setting: 'ui.sidebar.showFooter',
   },
 ];
 
