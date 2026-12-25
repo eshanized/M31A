@@ -893,25 +893,42 @@ export class PolicyEngine {
     }
 
     let stringifiedArgs: string | undefined;
-    // Compute stringified args once before the loop
+    const toolName = toolCall.name;
+    // Compute stringified args only if a rule or checker with argsPattern could apply to this tool
+    const isMcp = serverName !== undefined;
+    const ruleCouldMatchTool = (ruleToolName: string | undefined): boolean =>
+      !ruleToolName ||
+      ruleToolName === toolName ||
+      (isMcp && ruleToolName.endsWith('__*')) ||
+      ruleToolName.includes('*');
     if (
       toolCall.args &&
-      (this.rules.some((rule) => rule.argsPattern) ||
-        this.checkers.some((checker) => checker.argsPattern))
+      (this.rules.some(
+        (rule) => rule.argsPattern && ruleCouldMatchTool(rule.toolName),
+      ) ||
+        this.checkers.some(
+          (checker) =>
+            checker.argsPattern && ruleCouldMatchTool(checker.toolName),
+        ))
     ) {
       stringifiedArgs = stableStringify(toolCall.args);
     }
 
-    debugLogger.debug(
-      `[PolicyEngine.check] toolCall.name: ${toolCall.name}, stringifiedArgs: ${stringifiedArgs}`,
-    );
+    if (stringifiedArgs !== undefined) {
+      debugLogger.debug(
+        '[PolicyEngine.check] toolCall.name:',
+        toolCall.name,
+        'stringifiedArgs:',
+        stringifiedArgs,
+      );
+    } else {
+      debugLogger.debug('[PolicyEngine.check] toolCall.name:', toolCall.name);
+    }
 
     // Check for shell commands upfront to handle splitting
     let isShellCommand = false;
     let command: string | undefined;
     let shellDirPath: string | undefined;
-
-    const toolName = toolCall.name;
 
     if (toolName && SHELL_TOOL_NAMES.includes(toolName)) {
       isShellCommand = true;

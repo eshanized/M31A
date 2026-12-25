@@ -215,6 +215,15 @@ export class HookEventHandler {
   async fireBeforeModelEvent(
     llmRequest: GenerateContentParameters,
   ): Promise<AggregatedHookResult> {
+    if (!this.hookPlanner.createExecutionPlan(HookEventName.BeforeModel)) {
+      return {
+        success: true,
+        allOutputs: [],
+        errors: [],
+        totalDuration: 0,
+      };
+    }
+
     const input: BeforeModelInput = {
       ...this.createBaseInput(HookEventName.BeforeModel),
       llm_request: defaultHookTranslator.toHookLLMRequest(llmRequest),
@@ -236,6 +245,15 @@ export class HookEventHandler {
     llmRequest: GenerateContentParameters,
     llmResponse: GenerateContentResponse,
   ): Promise<AggregatedHookResult> {
+    if (!this.hookPlanner.createExecutionPlan(HookEventName.AfterModel)) {
+      return {
+        success: true,
+        allOutputs: [],
+        errors: [],
+        totalDuration: 0,
+      };
+    }
+
     const input: AfterModelInput = {
       ...this.createBaseInput(HookEventName.AfterModel),
       llm_request: defaultHookTranslator.toHookLLMRequest(llmRequest),

@@ -315,7 +315,11 @@ function parseCommandTree(
   timeoutMicros: number = PARSE_TIMEOUT_MICROS,
 ): Tree | null {
   const parser = createParser();
-  if (!parser || !command.trim()) {
+  if (!parser) {
+    return null;
+  }
+  if (!command.trim()) {
+    parser.delete();
     return null;
   }
 
@@ -334,6 +338,7 @@ function parseCommandTree(
     });
 
     if (timedOut) {
+      tree?.delete();
       debugLogger.error('Bash command parsing timed out for command:', command);
       // Returning a partial tree could be risky so we return null to be safe.
       return null;
@@ -342,6 +347,8 @@ function parseCommandTree(
     return tree;
   } catch {
     return null;
+  } finally {
+    parser.delete();
   }
 }
 
@@ -527,40 +534,44 @@ export function parseBashCommandDetails(
     return null;
   }
 
-  const details = collectCommandDetails(tree.rootNode, command);
+  try {
+    const details = collectCommandDetails(tree.rootNode, command);
 
-  const hasError =
-    tree.rootNode.hasError ||
-    details.length === 0 ||
-    hasPromptCommandTransform(tree.rootNode);
+    const hasError =
+      tree.rootNode.hasError ||
+      details.length === 0 ||
+      hasPromptCommandTransform(tree.rootNode);
 
-  if (hasError) {
-    let query = null;
-    try {
-      query = new Query(bashLanguage, '(ERROR) @error (MISSING) @missing');
-      const captures = query.captures(tree.rootNode);
-      const syntaxErrors = captures.map((capture) => {
-        const { node, name } = capture;
-        const type = name === 'missing' ? 'Missing' : 'Error';
-        return `${type} node: "${node.text}" at ${node.startPosition.row}:${node.startPosition.column}`;
-      });
+    if (hasError) {
+      let query = null;
+      try {
+        query = new Query(bashLanguage, '(ERROR) @error (MISSING) @missing');
+        const captures = query.captures(tree.rootNode);
+        const syntaxErrors = captures.map((capture) => {
+          const { node, name } = capture;
+          const type = name === 'missing' ? 'Missing' : 'Error';
+          return `${type} node: "${node.text}" at ${node.startPosition.row}:${node.startPosition.column}`;
+        });
 
-      debugLogger.log(
-        'Bash command parsing error detected for command:',
-        command,
-        'Syntax Errors:',
-        syntaxErrors,
-      );
-    } catch {
-      // Ignore query errors
-    } finally {
-      query?.delete();
+        debugLogger.log(
+          'Bash command parsing error detected for command:',
+          command,
+          'Syntax Errors:',
+          syntaxErrors,
+        );
+      } catch {
+        // Ignore query errors
+      } finally {
+        query?.delete();
+      }
     }
+    return {
+      details: details.sort((a, b) => a.startIndex - b.startIndex),
+      hasError,
+    };
+  } finally {
+    tree.delete();
   }
-  return {
-    details: details.sort((a, b) => a.startIndex - b.startIndex),
-    hasError,
-  };
 }
 
 interface RawPowerShellCommand {
@@ -1051,23 +1062,27 @@ function hasBashTreeRedirection(
   const tree = parseCommandTree(command);
   if (!tree) return fallbackCheck();
 
-  const stack: Node[] = [tree.rootNode];
-  while (stack.length > 0) {
-    const current = stack.pop()!;
-    if (
-      current.type === 'redirected_statement' ||
-      current.type === 'file_redirect' ||
-      current.type === 'heredoc_redirect' ||
-      current.type === 'herestring_redirect'
-    ) {
-      return true;
+  try {
+    const stack: Node[] = [tree.rootNode];
+    while (stack.length > 0) {
+      const current = stack.pop()!;
+      if (
+        current.type === 'redirected_statement' ||
+        current.type === 'file_redirect' ||
+        current.type === 'heredoc_redirect' ||
+        current.type === 'herestring_redirect'
+      ) {
+        return true;
+      }
+      for (let i = current.childCount - 1; i >= 0; i -= 1) {
+        const child = current.child(i);
+        if (child) stack.push(child);
+      }
     }
-    for (let i = current.childCount - 1; i >= 0; i -= 1) {
-      const child = current.child(i);
-      if (child) stack.push(child);
-    }
+    return false;
+  } finally {
+    tree.delete();
   }
-  return false;
 }
 
 export function hasRedirection(

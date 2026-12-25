@@ -92,18 +92,28 @@ export class HookPlanner {
     return true;
   }
 
+  private readonly compiledMatchers = new Map<string, RegExp | null>();
+
   /**
    * Match tool name against matcher pattern
    */
   private matchesToolName(matcher: string, toolName: string): boolean {
-    try {
-      // Attempt to treat the matcher as a regular expression.
-      const regex = new RegExp(matcher);
-      return regex.test(toolName);
-    } catch {
-      // If it's not a valid regex, treat it as a literal string for an exact match.
-      return matcher === toolName;
+    let regex = this.compiledMatchers.get(matcher);
+    if (regex === undefined) {
+      try {
+        regex = new RegExp(matcher);
+      } catch {
+        regex = null;
+      }
+      if (this.compiledMatchers.size >= 256) {
+        const oldestKey = this.compiledMatchers.keys().next().value;
+        if (oldestKey !== undefined) {
+          this.compiledMatchers.delete(oldestKey);
+        }
+      }
+      this.compiledMatchers.set(matcher, regex);
     }
+    return regex ? regex.test(toolName) : matcher === toolName;
   }
 
   /**
