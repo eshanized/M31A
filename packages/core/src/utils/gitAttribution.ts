@@ -36,7 +36,7 @@ export interface GitAttributionEligibility {
 // Conservative single-line email validation matching `local@domain.tld` and
 // rejecting angle brackets, whitespace, and control characters to avoid
 // malformed or injected Git trailers.
-const GIT_EMAIL_PATTERN = /^[^\s<>@\p{Cc}]+@[^\s<>@\p{Cc}]+\.[^\s<>@\p{Cc}]+$/u;
+const DISALLOWED_EMAIL_CHARS = /[\s<>@\p{Cc}]/u;
 const CONTROL_CHAR_PATTERN = /\p{Cc}/u;
 const TRAILER_LINE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]*:\s+\S/;
 const CO_AUTHOR_LINE_PATTERN = /^Co-Authored-By:\s*(.+?)(?:\s*<([^>]*)>)?\s*$/i;
@@ -48,11 +48,25 @@ const GENERATED_WITH_LINE_PATTERN = /^🤖\s*Generated with\s+(.+?)\s*$/i;
  */
 export function isValidGitEmail(value: string): boolean {
   const trimmed = value.trim();
-  if (!trimmed || !GIT_EMAIL_PATTERN.test(trimmed)) {
+  if (!trimmed || trimmed.length > 254) {
     return false;
   }
-  const [, domain] = trimmed.split('@');
-  if (!domain || domain.startsWith('.') || domain.endsWith('.')) {
+  const atIndex = trimmed.indexOf('@');
+  if (atIndex <= 0 || atIndex !== trimmed.lastIndexOf('@')) {
+    return false;
+  }
+  const local = trimmed.slice(0, atIndex);
+  const domain = trimmed.slice(atIndex + 1);
+  if (
+    !local ||
+    !domain ||
+    DISALLOWED_EMAIL_CHARS.test(local) ||
+    DISALLOWED_EMAIL_CHARS.test(domain)
+  ) {
+    return false;
+  }
+  const dotIndex = domain.indexOf('.');
+  if (dotIndex <= 0 || domain.endsWith('.') || domain.includes('..')) {
     return false;
   }
   return true;

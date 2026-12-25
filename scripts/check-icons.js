@@ -77,6 +77,12 @@ export const DOCUMENTED_EXCEPTIONS = [
     reason: 'Upstream GitHub issue label literal ("maintainer only").',
     allowCodepoints: new Set([0x1f512]),
   },
+  {
+    pattern: /^packages\/core\/src\/utils\/gitAttribution\.ts$/,
+    reason:
+      'Commit attribution footer literal ("\\u{1F916} Generated with <name>").',
+    allowCodepoints: new Set([0x1f916]),
+  },
 ];
 
 const PROHIBITED_UI_SYMBOLS = new Set([
