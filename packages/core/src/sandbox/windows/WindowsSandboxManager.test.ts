@@ -5,6 +5,7 @@ import path from 'node:path';
 import { WindowsSandboxManager } from './WindowsSandboxManager.js';
 import * as sandboxManager from '../../services/sandboxManager.js';
 import * as paths from '../../utils/paths.js';
+import * as shellUtils from '../../utils/shell-utils.js';
 import type { SandboxRequest } from '../../services/sandboxManager.js';
 import type { SandboxPolicyManager } from '../../policy/sandboxPolicyManager.js';
 
@@ -15,7 +16,7 @@ vi.mock('../../utils/shell-utils.js', async (importOriginal) => {
     ...actual,
     spawnAsync: vi.fn(),
     initializeShellParsers: vi.fn(),
-    isStrictlyApproved: vi.fn().mockResolvedValue(true),
+    parseCommandDetailsAsync: vi.fn(actual.parseCommandDetailsAsync),
   };
 });
 
@@ -667,5 +668,42 @@ describe('WindowsSandboxManager', () => {
     await expect(manager.prepareCommand(req)).rejects.toThrow(
       'refusing to run unsandboxed',
     );
+  });
+
+  // Issue #224: a parser failure must not be consumed as strict approval
+  // that grants workspace write access in readonly mode.
+  it('does not grant workspace write when shell parsing fails in readonly mode', async () => {
+    const readonlyManager = new WindowsSandboxManager({
+      workspace: testCwd,
+      modeConfig: { readonly: true, allowOverrides: true },
+      forbiddenPaths: async () => [],
+    });
+
+    const req: SandboxRequest = {
+      command: 'echo',
+      args: ['hello', '"unterminated'],
+      cwd: testCwd,
+      env: {},
+    };
+
+    // Deterministic parser failure: do not depend on host parser
+    // initialization state (PowerShell spawn vs Bash fallback) on this host.
+    vi.mocked(shellUtils.parseCommandDetailsAsync).mockResolvedValueOnce({
+      details: [{ name: 'echo', text: 'echo hello', startIndex: 0 }],
+      hasError: true,
+    });
+
+    const result = await readonlyManager.prepareCommand(req);
+    try {
+      const readLines = (manifestPath: string) =>
+        fs.readFileSync(manifestPath, 'utf8').split('\n').filter(Boolean);
+      const allowed = readLines(result.args[5]);
+      const readOnly = readLines(result.args[7]);
+
+      expect(allowed).not.toContain(testCwd);
+      expect(readOnly).toContain(testCwd);
+    } finally {
+      result.cleanup?.();
+    }
   });
 });

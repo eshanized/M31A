@@ -5,6 +5,9 @@ import { parse as shellParse } from 'shell-quote';
 import {
   extractStringFromParseEntry,
   initializeShellParsers,
+  parseCommandDetails,
+  parseCommandDetailsAsync,
+  REDIRECTION_NAMES,
   splitCommands,
   splitCommandsAsync,
   isDefaultSplitCommands,
@@ -33,41 +36,86 @@ export async function isStrictlyApproved(
 ): Promise<boolean> {
   const tools = approvedTools ?? [];
 
-  await initializeShellParsers();
+  // Fail closed: strict automatic approval requires positive evidence that
+  // the whole command was parsed successfully. Parser errors, parser
+  // initialization/runtime failures, aborted/rejected asynchronous parses,
+  // empty input, and partial parses are never treated as a safe (or simple)
+  // command. splitCommands[Async]() collapses all of those states to [], so
+  // approval is gated on the explicit parse result and on complete coverage
+  // of its executable details. The parse variant follows the same
+  // default/stubbed seam as the existing split variant. The silent
+  // PowerShell-to-Bash parser fallback is disabled here: a command that
+  // PowerShell failed to parse must not be approved via a Bash
+  // interpretation (#224).
+  try {
+    await initializeShellParsers();
 
-  const fullCmd = [command, ...args].join(' ');
-  const stripped = stripShellWrapper(fullCmd);
-
-  const pipelineCommands = isDefaultSplitCommands(splitCommands)
-    ? await splitCommandsAsync(stripped)
-    : splitCommands(stripped);
-
-  // Fallback for simple commands or parsing failures
-  if (pipelineCommands.length === 0) {
-    return (
-      tools.includes(command) ||
-      isKnownSafeCommand([command, ...args], cwd, workspaceRoot)
-    );
-  }
-
-  // Check every segment of the pipeline
-  return pipelineCommands.every((cmdString) => {
-    const trimmed = cmdString.trim();
-    if (!trimmed) return true;
-
-    const parsedArgs = shellParse(trimmed).map(extractStringFromParseEntry);
-    if (parsedArgs.length === 0) return true;
-
-    let root = parsedArgs[0].toLowerCase();
-    if (root.endsWith('.exe')) {
-      root = root.slice(0, -4);
+    const fullCmd = [command, ...args].join(' ');
+    const stripped = stripShellWrapper(fullCmd);
+    if (!stripped.trim()) {
+      return false;
     }
-    // The segment is approved if the root tool is in the allowlist OR if the whole segment is safe.
-    return (
-      tools.some((t) => t.toLowerCase() === root) ||
-      isKnownSafeCommand(parsedArgs, cwd, workspaceRoot)
+
+    const useAsync = isDefaultSplitCommands(splitCommands);
+    const parsed = useAsync
+      ? await parseCommandDetailsAsync(stripped, undefined, undefined, {
+          allowBashFallback: false,
+        })
+      : parseCommandDetails(stripped, undefined, {
+          allowBashFallback: false,
+        });
+    // Parser-level completeness (#326): length checks against
+    // splitCommands[Async]() cannot detect a parser that truncated every
+    // derivation equally, so approval additionally requires the parser's
+    // own completeness evidence. Missing evidence fails closed.
+    if (!parsed || parsed.hasError || parsed.isComplete !== true) {
+      return false;
+    }
+    const executableDetails = parsed.details.filter(
+      (detail) => !REDIRECTION_NAMES.has(detail.name),
     );
-  });
+    if (executableDetails.length === 0) {
+      return false;
+    }
+
+    const pipelineCommands = useAsync
+      ? await splitCommandsAsync(stripped, undefined, undefined, {
+          allowBashFallback: false,
+        })
+      : splitCommands(stripped, undefined, { allowBashFallback: false });
+    if (
+      pipelineCommands.length === 0 ||
+      pipelineCommands.length !== executableDetails.length
+    ) {
+      return false;
+    }
+
+    // Check every segment of the pipeline
+    return pipelineCommands.every((cmdString) => {
+      const trimmed = cmdString.trim();
+      if (!trimmed) return false;
+
+      let parsedArgs: string[];
+      try {
+        parsedArgs = shellParse(trimmed).map(extractStringFromParseEntry);
+      } catch {
+        return false;
+      }
+      if (parsedArgs.length === 0) return false;
+
+      let root = parsedArgs[0].toLowerCase();
+      if (root.endsWith('.exe')) {
+        root = root.slice(0, -4);
+      }
+      // The segment is approved if the root tool is in the allowlist OR if the whole segment is safe.
+      return (
+        tools.some((t) => t.toLowerCase() === root) ||
+        isKnownSafeCommand(parsedArgs, cwd, workspaceRoot)
+      );
+    });
+  } catch {
+    return false;
+  }
 }
 
 function isPathEscapingWorkspace(

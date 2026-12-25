@@ -5,6 +5,8 @@ import {
   isDefaultGetCommandRoots,
   hasUnresolvedShellExpansion,
   initializeShellParsers,
+  parseCommandDetailsAsync,
+  REDIRECTION_NAMES,
   splitCommands,
   splitCommandsAsync,
   isDefaultSplitCommands,
@@ -24,42 +26,86 @@ export async function isStrictlyApproved(
   }
 
   return runWithCommandParseCache(async () => {
-    await initializeShellParsers();
+    // Fail closed: parser errors, initialization/runtime failures,
+    // aborted/rejected asynchronous parses, empty input, and partial
+    // parses must never be treated as an approved command. Approval
+    // requires an explicit successful parse whose executable details are
+    // fully accounted for by the roots and pipeline segments below.
+    try {
+      await initializeShellParsers();
 
-    const fullCmd = [req.command, ...req.args].join(' ');
-    const stripped = stripShellWrapper(fullCmd);
+      const fullCmd = [req.command, ...req.args].join(' ');
+      const stripped = stripShellWrapper(fullCmd);
+      if (!stripped.trim()) return false;
 
-    const roots = isDefaultGetCommandRoots(getCommandRoots)
-      ? await getCommandRootsAsync(stripped)
-      : getCommandRoots(stripped);
-    if (roots.length === 0) return false;
+      const parsed = await parseCommandDetailsAsync(
+        stripped,
+        undefined,
+        undefined,
+        { allowBashFallback: false },
+      );
+      // Parser-level completeness (#326): roots/pipeline length checks
+      // derive from the same parse and cannot detect equal truncation of
+      // every derivation, so require the parser's own completeness
+      // evidence; missing evidence fails closed.
+      if (!parsed || parsed.hasError || parsed.isComplete !== true)
+        return false;
+      const executableDetails = parsed.details.filter(
+        (detail) => !REDIRECTION_NAMES.has(detail.name),
+      );
+      if (executableDetails.length === 0) return false;
 
-    const allRootsApproved = roots.every((root) =>
-      approvedTools.includes(root),
-    );
-    if (allRootsApproved) {
-      return true;
-    }
+      const roots = isDefaultGetCommandRoots(getCommandRoots)
+        ? await getCommandRootsAsync(stripped, undefined, undefined, {
+            allowBashFallback: false,
+          })
+        : getCommandRoots(stripped, undefined, {
+            allowBashFallback: false,
+          });
+      if (roots.length === 0) return false;
+      if (roots.length !== executableDetails.length) return false;
 
-    // The read-only classifier can't vouch for arguments that bash rewrites
-    // before the command runs.
-    if (hasUnresolvedShellExpansion(stripped)) {
-      return false;
-    }
+      const allRootsApproved = roots.every((root) =>
+        approvedTools.includes(root),
+      );
+      if (allRootsApproved) {
+        return true;
+      }
 
-    const pipelineCommands = isDefaultSplitCommands(splitCommands)
-      ? await splitCommandsAsync(stripped)
-      : splitCommands(stripped);
-    if (pipelineCommands.length === 0) return false;
-
-    for (const cmdString of pipelineCommands) {
-      const parsedArgs = shellParse(cmdString).map(String);
-      if (!isKnownSafeCommand(parsedArgs)) {
+      // The read-only classifier can't vouch for arguments that bash rewrites
+      // before the command runs.
+      if (hasUnresolvedShellExpansion(stripped)) {
         return false;
       }
-    }
 
-    return true;
+      const pipelineCommands = isDefaultSplitCommands(splitCommands)
+        ? await splitCommandsAsync(stripped, undefined, undefined, {
+            allowBashFallback: false,
+          })
+        : splitCommands(stripped, undefined, {
+            allowBashFallback: false,
+          });
+      if (pipelineCommands.length === 0) return false;
+      if (pipelineCommands.length !== executableDetails.length) return false;
+
+      for (const cmdString of pipelineCommands) {
+        if (!cmdString.trim()) return false;
+        let parsedArgs: string[];
+        try {
+          parsedArgs = shellParse(cmdString).map(String);
+        } catch {
+          return false;
+        }
+        if (parsedArgs.length === 0) return false;
+        if (!isKnownSafeCommand(parsedArgs)) {
+          return false;
+        }
+      }
+
+      return true;
+    } catch {
+      return false;
+    }
   });
 }
 

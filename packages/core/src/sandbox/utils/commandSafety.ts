@@ -6,6 +6,8 @@ import {
   extractStringFromParseEntry,
   hasUnresolvedShellExpansion,
   initializeShellParsers,
+  parseCommandDetails,
+  REDIRECTION_NAMES,
   splitCommands,
   stripShellWrapper,
 } from '../../utils/shell-utils.js';
@@ -51,42 +53,75 @@ export async function isStrictlyApproved(
 ): Promise<boolean> {
   const tools = approvedTools ?? [];
 
-  await initializeShellParsers();
+  // Fail closed: strict automatic approval requires positive evidence that
+  // the whole command was parsed successfully. Parser errors, parser
+  // initialization/runtime failures, empty input, and partial parses are
+  // never treated as a safe (or simple) command. splitCommands() collapses
+  // all of those states to [], so approval is gated on the explicit parse
+  // result and on complete coverage of its executable details.
+  try {
+    await initializeShellParsers();
 
-  const fullCmd = [command, ...args].join(' ');
-  const stripped = stripShellWrapper(fullCmd);
-  // The read-only classifier can't vouch for arguments that bash rewrites
-  // before the command runs, so only explicitly approved tools qualify then.
-  const hasExpansion = hasUnresolvedShellExpansion(stripped);
+    const fullCmd = [command, ...args].join(' ');
+    const stripped = stripShellWrapper(fullCmd);
+    if (!stripped.trim()) {
+      return false;
+    }
 
-  const pipelineCommands = splitCommands(stripped);
-
-  // Fallback for simple commands or parsing failures
-  if (pipelineCommands.length === 0) {
-    // For simple commands, we check the root command.
-    // If it's explicitly approved OR it's a known safe POSIX command, we allow it.
-    return (
-      tools.includes(command) ||
-      (!hasExpansion &&
-        isKnownSafeCommand([command, ...args], cwd, workspaceRoot))
+    const parsed = parseCommandDetails(stripped, undefined, {
+      allowBashFallback: false,
+    });
+    // Parser-level completeness (#326): length checks against
+    // splitCommands() cannot detect a parser that truncated every
+    // derivation equally, so approval additionally requires the parser's
+    // own completeness evidence. Missing evidence fails closed.
+    if (!parsed || parsed.hasError || parsed.isComplete !== true) {
+      return false;
+    }
+    const executableDetails = parsed.details.filter(
+      (detail) => !REDIRECTION_NAMES.has(detail.name),
     );
+    if (executableDetails.length === 0) {
+      return false;
+    }
+
+    // The read-only classifier can't vouch for arguments that bash rewrites
+    // before the command runs, so only explicitly approved tools qualify then.
+    const hasExpansion = hasUnresolvedShellExpansion(stripped);
+
+    const pipelineCommands = splitCommands(stripped, undefined, {
+      allowBashFallback: false,
+    });
+    if (
+      pipelineCommands.length === 0 ||
+      pipelineCommands.length !== executableDetails.length
+    ) {
+      return false;
+    }
+
+    // Check every segment of the pipeline
+    return pipelineCommands.every((cmdString) => {
+      const trimmed = cmdString.trim();
+      if (!trimmed) return false;
+
+      let parsedArgs: string[];
+      try {
+        parsedArgs = shellParse(trimmed).map(extractStringFromParseEntry);
+      } catch {
+        return false;
+      }
+      if (parsedArgs.length === 0) return false;
+
+      const root = parsedArgs[0];
+      // The segment is approved if the root tool is in the allowlist OR if the whole segment is safe.
+      return (
+        tools.includes(root) ||
+        (!hasExpansion && isKnownSafeCommand(parsedArgs, cwd, workspaceRoot))
+      );
+    });
+  } catch {
+    return false;
   }
-
-  // Check every segment of the pipeline
-  return pipelineCommands.every((cmdString) => {
-    const trimmed = cmdString.trim();
-    if (!trimmed) return true;
-
-    const parsedArgs = shellParse(trimmed).map(extractStringFromParseEntry);
-    if (parsedArgs.length === 0) return true;
-
-    const root = parsedArgs[0];
-    // The segment is approved if the root tool is in the allowlist OR if the whole segment is safe.
-    return (
-      tools.includes(root) ||
-      (!hasExpansion && isKnownSafeCommand(parsedArgs, cwd, workspaceRoot))
-    );
-  });
 }
 
 /**
@@ -207,10 +242,10 @@ export function isKnownSafeCommand(
 
       return commands.every((cmd) => {
         const trimmed = cmd.trim();
-        if (!trimmed) return true;
+        if (!trimmed) return false;
 
         const parsed = shellParse(trimmed).map(extractStringFromParseEntry);
-        if (parsed.length === 0) return true;
+        if (parsed.length === 0) return false;
 
         return isSafeToCallWithExec(parsed, cwd, workspaceRoot);
       });

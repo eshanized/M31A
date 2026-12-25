@@ -252,26 +252,7 @@ describe('durable team: persistence', () => {
   });
 
   afterEach(async () => {
-    // A fire-and-forget best-effort persist may still be writing its
-    // .tmp/rename when teardown runs, so rmdir can spuriously fail with
-    // ENOTEMPTY. Retry briefly instead of failing the test on cleanup.
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await fs.promises.rm(tempDir, { recursive: true, force: true });
-        break;
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code;
-        const retryable =
-          code === 'ENOTEMPTY' ||
-          code === 'EBUSY' ||
-          code === 'EPERM' ||
-          code === 'EACCES';
-        if (!retryable || attempt >= 19) {
-          throw error;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-    }
+    await fs.promises.rm(tempDir, { recursive: true, force: true });
   });
 
   it('round-trips tasks, mailbox and mission log byte-for-byte', async () => {
