@@ -209,6 +209,38 @@ describe('matchSkills', () => {
     expect(matches.map((m) => m.name)).toContain('react-patterns');
   });
 
+  it('matchSkills: duplicate name tokens and duplicate tags do not inflate scores', () => {
+    const duplicateName = skill({ name: 'react-react', description: '' });
+    const singleName = skill({ name: 'react', description: '' });
+    const namedMatches = matchSkills(
+      [duplicateName, singleName],
+      { task: 'update react component' },
+      { limit: 50 },
+    );
+    expect(namedMatches.find((m) => m.name === 'react-react')?.score).toBe(
+      namedMatches.find((m) => m.name === 'react')?.score,
+    );
+
+    const duplicateTags = skill({
+      name: 'react-dupe-tags',
+      description: '',
+      applicability: ['react', 'react'],
+    });
+    const singleTag = skill({
+      name: 'react-single-tag',
+      description: '',
+      applicability: ['react'],
+    });
+    const tagMatches = matchSkills(
+      [duplicateTags, singleTag],
+      { profile: profileWith(['react']), task: 'update react component' },
+      { limit: 50 },
+    );
+    expect(tagMatches.find((m) => m.name === 'react-dupe-tags')?.score).toBe(
+      tagMatches.find((m) => m.name === 'react-single-tag')?.score,
+    );
+  });
+
   it('matchSkills: empty task and limit zero stay deterministic', () => {
     // Empty task still matches on project technology alone.
     expect(

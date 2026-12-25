@@ -38,10 +38,25 @@ export function registerRuntimeModelTokenLimits(
     return;
   }
   const key = makeModelSelectionKey({ providerId, modelId });
-  if (limits.context === undefined && limits.output === undefined) {
+  const sanitized: RegisteredTokenLimits = {};
+  if (
+    typeof limits.context === 'number' &&
+    Number.isFinite(limits.context) &&
+    limits.context > 0
+  ) {
+    sanitized.context = Math.floor(limits.context);
+  }
+  if (
+    typeof limits.output === 'number' &&
+    Number.isFinite(limits.output) &&
+    limits.output > 0
+  ) {
+    sanitized.output = Math.floor(limits.output);
+  }
+  if (sanitized.context === undefined && sanitized.output === undefined) {
     return;
   }
-  runtimeTokenLimits.set(key, limits);
+  runtimeTokenLimits.set(key, sanitized);
 }
 
 export function clearRuntimeModelTokenLimits(): void {

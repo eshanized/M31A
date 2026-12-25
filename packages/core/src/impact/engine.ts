@@ -1113,12 +1113,26 @@ export class ImpactAnalysisEngine {
     const staticTests = input.affectedTests.filter((t) => !t.isHeuristic);
     const heuristicTests = input.affectedTests.filter((t) => t.isHeuristic);
 
-    const directContribution = Math.min(30, input.directCount * 5);
-    const indirectContribution = Math.min(
-      25,
+    // Smooth saturation: preserve the legacy linear contribution up to the
+    // high-severity knee, then approach the cap asymptotically so very large
+    // counts remain distinguishable instead of collapsing to the same score.
+    const softCap = (raw: number, cap: number, knee: number): number => {
+      if (raw <= 0) return 0;
+      if (raw <= knee) return raw;
+      return cap - ((cap - knee) * knee) / raw;
+    };
+
+    const directContribution = softCap(input.directCount * 5, 30, 25);
+    const indirectContribution = softCap(
       Math.round(input.indirectCount * 2.5),
+      25,
+      20,
     );
-    const publicApiContribution = Math.min(20, input.exportedSymbolCount * 4);
+    const publicApiContribution = softCap(
+      input.exportedSymbolCount * 4,
+      20,
+      16,
+    );
     const testGapValue = !input.hasNonTestTargets
       ? 0
       : staticTests.length > 0
@@ -1126,7 +1140,7 @@ export class ImpactAnalysisEngine {
         : heuristicTests.length > 0
           ? 5
           : 15;
-    const unresolvedContribution = Math.min(10, input.unresolvedCount * 2);
+    const unresolvedContribution = softCap(input.unresolvedCount * 2, 10, 8);
 
     const factors: RiskFactor[] = [
       {

@@ -670,6 +670,18 @@ describe('estimateContextBreakdown', () => {
     expect(result.history).toBe(0);
   });
 
+  it('should estimate system instruction tokens with the requested charsPerToken', () => {
+    const config = {
+      systemInstruction: 'a'.repeat(400),
+    } as GenerateContentConfig;
+    expect(estimateContextBreakdown([], config, 4).system_instructions).toBe(
+      100,
+    );
+    expect(estimateContextBreakdown([], config, 2).system_instructions).toBe(
+      201,
+    );
+  });
+
   it('should estimate non-MCP tool definition tokens', () => {
     const config = {
       tools: [

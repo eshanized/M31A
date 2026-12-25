@@ -480,28 +480,33 @@ export function findCompressSplitPoint(
   contents: Content[],
   fraction: number,
 ): number {
-  if (fraction <= 0 || fraction >= 1) {
+  if (!Number.isFinite(fraction) || fraction <= 0 || fraction >= 1) {
     throw new Error('Fraction must be between 0 and 1');
   }
 
-  const charCounts = contents.map((content) => JSON.stringify(content).length);
-  const totalCharCount = charCounts.reduce((a, b) => a + b, 0);
-  const targetCharCount = totalCharCount * fraction;
+  // Weight turns by estimated tokens (not JSON/character length) so the
+  // preserved suffix holds the requested token fraction across scripts and
+  // content shapes.
+  const tokenCounts = contents.map((content) =>
+    estimateTokenCountFloatSync(content.parts ?? []),
+  );
+  const totalTokenCount = tokenCounts.reduce((a, b) => a + b, 0);
+  const targetTokenCount = totalTokenCount * fraction;
 
   let lastSplitPoint = 0; // 0 is always valid (compress nothing)
-  let cumulativeCharCount = 0;
+  let cumulativeTokenCount = 0;
   for (let i = 0; i < contents.length; i++) {
     const content = contents[i];
     if (
       content.role === 'user' &&
       !content.parts?.some((part) => !!part.functionResponse)
     ) {
-      if (cumulativeCharCount >= targetCharCount) {
+      if (cumulativeTokenCount >= targetTokenCount) {
         return i;
       }
       lastSplitPoint = i;
     }
-    cumulativeCharCount += charCounts[i];
+    cumulativeTokenCount += tokenCounts[i] ?? 0;
   }
 
   // We found no split points after targetCharCount.

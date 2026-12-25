@@ -400,21 +400,21 @@ export function matchSkills(
     }
 
     const techOverlap = tags.filter((t) => scope.scoreIds.has(t));
-    if (techOverlap.length > 0) {
-      score += techOverlap.length * 3;
-      reasons.push(`project technology: ${techOverlap.join(', ')}`);
-    }
-
     const taskOverlap = tags.filter((t) => taskTags.has(t));
-    if (taskOverlap.length > 0) {
-      score += taskOverlap.length * 3;
-      reasons.push(`task intent: ${taskOverlap.join(', ')}`);
-    }
-
-    if (mentioned.length > 0) {
-      score += mentioned.length * 3;
-      reasons.push(`explicitly mentioned: ${mentioned.join(', ')}`);
-    }
+    const countedTags = new Set<string>();
+    const addTagScore = (tagList: string[], reasonLabel: string) => {
+      const uniqueNewTags = [
+        ...new Set(tagList.filter((t) => !countedTags.has(t))),
+      ];
+      for (const tag of uniqueNewTags) countedTags.add(tag);
+      if (uniqueNewTags.length > 0) {
+        score += uniqueNewTags.length * 3;
+        reasons.push(`${reasonLabel}: ${uniqueNewTags.join(', ')}`);
+      }
+    };
+    addTagScore(techOverlap, 'project technology');
+    addTagScore(taskOverlap, 'task intent');
+    addTagScore(mentioned, 'explicitly mentioned');
 
     // Keyword fallback for legacy skills without applicability metadata:
     // name tokens weigh more than description tokens.
@@ -422,7 +422,7 @@ export function matchSkills(
       .toLowerCase()
       .split(/[^a-z0-9]+/)
       .filter(Boolean);
-    const nameHits = nameTokens.filter((t) => words.has(t));
+    const nameHits = [...new Set(nameTokens.filter((t) => words.has(t)))];
     if (nameHits.length > 0) {
       score += nameHits.length * 2;
       reasons.push(`name match: ${nameHits.join(', ')}`);

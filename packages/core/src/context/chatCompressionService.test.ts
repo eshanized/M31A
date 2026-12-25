@@ -169,6 +169,23 @@ describe('findCompressSplitPoint', () => {
     ];
     expect(findCompressSplitPoint(historyWithEmptyParts, 0.5)).toBe(2);
   });
+
+  it('should reject a NaN fraction', () => {
+    expect(() => findCompressSplitPoint([], NaN)).toThrow(
+      'Fraction must be between 0 and 1',
+    );
+  });
+
+  it('weights turns by estimated tokens rather than JSON character length', () => {
+    const history: Content[] = [];
+    for (let i = 0; i < 20; i++) {
+      const text = i < 10 ? 'a'.repeat(1000) : '漢'.repeat(1000);
+      history.push({ role: i % 2 === 0 ? 'user' : 'model', parts: [{ text }] });
+    }
+    // Token-weighted 70% threshold lands at the user turn index 18;
+    // the old character-weighted split returned 14.
+    expect(findCompressSplitPoint(history, 0.7)).toBe(18);
+  });
 });
 
 describe('modelStringToModelConfigAlias', () => {

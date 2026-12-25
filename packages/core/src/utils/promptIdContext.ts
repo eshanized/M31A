@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
 import { debugLogger } from './debugLogger.js';
 
 export const promptIdContext = new AsyncLocalStorage<string>();
@@ -14,7 +15,7 @@ export function getPromptIdWithFallback(componentName: string): string {
     return promptId;
   }
 
-  const fallbackId = `${componentName}-fallback-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const fallbackId = `${componentName}-fallback-${Date.now()}-${randomUUID()}`;
   debugLogger.warn(
     `Could not find promptId in context for ${componentName}. This is unexpected. Using a fallback ID: ${fallbackId}`,
   );

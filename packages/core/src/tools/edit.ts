@@ -1605,12 +1605,14 @@ async function calculateFuzzyReplacement(
     ?.slice(0, -1)
     .map((l) => l.trimEnd()); // Trim end of search lines to be more robust
 
-  // Limit the scope of the fuzzy match to reduce impact on responsivesness.
-  // Each comparison takes roughly O(L^2) time.
-  // We perform sourceLines.length comparisons (sliding window).
-  // Total complexity proxy: sourceLines.length * old_string.length^2
-  // Limit to 4e8 for < 1 second.
-  if (sourceLines.length * Math.pow(old_string.length, 2) > 400_000_000) {
+  // Limit the scope of the fuzzy match to reduce impact on responsiveness.
+  // Each window runs two Levenshtein comparisons; the length prune below admits
+  // windows up to 2x the search length, so a window costs up to
+  // 2 * (2L) * L = 4L^2 cells. Use that upper bound as the work proxy.
+  const maxWindowChars = 2 * Math.max(1, old_string.length);
+  const estimatedCells =
+    sourceLines.length * 2 * maxWindowChars * Math.max(1, old_string.length);
+  if (estimatedCells > 400_000_000) {
     return null;
   }
 

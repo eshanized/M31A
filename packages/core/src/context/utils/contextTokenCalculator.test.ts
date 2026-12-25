@@ -56,4 +56,10 @@ describe('ContextTokenCalculator', () => {
       MSG_OVERHEAD_TOKENS;
     expect(total).toBe(expected);
   });
+
+  it('uses the same ASCII/non-ASCII weighting for strings as for parts', () => {
+    const calculator4 = new StaticTokenCalculator(4);
+    expect(calculator4.estimateTokensForString('a'.repeat(400))).toBe(100);
+    expect(calculator4.estimateTokensForString('漢'.repeat(100))).toBe(150);
+  });
 });

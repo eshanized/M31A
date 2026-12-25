@@ -78,13 +78,17 @@ export async function initializeContextManager(
   const charsPerToken = 3;
 
   const getOverheadTokens = () => {
-    const breakdown = estimateContextBreakdown([], {
-      systemInstruction: {
-        role: 'system',
-        parts: [{ text: chat.getSystemInstruction() }],
+    const breakdown = estimateContextBreakdown(
+      [],
+      {
+        systemInstruction: {
+          role: 'system',
+          parts: [{ text: chat.getSystemInstruction() }],
+        },
+        tools: chat.getTools(),
       },
-      tools: chat.getTools(),
-    });
+      charsPerToken,
+    );
     return (
       breakdown.system_instructions +
       breakdown.tool_definitions +

@@ -1,5 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Storage } from '../config/storage.js';
 import { isNodeError } from '../utils/errors.js';
@@ -122,7 +123,7 @@ export class PromptStashService {
   async push(input: string): Promise<StashEntry> {
     const existing = await this.list();
     const entry: StashEntry = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: `${Date.now()}-${randomUUID().slice(0, 8)}`,
       input,
       timestamp: Date.now(),
     };

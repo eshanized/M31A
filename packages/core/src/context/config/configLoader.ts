@@ -51,6 +51,24 @@ async function loadConfigFromFile(
   // so we know with absolute certainty at runtime that \`parsed\` conforms to this shape.
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
   const validConfig = parsed as ContextManagementConfig;
+  if (validConfig.budget) {
+    const { retainedTokens, maxTokens, normalizedTokens } = validConfig.budget;
+    const isPositiveFinite = (value: unknown): value is number =>
+      typeof value === 'number' && Number.isFinite(value) && value > 0;
+    if (
+      !isPositiveFinite(retainedTokens) ||
+      !isPositiveFinite(maxTokens) ||
+      retainedTokens > maxTokens ||
+      (normalizedTokens !== undefined &&
+        (!isPositiveFinite(normalizedTokens) ||
+          normalizedTokens < retainedTokens ||
+          normalizedTokens > maxTokens))
+    ) {
+      throw new Error(
+        `Invalid sidecar configuration in ${sidecarPath}: budget requires finite positive 0 < retainedTokens <= [normalizedTokens <=] maxTokens.`,
+      );
+    }
+  }
   return {
     ...generalistProfile,
     config: {

@@ -11,9 +11,14 @@ export class DeadlineTimer {
 
   constructor(timeoutMs: number, reason = 'Timeout exceeded.') {
     this.controller = new AbortController();
-    this.remainingMs = timeoutMs;
-    this.lastStartedAt = Date.now();
-    this.schedule(timeoutMs, reason);
+    this.remainingMs = Number.isFinite(timeoutMs) ? Math.max(0, timeoutMs) : 0;
+    this.lastStartedAt = this.now();
+    this.schedule(this.remainingMs, reason);
+  }
+
+  // Monotonic clock: wall-clock jumps must not extend or shorten the budget.
+  private now(): number {
+    return performance.now();
   }
 
   /** The AbortSignal managed by this timer. */
@@ -32,7 +37,7 @@ export class DeadlineTimer {
       this.timeoutId = null;
     }
 
-    const elapsed = Date.now() - this.lastStartedAt;
+    const elapsed = this.now() - this.lastStartedAt;
     this.remainingMs = Math.max(0, this.remainingMs - elapsed);
     this.isPaused = true;
   }
@@ -43,7 +48,7 @@ export class DeadlineTimer {
   resume(reason = 'Timeout exceeded.'): void {
     if (!this.isPaused || this.controller.signal.aborted) return;
 
-    this.lastStartedAt = Date.now();
+    this.lastStartedAt = this.now();
     this.schedule(this.remainingMs, reason);
     this.isPaused = false;
   }
@@ -60,9 +65,9 @@ export class DeadlineTimer {
       if (this.timeoutId) {
         clearTimeout(this.timeoutId);
       }
-      const elapsed = Date.now() - this.lastStartedAt;
+      const elapsed = this.now() - this.lastStartedAt;
       this.remainingMs = Math.max(0, this.remainingMs - elapsed) + ms;
-      this.lastStartedAt = Date.now();
+      this.lastStartedAt = this.now();
       this.schedule(this.remainingMs, reason);
     }
   }

@@ -380,4 +380,43 @@ export function subtract(a: number, b: number): number {
     );
     indexer.dispose();
   });
+
+  it('keeps very large impact counts distinguishable while bounded to 100', () => {
+    const engine = Object.create(
+      ImpactAnalysisEngine.prototype,
+    ) as ImpactAnalysisEngine;
+    const compute = (
+      engine as unknown as {
+        computeRiskAssessment: (input: {
+          directCount: number;
+          indirectCount: number;
+          exportedSymbolCount: number;
+          affectedTests: [];
+          hasNonTestTargets: boolean;
+          unresolvedCount: number;
+        }) => { score: number };
+      }
+    ).computeRiskAssessment.bind(engine);
+
+    const atCaps = compute({
+      directCount: 6,
+      indirectCount: 10,
+      exportedSymbolCount: 5,
+      affectedTests: [],
+      hasNonTestTargets: true,
+      unresolvedCount: 5,
+    });
+    const farBeyond = compute({
+      directCount: 600,
+      indirectCount: 1000,
+      exportedSymbolCount: 500,
+      affectedTests: [],
+      hasNonTestTargets: true,
+      unresolvedCount: 500,
+    });
+
+    expect(farBeyond.score).toBeGreaterThan(atCaps.score);
+    expect(farBeyond.score).toBeLessThanOrEqual(100);
+    expect(atCaps.score).toBeLessThanOrEqual(100);
+  });
 });

@@ -58,7 +58,9 @@ export class StaticTokenCalculator implements AdvancedTokenCalculator {
    * Fast, but inherently inaccurate compared to real model tokenization.
    */
   estimateTokensForString(text: string): number {
-    return Math.ceil(text.length / this.charsPerToken);
+    // Align with the shared part estimator so ASCII/non-ASCII weighting is
+    // identical across node-level and string-level accounting.
+    return estimateTokenCountSync([{ text }], 0, this.charsPerToken);
   }
 
   /**

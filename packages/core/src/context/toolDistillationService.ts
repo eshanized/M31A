@@ -8,6 +8,7 @@ import {
 import type { PartListUnion } from '@m31a/genai';
 import { type M31aClient } from '../core/client.js';
 import { saveTruncatedToolOutput } from '../utils/fileUtils.js';
+import { estimateTokenCountSync } from '../utils/tokenCalculation.js';
 import {
   READ_FILE_TOOL_NAME,
   READ_MANY_FILES_TOOL_NAME,
@@ -180,17 +181,18 @@ export class ToolOutputDistillationService {
     savedPath: string,
     intentSummary: string,
   ): PartListUnion {
+    const suffix = `\n\nFull output saved to: ${savedPath}` + intentSummary;
+    const suffixTokens = estimateTokenCountSync([{ text: suffix }]);
     if (typeof content === 'string') {
       const targetTokens = Math.max(
         MIN_TARGET_TOKENS,
-        Math.floor((content.length / 4) * ratio),
+        Math.floor((content.length / 4) * ratio) - suffixTokens,
       );
       const targetChars = estimateCharsFromTokens(content, targetTokens);
 
       return (
         truncateProportionally(content, targetChars, TOOL_TRUNCATION_PREFIX) +
-        `\n\nFull output saved to: ${savedPath}` +
-        intentSummary
+        suffix
       );
     }
 
@@ -215,14 +217,13 @@ export class ToolOutputDistillationService {
         const text = part.text;
         const targetTokens = Math.max(
           MIN_TARGET_TOKENS,
-          Math.floor((text.length / 4) * ratio),
+          Math.floor((text.length / 4) * ratio) - suffixTokens,
         );
         const targetChars = estimateCharsFromTokens(text, targetTokens);
         return {
           text:
             truncateProportionally(text, targetChars, TOOL_TRUNCATION_PREFIX) +
-            `\n\nFull output saved to: ${savedPath}` +
-            intentSummary,
+            suffix,
         };
       }
 

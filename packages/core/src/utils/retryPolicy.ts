@@ -501,9 +501,7 @@ export function computeScheduledDelayMs(
 
   const jitter = baseDelay * policy.jitterRatio * (Math.random() * 2 - 1);
   const withJitter = Math.max(0, baseDelay + jitter);
-  return policy.initialDelayMs !== undefined
-    ? withJitter
-    : Math.min(policy.maxDelayMs, withJitter);
+  return Math.min(policy.maxDelayMs, withJitter);
 }
 
 /**
