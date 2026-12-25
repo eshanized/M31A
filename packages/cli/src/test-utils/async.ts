@@ -10,14 +10,15 @@ export async function waitFor(
   assertion: () => void | Promise<void>,
   { timeout = 2000, interval = 50 } = {},
 ): Promise<void> {
-  const startTime = Date.now();
+  const getNow = () => (vi.isFakeTimers() ? Date.now() : performance.now());
+  const startTime = getNow();
 
   while (true) {
     try {
       await assertion();
       return;
     } catch (error) {
-      if (Date.now() - startTime > timeout) {
+      if (getNow() - startTime > timeout) {
         throw error;
       }
 

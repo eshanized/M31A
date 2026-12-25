@@ -3692,7 +3692,7 @@ describe('InputPrompt', () => {
     });
 
     it('should toggle paste expansion on double-click', async () => {
-      vi.spyOn(Date, 'now').mockReturnValue(1000);
+      const dateSpy = vi.spyOn(Date, 'now').mockReturnValue(1000);
 
       const id = '[Pasted Text: 10 lines]';
       const largeText =
@@ -3766,6 +3766,7 @@ describe('InputPrompt', () => {
       // Simulate double-click to expand
       await simulateClick(5, 2);
       await simulateClick(5, 2);
+      dateSpy.mockRestore();
 
       // 2. Verify expanded content is visible
       await waitFor(() => {
@@ -3774,8 +3775,10 @@ describe('InputPrompt', () => {
       });
 
       // Simulate double-click to collapse
+      const collapseSpy = vi.spyOn(Date, 'now').mockReturnValue(2000);
       await simulateClick(5, 2);
       await simulateClick(5, 2);
+      collapseSpy.mockRestore();
 
       // 3. Verify placeholder is restored
       await waitFor(() => {
