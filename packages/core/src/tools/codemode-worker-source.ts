@@ -56,7 +56,11 @@ function pushLog(text) {
 function formatValue(value) {
   return typeof value === 'string'
     ? value
-    : util.inspect(value, { depth: 4, maxArrayLength: 100 });
+    : util.inspect(value, {
+        depth: 4,
+        maxArrayLength: 100,
+        maxStringLength: MAX_OUTPUT_CHARS,
+      });
 }
 
 let nextRpcId = 1;
@@ -112,7 +116,17 @@ async function readLineSlice(absPath, startLine, endLine) {
         collectedChars += line.length;
       }
       lineIndex++;
-      if (lineIndex >= end || collectedChars > MAX_FILE_READ_BYTES) {
+      if (collectedChars > MAX_FILE_READ_BYTES) {
+        stream.destroy();
+        return lines
+          .concat(
+            '... [readFile slice truncated at ' +
+              MAX_FILE_READ_BYTES +
+              ' bytes]',
+          )
+          .join('\\n');
+      }
+      if (lineIndex >= end) {
         stream.destroy();
         return lines.join('\\n');
       }
@@ -121,7 +135,13 @@ async function readLineSlice(absPath, startLine, endLine) {
     partial = data;
     if (partial.length > MAX_FILE_READ_BYTES) {
       stream.destroy();
-      return lines.join('\\n');
+      return lines
+        .concat(
+          '... [readFile slice truncated at ' +
+            MAX_FILE_READ_BYTES +
+            ' bytes]',
+        )
+        .join('\\n');
     }
   }
   if (lineIndex >= start && lineIndex < end) {
@@ -248,7 +268,11 @@ function serializeResult(result) {
   return {
     kind: 'text',
     text: truncateText(
-      util.inspect(result, { depth: 4, maxArrayLength: 100 }),
+      util.inspect(result, {
+        depth: 4,
+        maxArrayLength: 100,
+        maxStringLength: MAX_OUTPUT_CHARS,
+      }),
       MAX_OUTPUT_CHARS,
     ),
   };

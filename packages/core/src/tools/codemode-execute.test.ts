@@ -188,4 +188,66 @@ describe('ExecuteTool (codemode VM sandbox)', () => {
     );
     expect(logs.join('\n').length).toBeLessThanOrEqual(32_000 + 64);
   });
+
+  it('marks readFile slices truncated at the byte cap', async () => {
+    await fs.writeFile(
+      path.join(tempDir, 'src', 'many.txt'),
+      Array.from(
+        { length: 1000 },
+        (_, i) => `line${i}-` + 'z'.repeat(500),
+      ).join('\n'),
+      'utf-8',
+    );
+    const { result } = await runSandboxedInspection(
+      `return await readFile('src/many.txt', { startLine: 1, endLine: 1000 });`,
+      mockConfig,
+    );
+    expect(String(result)).toContain('truncated');
+  });
+
+  it('keeps oversized string results up to the output cap', async () => {
+    const { result } = await runSandboxedInspection(
+      `return 'q'.repeat(2_000_000);`,
+      mockConfig,
+    );
+    expect(typeof result).toBe('string');
+    expect(String(result).length).toBeGreaterThan(15_000);
+    expect(String(result).length).toBeLessThanOrEqual(32_000 + 128);
+  });
+
+  it('preserves console logs when the script throws', async () => {
+    const tool = new ExecuteTool(mockConfig, createMockMessageBus());
+    const result = await tool
+      .build({
+        code: `console.log('before-throw'); throw new Error('boom');`,
+      })
+      .execute({ abortSignal: new AbortController().signal });
+    expect(result.error).toBeDefined();
+    expect(String(result.llmContent)).toContain('boom');
+    expect(String(result.llmContent)).toContain('before-throw');
+  });
+
+  it('cancels promptly when abort fires during glob enumeration', async () => {
+    const manyDir = path.join(tempDir, 'many');
+    for (let d = 0; d < 200; d++) {
+      const dir = path.join(manyDir, `d${d}`);
+      await fs.mkdir(dir, { recursive: true });
+      await Promise.all(
+        Array.from({ length: 100 }, (_, f) =>
+          fs.writeFile(path.join(dir, `f${f}.txt`), 'x\n', 'utf-8'),
+        ),
+      );
+    }
+    const controller = new AbortController();
+    const startedAt = Date.now();
+    const pending = runSandboxedInspection(
+      `return await glob('many/**/*.txt');`,
+      mockConfig,
+      30_000,
+      controller.signal,
+    );
+    setTimeout(() => controller.abort(), 50);
+    await expect(pending).rejects.toThrow(/abort/i);
+    expect(Date.now() - startedAt).toBeLessThan(4000);
+  }, 30000);
 });

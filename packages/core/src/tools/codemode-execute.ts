@@ -152,6 +152,9 @@ export async function runSandboxedInspection(
         await Promise.allSettled([...hostTasks]);
       }
       if (error) {
+        if (value?.logs && value.logs.length > 0) {
+          (error as Error & { logs?: string[] }).logs = value.logs;
+        }
         reject(error);
       } else {
         resolve(value ?? { logs: [], result: undefined });
@@ -211,6 +214,10 @@ export async function runSandboxedInspection(
         cwd,
         nodir: true,
         ignore: ['**/node_modules/**', '**/.git/**'],
+        // Native glob cancellation: stops the walk itself on abort, instead
+        // of relying only on the per-entry break below (which leaves the
+        // underlying walker paused behind a destroyed stream).
+        signal: runController.signal,
       });
       for await (const entry of iterator) {
         if (runController.signal.aborted) {
@@ -261,7 +268,10 @@ export async function runSandboxedInspection(
           });
           break;
         case 'error':
-          void finish(new Error(msg.message));
+          void finish(new Error(msg.message), {
+            logs: msg.logs,
+            result: undefined,
+          });
           break;
         default:
           break;
@@ -337,8 +347,17 @@ class ExecuteToolInvocation extends BaseToolInvocation<
       };
     } catch (error) {
       const msg = getErrorMessage(error);
+      const rawLogs =
+        typeof error === 'object' && error !== null && 'logs' in error
+          ? error.logs
+          : undefined;
+      const errorLogs = Array.isArray(rawLogs)
+        ? rawLogs.filter((l): l is string => typeof l === 'string')
+        : [];
+      const logText =
+        errorLogs.length > 0 ? `\nConsole:\n${errorLogs.join('\n')}` : '';
       return {
-        llmContent: `Sandboxed execute error: ${msg}`,
+        llmContent: `Sandboxed execute error: ${msg}${logText}`,
         returnDisplay: `Error: ${msg}`,
         error: {
           message: msg,
