@@ -215,6 +215,11 @@ import {
   type WebConfig,
   type WebConfigInput,
 } from '../web/rendering/rendered-page.js';
+import {
+  normalizeGitAttributionConfig,
+  type GitAttributionConfig,
+  type GitAttributionConfigInput,
+} from '../utils/gitAttribution.js';
 
 export interface AccessibilitySettings {
   /** @deprecated Use ui.statusHints instead. */
@@ -656,6 +661,7 @@ export interface ConfigParameters {
   experimentalAgentHistorySummarization?: boolean;
   memoryBoundaryMarkers?: string[];
   topicUpdateNarration?: boolean;
+  gitAttribution?: GitAttributionConfigInput;
 
   disableLLMCorrection?: boolean;
   plan?: boolean;
@@ -917,6 +923,7 @@ export class Config implements McpContext, AgentLoopContext {
   private readonly experimentalContextManagementConfig?: string;
   private readonly memoryBoundaryMarkers: readonly string[];
   private readonly topicUpdateNarration: boolean;
+  private readonly gitAttribution: GitAttributionConfig;
   private readonly disableLLMCorrection: boolean;
   private readonly planEnabled: boolean;
   private readonly voiceMode: boolean;
@@ -1211,6 +1218,7 @@ export class Config implements McpContext, AgentLoopContext {
       },
     };
     this.topicUpdateNarration = params.topicUpdateNarration ?? true;
+    this.gitAttribution = normalizeGitAttributionConfig(params.gitAttribution);
     this.modelSteering = params.modelSteering ?? false;
     this.injectionService = new InjectionService(() =>
       this.isModelSteeringEnabled(),
@@ -2653,6 +2661,10 @@ export class Config implements McpContext, AgentLoopContext {
 
   isTopicUpdateNarrationEnabled(): boolean {
     return this.topicUpdateNarration;
+  }
+
+  getGitAttributionConfig(): GitAttributionConfig {
+    return { ...this.gitAttribution };
   }
 
   isModelSteeringEnabled(): boolean {

@@ -8,7 +8,6 @@ exports[`<Sidebar /> visual snapshots > matches MCP issue states inside full sid
 │
 │ ─────────────────────────────────────
 │ MCP          0/3 connected · 2 issues
-│
 │ docs                       Connecting
 │ User / Global
 │ Cached capabilities: 0 tools · 0 pro…
@@ -23,7 +22,6 @@ exports[`<Sidebar /> visual snapshots > matches MCP issue states inside full sid
 │ User / Global
 │ Blocked by MCP allowlist or policy
 │ Cached capabilities: 0 tools · 0 pro…
-│ /mcp reload · /mcp enable · /mcp dis…
 │
 │  3 MCP servers, 1 Blocked
 │
@@ -35,7 +33,7 @@ exports[`<Sidebar /> visual snapshots > matches compact sidebar snapshot with pr
 "│  M31A            NIM · key 
 │ ─────────────────────────────
 │ workspace:     /home/.../M31A
-│ /mode… nvidia/nemotron-3-ult…
+│ /model: nvidia/nemotron-3-ul…
 │ context:       4.2k / 1m (0%)
 │ tokens:           4.2k tokens
 │ session:             12345678
@@ -48,7 +46,6 @@ exports[`<Sidebar /> visual snapshots > matches customized sidebar with hidden l
 │ ─────────────────────────────
 │ diff                   +42 -7
 │ session              12345678
-│
 │ workspace
 │ /home/dev/workspace/M31A
 │
@@ -63,7 +60,6 @@ exports[`<Sidebar /> visual snapshots > matches full sidebar snapshot with activ
 │ workspace
 │ /home/dev/workspace/M31A
 │ branch  feat/ui-snapshot-coverage
-│
 │ /model
 │ nvidia/nemotron-3-ultra-550b-a55b
 │ context    4.2k / 1m (0%) 1m left
@@ -72,11 +68,9 @@ exports[`<Sidebar /> visual snapshots > matches full sidebar snapshot with activ
 │
 │ ─────────────────────────────────
 │ MCP                 1/1 connected
-│
 │ github                  Connected
 │ User / Global
-│ Capabilities: 1 tools · 0 prompt…
-│ /mcp reload · /mcp enable · /mcp…
+│ Capabilities: 1 tool · Used this…
 │
 │ api keys (1/7)
 │  NVIDIA NIM                key 
@@ -100,8 +94,7 @@ exports[`<Sidebar /> visual snapshots > matches narrow terminal sidebar snapshot
 │ ─────────────────────
 │ workspace
 │ /home/.../M31A-cli
-│ bran… feature/very-l…
-│
+│ branch feature/very-…
 │ /model
 │ openrouter/anthropic…
 │ context       128k/1m
@@ -125,7 +118,6 @@ exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot
 │ ───────────────────────────────
 │ workspace
 │ /home/dev/workspace/M31A
-│
 │ /model
 │ llama-3.3-70b-versatile
 │
@@ -148,7 +140,6 @@ exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot
 │ ─────────────────────────────────
 │ workspace
 │ /home/dev/workspace/M31A
-│
 │ /model
 │ qwen/qwen2.5-coder-32b-instruct
 │
@@ -172,7 +163,6 @@ exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot
 │ ───────────────────────────────
 │ workspace
 │ /home/dev/workspace/M31A
-│
 │ /model
 │ nvidia/nemotron-3-ultra-550b-a…
 │
@@ -196,10 +186,8 @@ exports[`<Sidebar /> visual snapshots > matches runtime modes, approval mode, an
 │ [! shell]
 │ [copy]
 │ [reduced-motion]
-│
 │ workspace
 │ /home/dev/workspace/M31A
-│
 │ tokens                    4.2k tokens
 │ skills
 │ docs-writer · Attached (@skill)
@@ -217,6 +205,6 @@ exports[`<Sidebar /> visual snapshots > matches short terminal sidebar snapshot 
 │ ───────────────────────────
 │ workspace:   /home/.../M31A
 │ branch:              master
-│ /mode… nvidia/nemotron-3-u…
+│ /model: nvidia/nemotron-3-…
 │ keys:                 NIM "
 `;

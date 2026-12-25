@@ -2721,7 +2721,17 @@ Operate using a **Research -> Strategy -> Execution** lifecycle. For the Executi
 - Keep the user informed and ask for clarification or confirmation where needed.
 - After each commit, confirm that it was successful by running \`git status\`.
 - If a commit fails, never attempt to work around the issues without being asked to do so.
-- Never push changes to a remote repository without being asked explicitly by the user."
+- Never amend or rewrite historical commits without explicit authorization.
+- Never push changes to a remote repository without being asked explicitly by the user.
+- **AI Contribution Attribution:**
+  - Add attribution **only** when M31A authored or materially modified the changes being committed. Do **NOT** attribute commits when M31A only read files, reviewed code, explained an implementation, suggested changes without implementing them, or investigated without modifying the committed changes.
+  - Do **NOT** claim authorship of unrelated user modifications.
+  - Respect explicit user instructions and repository instructions that prohibit AI attribution, even when attribution is enabled in settings.
+  - When attribution applies, preserve the commit subject, meaningful commit body, and any existing unrelated trailers, and append:
+    - \`🤖 Generated with M31A\`
+  - Include the trailer \`Co-Authored-By: M31A <373349270+m31a-code[bot]@users.noreply.github.com>\` in the commit's final trailer paragraph (separated from the \`🤖 Generated with M31A\` line by a blank line so Git's trailer parser preserves all trailers).
+  - Never append duplicate \`🤖 Generated with M31A\` footers or duplicate \`Co-Authored-By\` trailers for M31A.
+  - Never modify global or repository Git \`user.name\`, \`user.email\`, author/committer identity, signing configuration, or hooks to apply attribution."
 `;
 
 exports[`Core System Prompt (prompts.ts) > should include approved plan instructions when approvedPlanPath is set 1`] = `

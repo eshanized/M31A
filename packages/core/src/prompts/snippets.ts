@@ -37,6 +37,10 @@ import { composePrimaryPrompt } from './prompt-composer.js';
 import type { CoreAgentContractOptions } from './prompt-contract.js';
 import type { PromptContextSection } from './prompt-context.js';
 import { renderCompressionUtilityPrompt } from './utilities/context-maintenance.js';
+import {
+  renderGitAttributionPolicy,
+  type GitAttributionConfigInput,
+} from '../utils/gitAttribution.js';
 
 // --- Options Structs ---
 
@@ -110,6 +114,7 @@ export interface SandboxOptions {
 
 export interface GitRepoOptions {
   interactive: boolean;
+  attribution?: GitAttributionConfigInput;
 }
 
 export interface PlanningWorkflowOptions {
@@ -513,7 +518,9 @@ export function renderGitRepo(options?: GitRepoOptions): string {
 - Prefer commit messages that are clear, concise, and focused more on "why" and less on "what".${gitRepoKeepUserInformed(options.interactive)}
 - After each commit, confirm that it was successful by running \`git status\`.
 - If a commit fails, never attempt to work around the issues without being asked to do so.
-- Never push changes to a remote repository without being asked explicitly by the user.`.trim();
+- Never amend or rewrite historical commits without explicit authorization.
+- Never push changes to a remote repository without being asked explicitly by the user.
+${renderGitAttributionPolicy(options.attribution)}`.trim();
 }
 
 export function renderUserMemory(

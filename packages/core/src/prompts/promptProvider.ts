@@ -245,7 +245,13 @@ export class PromptProvider {
       ),
       gitRepo: this.withSection(
         'git',
-        () => ({ interactive: interactiveMode }),
+        () => ({
+          interactive: interactiveMode,
+          attribution:
+            typeof context.config.getGitAttributionConfig === 'function'
+              ? context.config.getGitAttributionConfig()
+              : undefined,
+        }),
         isGitRepository(process.cwd()) ? true : false,
       ),
     };

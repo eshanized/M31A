@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="377" viewBox="0 0 920 377">
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="360" viewBox="0 0 920 360">
   <style>
     text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
   </style>
-  <rect width="920" height="377" fill="#000000" />
+  <rect width="920" height="360" fill="#000000" />
   <g transform="translate(10, 10)">
     <text x="0" y="2" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="2" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
@@ -15,43 +15,42 @@
     <text x="0" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="53" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">/home/dev/workspace/M31A</text>
     <text x="0" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="70" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/model</text>
     <text x="0" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="87" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/model</text>
+    <text x="18" y="87" fill="#edf2ee" textLength="279" lengthAdjust="spacingAndGlyphs">qwen/qwen2.5-coder-32b-instruct</text>
     <text x="0" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="104" fill="#edf2ee" textLength="279" lengthAdjust="spacingAndGlyphs">qwen/qwen2.5-coder-32b-instruct</text>
     <text x="0" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="121" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">api keys (4/8)</text>
     <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="138" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">api keys (4/8)</text>
+    <text x="18" y="138" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">NVIDIA NIM</text>
+    <text x="270" y="138" fill="#5ec488" textLength="45" lengthAdjust="spacingAndGlyphs">key </text>
     <text x="0" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="155" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">NVIDIA NIM</text>
+    <text x="18" y="155" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs">Groq</text>
     <text x="270" y="155" fill="#5ec488" textLength="45" lengthAdjust="spacingAndGlyphs">key </text>
     <text x="0" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="172" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs">Groq</text>
-    <text x="270" y="172" fill="#5ec488" textLength="45" lengthAdjust="spacingAndGlyphs">key </text>
+    <text x="18" y="172" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">OpenRouter</text>
+    <text x="261" y="172" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="189" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">OpenRouter</text>
+    <text x="18" y="189" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs">TokenRouter</text>
     <text x="261" y="189" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="206" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs">TokenRouter</text>
+    <text x="18" y="206" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">OrcaRouter</text>
     <text x="261" y="206" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="223" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">OrcaRouter</text>
+    <text x="18" y="223" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs">RapidRouter</text>
     <text x="261" y="223" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
     <text x="0" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="240" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs">RapidRouter</text>
-    <text x="261" y="240" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
+    <text x="18" y="240" fill="#8d9893" textLength="189" lengthAdjust="spacingAndGlyphs">Cloudflare Workers AI</text>
+    <text x="270" y="240" fill="#5ec488" textLength="45" lengthAdjust="spacingAndGlyphs">key </text>
     <text x="0" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="257" fill="#8d9893" textLength="189" lengthAdjust="spacingAndGlyphs">Cloudflare Workers AI</text>
+    <text x="18" y="257" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs"> Local vLLM</text>
     <text x="270" y="257" fill="#5ec488" textLength="45" lengthAdjust="spacingAndGlyphs">key </text>
     <text x="0" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="274" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs"> Local vLLM</text>
-    <text x="270" y="274" fill="#5ec488" textLength="45" lengthAdjust="spacingAndGlyphs">key </text>
     <text x="0" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="308" fill="#383d3b" textLength="297" lengthAdjust="spacingAndGlyphs">─────────────────────────────────</text>
     <text x="0" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="325" fill="#383d3b" textLength="297" lengthAdjust="spacingAndGlyphs">─────────────────────────────────</text>
-    <text x="0" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="342" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">turns: 0</text>
-    <text x="225" y="342" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">Alt+S hide</text>
+    <text x="18" y="325" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">turns: 0</text>
+    <text x="225" y="325" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">Alt+S hide</text>
   </g>
 </svg>

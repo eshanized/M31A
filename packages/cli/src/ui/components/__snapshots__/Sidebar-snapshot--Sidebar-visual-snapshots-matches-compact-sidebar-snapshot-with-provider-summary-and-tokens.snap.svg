@@ -14,8 +14,8 @@
     <text x="18" y="36" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">workspace:</text>
     <text x="153" y="36" fill="#edf2ee" textLength="126" lengthAdjust="spacingAndGlyphs">/home/.../M31A</text>
     <text x="0" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="53" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/mode…</text>
-    <text x="81" y="53" fill="#edf2ee" textLength="198" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-ult…</text>
+    <text x="18" y="53" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">/model:</text>
+    <text x="90" y="53" fill="#edf2ee" textLength="189" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-ul…</text>
     <text x="0" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="70" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">context:</text>
     <text x="153" y="70" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">4.2k / 1m (0%)</text>

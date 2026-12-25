@@ -10,7 +10,7 @@ schema is generated from `packages/cli/src/config/settingsSchema.ts` with
 
 ## How to read this reference
 
-Settings are grouped into 27 top-level keys. A value shown as `default` is the
+Settings are grouped into 28 top-level keys. A value shown as `default` is the
 schema default when omitted. Keys marked "restart" in the schema only take
 effect after restarting M31A. For how scopes merge, see
 [Configuration](/en/guides/configuration).
@@ -70,6 +70,10 @@ Selected keys (the full object contains 36 entries):
 | `hideContextSummary` | `false` | Hide context summary above input. |
 | `sidebar.items` | unset | Ordered sidebar item IDs. |
 | `sidebar.showLabels` | `true` | Show sidebar labels. |
+| `sidebar.showProviderBadge` | `true` | Show provider badge in sidebar header. |
+| `sidebar.showApiKeys` | `true` | Show per-provider API key list. |
+| `sidebar.showSessionStatus` | `true` | Show context summary and todo tray. |
+| `sidebar.showFooter` | `true` | Show sidebar footer (approval, tokens, turns, shortcut). |
 | `sidebar.hideCWD` | `false` | Hide working directory. |
 | `sidebar.hideSandboxStatus` | `false` | Hide sandbox indicator. |
 | `sidebar.hideModelInfo` | `false` | Hide model info. |
@@ -265,6 +269,33 @@ Selected keys:
 | `messageLimits.normalizationHeadRatio` | `0.25` | Head ratio on truncation. |
 | `tools.distillation` / `tools.outputMasking` | `{}` | Tool context controls. |
 
+## Git
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `attribution.enabled` | `true` | Append M31A attribution footers and co-author trailers to qualifying commits. |
+| `attribution.name` | `"M31A"` | Display name used in the generated-by footer and `Co-Authored-By` trailer. |
+| `attribution.email` | `"373349270+m31a-code[bot]@users.noreply.github.com"` | Co-author email used in the `Co-Authored-By` trailer. |
+
+```json
+{
+  "git": {
+    "attribution": {
+      "enabled": true,
+      "name": "M31A",
+      "email": "373349270+m31a-code[bot]@users.noreply.github.com"
+    }
+  }
+}
+```
+
+- **What it does:** Transparently identifies M31A as an AI contributor on Git commits created by M31A using a `🤖 Generated with <name>` footer and, when a valid email is configured, a `Co-Authored-By: <name> <email>` trailer.
+- **When attribution is appended:** Only when M31A authored or materially modified the changes being committed and the user has explicitly requested a commit. Read-only reviews, explanations, investigations, unrelated user changes, and explicit user or repository opt-outs are never attributed. Duplicate M31A trailers are not appended.
+- **How to disable it:** Set `git.attribution.enabled` to `false` in user or trusted workspace settings.
+- **How to customize the identity:** Override `git.attribution.name` and `git.attribution.email`. When unset, `git.attribution.email` defaults to `373349270+m31a-code[bot]@users.noreply.github.com`; setting it to an empty string or an invalid value omits `Co-Authored-By` while keeping the generated-by footer.
+- **GitHub profile attribution:** GitHub only links a `Co-Authored-By` trailer to a GitHub profile when the configured email is verified and associated with that GitHub account. M31A never fabricates an email or reuses its internal shadow checkpoint repository email as a public identity.
+- **Your Git identity is unchanged:** Attribution only adjusts commit messages. It never modifies your Git `user.name`, `user.email`, author/committer identity, signing configuration, hooks, or internal shadow Git checkpoints.
+
 ## Other top-level keys
 
 - `mcpServers` — named MCP server definitions.
@@ -328,6 +359,10 @@ This generated index lists every documented leaf setting, its schema type, defau
 | `ui.hideContextSummary` | `boolean` | `false` | No |
 | `ui.sidebar.items` | `array` | `unset` | No |
 | `ui.sidebar.showLabels` | `boolean` | `true` | No |
+| `ui.sidebar.showProviderBadge` | `boolean` | `true` | No |
+| `ui.sidebar.showApiKeys` | `boolean` | `true` | No |
+| `ui.sidebar.showSessionStatus` | `boolean` | `true` | No |
+| `ui.sidebar.showFooter` | `boolean` | `true` | No |
 | `ui.sidebar.hideCWD` | `boolean` | `false` | No |
 | `ui.sidebar.hideSandboxStatus` | `boolean` | `false` | No |
 | `ui.sidebar.hideModelInfo` | `boolean` | `false` | No |
@@ -500,6 +535,9 @@ This generated index lists every documented leaf setting, its schema type, defau
 | `lsp.maxConcurrentServers` | `number` | `4` | No |
 | `lsp.usePresets` | `boolean` | `true` | No |
 | `lsp.servers` | `object` | `{}` | No |
+| `git.attribution.enabled` | `boolean` | `true` | No |
+| `git.attribution.name` | `string` | `"M31A"` | No |
+| `git.attribution.email` | `string` | `"373349270+m31a-code[bot]@users.noreply.github.com"` | No |
 | `admin.secureModeEnabled` | `boolean` | `false` | No |
 | `admin.mcp.enabled` | `boolean` | `true` | No |
 | `admin.mcp.config` | `object` | `{}` | No |

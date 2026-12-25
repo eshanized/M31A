@@ -1217,6 +1217,7 @@ export async function loadCliConfig(
     topicUpdateNarration:
       settings.general?.topicUpdateNarration ??
       settings.experimental?.topicUpdateNarration,
+    gitAttribution: settings.git?.attribution,
     noBrowser: !!process.env['NO_BROWSER'],
     summarizeToolOutput: settings.model?.summarizeToolOutput,
     disableLoopDetection: settings.model?.disableLoopDetection,

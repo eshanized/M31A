@@ -24,6 +24,8 @@ describe('SettingsSchema', () => {
         'mcp',
         'security',
         'web',
+        'lsp',
+        'git',
         'advanced',
       ];
 
@@ -57,6 +59,8 @@ describe('SettingsSchema', () => {
         'mcp',
         'security',
         'web',
+        'lsp',
+        'git',
         'advanced',
       ];
 
@@ -536,6 +540,26 @@ describe('SettingsSchema', () => {
       expect(lsp.properties.usePresets.default).toBe(true);
       expect(lsp.properties.servers.additionalProperties?.ref).toBe(
         'LspServerConfig',
+      );
+    });
+
+    it('should have git attribution settings in schema', () => {
+      const git = getSettingsSchema().git;
+      expect(git).toBeDefined();
+      expect(git.type).toBe('object');
+      expect(git.showInDialog).toBe(false);
+
+      const attribution = git.properties.attribution;
+      expect(attribution).toBeDefined();
+      expect(attribution.type).toBe('object');
+      expect(attribution.showInDialog).toBe(false);
+      expect(attribution.properties.enabled.type).toBe('boolean');
+      expect(attribution.properties.enabled.default).toBe(true);
+      expect(attribution.properties.name.type).toBe('string');
+      expect(attribution.properties.name.default).toBe('M31A');
+      expect(attribution.properties.email.type).toBe('string');
+      expect(attribution.properties.email.default).toBe(
+        '373349270+m31a-code[bot]@users.noreply.github.com',
       );
     });
   });

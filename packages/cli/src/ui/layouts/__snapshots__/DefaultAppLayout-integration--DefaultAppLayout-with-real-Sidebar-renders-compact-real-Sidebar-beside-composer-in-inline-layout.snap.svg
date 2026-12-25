@@ -18,8 +18,8 @@
     <text x="648" y="70" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">branch:</text>
     <text x="837" y="70" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">master</text>
     <text x="630" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="648" y="87" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/mode…</text>
-    <text x="711" y="87" fill="#edf2ee" textLength="180" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-u…</text>
+    <text x="648" y="87" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">/model:</text>
+    <text x="720" y="87" fill="#edf2ee" textLength="171" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-…</text>
     <text x="0" y="104" fill="#ffffff" textLength="630" lengthAdjust="spacingAndGlyphs">&gt; Type your message...                                                </text>
     <text x="630" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="648" y="104" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">context:</text>
