@@ -118,6 +118,9 @@ export class SlidingWindowRateLimiter {
 
   allow(key: string): boolean {
     const now = this.clock();
+    if (!this.hits.has(key) && this.hits.size >= 1024) {
+      this.prune();
+    }
     const cutoff = now - this.windowMs;
     const timestamps = (this.hits.get(key) ?? []).filter((ts) => ts > cutoff);
     if (timestamps.length >= this.maxRequests) {

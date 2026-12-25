@@ -1390,16 +1390,18 @@ export async function connectAndDiscover(
       updateMCPServerStatus(mcpServerName, MCPServerStatus.DISCONNECTED);
     };
 
-    // Attempt to discover both prompts and tools
-    const prompts = await discoverPrompts(mcpServerName, mcpClient, cliConfig);
-    const tools = await discoverTools(
-      mcpServerName,
-      mcpServerConfig,
-      mcpClient,
-      cliConfig,
-      toolRegistry.messageBus,
-      { timeout: mcpServerConfig.timeout ?? MCP_DEFAULT_TIMEOUT_MSEC },
-    );
+    // Attempt to discover both prompts and tools in parallel
+    const [prompts, tools] = await Promise.all([
+      discoverPrompts(mcpServerName, mcpClient, cliConfig),
+      discoverTools(
+        mcpServerName,
+        mcpServerConfig,
+        mcpClient,
+        cliConfig,
+        toolRegistry.messageBus,
+        { timeout: mcpServerConfig.timeout ?? MCP_DEFAULT_TIMEOUT_MSEC },
+      ),
+    ]);
 
     // If we have neither prompts nor tools, it's a failed discovery
     if (prompts.length === 0 && tools.length === 0) {

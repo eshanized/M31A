@@ -354,7 +354,21 @@ class GrepToolInvocation extends BaseToolInvocation<
    * @param {string} command The command name (e.g., 'git', 'grep').
    * @returns {Promise<boolean>} True if the command is available, false otherwise.
    */
+  private static readonly commandAvailabilityByConfig = new WeakMap<
+    object,
+    Map<string, boolean>
+  >();
+
   private async isCommandAvailable(command: string): Promise<boolean> {
+    let cache = GrepToolInvocation.commandAvailabilityByConfig.get(this.config);
+    if (!cache) {
+      cache = new Map<string, boolean>();
+      GrepToolInvocation.commandAvailabilityByConfig.set(this.config, cache);
+    }
+    const cached = cache.get(command);
+    if (cached !== undefined) {
+      return cached;
+    }
     const checkCommand = process.platform === 'win32' ? 'where' : 'command';
     const checkArgs =
       process.platform === 'win32' ? [command] : ['-v', command];
@@ -387,7 +401,7 @@ class GrepToolInvocation extends BaseToolInvocation<
       }
 
       try {
-        return await new Promise((resolve) => {
+        const available = await new Promise<boolean>((resolve) => {
           const child = spawn(finalCommand, finalArgs, {
             stdio: 'ignore',
             shell: true,
@@ -404,6 +418,8 @@ class GrepToolInvocation extends BaseToolInvocation<
             resolve(false);
           });
         });
+        cache.set(command, available);
+        return available;
       } finally {
         cleanup?.();
       }

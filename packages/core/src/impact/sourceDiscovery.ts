@@ -362,17 +362,18 @@ export class ImpactSourceDiscovery {
       return { allowed: false, reason: 'unreadable' };
     }
 
-    // Check ignore rules against both logical path and resolved symlink target
+    // Check ignore rules against logical path, and resolved symlink target only if different
     if (
       fileDiscoveryService.shouldIgnoreFile(candidateAbsPath, {
         respectGitIgnore: this.settings.respectGitIgnore,
         respectM31aIgnore: this.settings.respectM31aIgnore,
         isSymbolicLink: lstat.isSymbolicLink(),
       }) ||
-      fileDiscoveryService.shouldIgnoreFile(realPath, {
-        respectGitIgnore: this.settings.respectGitIgnore,
-        respectM31aIgnore: this.settings.respectM31aIgnore,
-      })
+      (realPath !== candidateAbsPath &&
+        fileDiscoveryService.shouldIgnoreFile(realPath, {
+          respectGitIgnore: this.settings.respectGitIgnore,
+          respectM31aIgnore: this.settings.respectM31aIgnore,
+        }))
     ) {
       return { allowed: false, reason: 'ignored' };
     }

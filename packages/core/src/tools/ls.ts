@@ -1,5 +1,6 @@
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import path from 'node:path';
+import picomatch from 'picomatch';
 import {
   createUnsupportedCapabilityError,
   getFileSystemCapabilities,
@@ -95,18 +96,28 @@ class LSToolInvocation extends BaseToolInvocation<LSToolParams, ToolResult> {
    * @param patterns Array of glob patterns to check against
    * @returns True if the filename should be ignored
    */
+  private readonly ignoreMatcherCache = new Map<
+    string,
+    (input: string) => boolean
+  >();
+
   private shouldIgnore(filename: string, patterns?: string[]): boolean {
     if (!patterns || patterns.length === 0) {
       return false;
     }
     for (const pattern of patterns) {
-      // Convert glob pattern to RegExp
-      const regexPattern = pattern
-        .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-        .replace(/\*/g, '.*')
-        .replace(/\?/g, '.');
-      const regex = new RegExp(`^${regexPattern}$`);
-      if (regex.test(filename)) {
+      let matcher = this.ignoreMatcherCache.get(pattern);
+      if (!matcher) {
+        matcher = picomatch(pattern, { dot: true, nocase: false });
+        if (this.ignoreMatcherCache.size >= 256) {
+          const oldestKey = this.ignoreMatcherCache.keys().next().value;
+          if (oldestKey !== undefined) {
+            this.ignoreMatcherCache.delete(oldestKey);
+          }
+        }
+        this.ignoreMatcherCache.set(pattern, matcher);
+      }
+      if (matcher(filename)) {
         return true;
       }
     }

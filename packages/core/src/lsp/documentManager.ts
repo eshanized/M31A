@@ -191,7 +191,7 @@ export class LspDocumentManager {
         return state;
       }
 
-      if (existing.sha256 === currentHash && existing.text === currentText) {
+      if (existing.sha256 === currentHash) {
         return existing;
       }
 

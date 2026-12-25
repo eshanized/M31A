@@ -273,22 +273,37 @@ class GlobToolInvocation extends BaseToolInvocation<
       }
 
       const resolvedPathMap = new Map<GlobPath, string>();
-      const relativePaths: string[] = [];
-      for (const p of allEntries) {
-        let realFullPath = p.fullpath();
-        const entryCaps = getFileSystemCapabilities(fsService, realFullPath);
-        if (
-          entryCaps.realpath &&
-          typeof fsService.resolveRealPath === 'function'
-        ) {
-          try {
-            realFullPath = await fsService.resolveRealPath(realFullPath);
-          } catch {
-            // Ignore and use raw fullpath
-          }
-        }
-        resolvedPathMap.set(p, realFullPath);
-        relativePaths.push(path.relative(realTargetDir, realFullPath));
+      const relativePaths: string[] = Array.from(
+        { length: allEntries.length },
+        () => '',
+      );
+      const RESOLVE_BATCH_SIZE = 32;
+      for (let i = 0; i < allEntries.length; i += RESOLVE_BATCH_SIZE) {
+        const batch = allEntries.slice(i, i + RESOLVE_BATCH_SIZE);
+        await Promise.all(
+          batch.map(async (p, offset) => {
+            let realFullPath = p.fullpath();
+            const entryCaps = getFileSystemCapabilities(
+              fsService,
+              realFullPath,
+            );
+            if (
+              entryCaps.realpath &&
+              typeof fsService.resolveRealPath === 'function'
+            ) {
+              try {
+                realFullPath = await fsService.resolveRealPath(realFullPath);
+              } catch {
+                // Ignore and use raw fullpath
+              }
+            }
+            resolvedPathMap.set(p, realFullPath);
+            relativePaths[i + offset] = path.relative(
+              realTargetDir,
+              realFullPath,
+            );
+          }),
+        );
       }
 
       const { filteredPaths, ignoredCount } =

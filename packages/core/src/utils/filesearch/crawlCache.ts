@@ -42,10 +42,25 @@ export const read = (key: string): string[] | undefined => {
   return entry.results;
 };
 
+const MAX_CRAWL_CACHE_ENTRIES = 32;
+
 /**
  * Writes data to the in-memory cache with an expiration timestamp.
  */
 export const write = (key: string, results: string[], ttlMs: number): void => {
+  const now = Date.now();
+  if (crawlCache.size >= MAX_CRAWL_CACHE_ENTRIES && !crawlCache.has(key)) {
+    for (const [k, entry] of crawlCache.entries()) {
+      if (now >= entry.expiresAt) {
+        crawlCache.delete(k);
+      }
+    }
+    while (crawlCache.size >= MAX_CRAWL_CACHE_ENTRIES) {
+      const oldestKey = crawlCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      crawlCache.delete(oldestKey);
+    }
+  }
   crawlCache.set(key, {
     results,
     expiresAt: Date.now() + ttlMs,

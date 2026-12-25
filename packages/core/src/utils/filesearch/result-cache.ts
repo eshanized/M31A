@@ -24,10 +24,17 @@ export class ResultCache {
 
     // If a user first searches for "foo", and then for "foobar",
     // start from the cached results of "foo" instead of scanning all files.
+    // Skip prefix narrowing for wildcard queries that use picomatch semantics.
     let bestBaseQuery = '';
-    for (const key of this.cache.keys()) {
-      if (query.startsWith(key) && key.length > bestBaseQuery.length) {
-        bestBaseQuery = key;
+    if (!query.includes('*')) {
+      for (const key of this.cache.keys()) {
+        if (
+          !key.includes('*') &&
+          query.startsWith(key) &&
+          key.length > bestBaseQuery.length
+        ) {
+          bestBaseQuery = key;
+        }
       }
     }
 
@@ -43,7 +50,15 @@ export class ResultCache {
    * @param query The search query pattern.
    * @param results The matching file paths to cache.
    */
+  private static readonly MAX_ENTRIES = 256;
+
   set(query: string, results: string[]): void {
+    if (this.cache.size >= ResultCache.MAX_ENTRIES && !this.cache.has(query)) {
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.cache.delete(oldestKey);
+      }
+    }
     this.cache.set(query, results);
   }
 }

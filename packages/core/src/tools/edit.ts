@@ -1621,11 +1621,12 @@ async function calculateFuzzyReplacement(
   const N = searchLines.length;
   const candidates: Array<{ index: number; score: number }> = [];
   const searchBlock = searchLines.join('\n');
+  const strippedSearchBlock = stripWhitespace(searchBlock);
+  const trimmedSourceLines = sourceLines.map((l) => l.trimEnd());
 
   // Sliding window
   for (let i = 0; i <= sourceLines.length - N; i++) {
-    const windowLines = sourceLines.slice(i, i + N);
-    const windowText = windowLines.map((l) => l.trimEnd()).join('\n'); // Normalized join for comparison
+    const windowText = trimmedSourceLines.slice(i, i + N).join('\n'); // Normalized join for comparison
 
     // Length Heuristic Optimization
     const lengthDiff = Math.abs(windowText.length - searchBlock.length);
@@ -1640,7 +1641,7 @@ async function calculateFuzzyReplacement(
     const d_raw = levenshtein.get(windowText, searchBlock);
     const d_norm = levenshtein.get(
       stripWhitespace(windowText),
-      stripWhitespace(searchBlock),
+      strippedSearchBlock,
     );
 
     const weightedDist = d_norm + (d_raw - d_norm) * WHITESPACE_PENALTY_FACTOR;
