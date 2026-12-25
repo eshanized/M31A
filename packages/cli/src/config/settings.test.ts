@@ -5390,7 +5390,7 @@ describe('LoadedSettings Isolation and Serializability', () => {
       expect(defaults.git?.attribution).toEqual({
         enabled: true,
         name: 'M31A',
-        email: 'm31a@tonmoyinfrastructure.org',
+        email: '373349270+m31a-code[bot]@users.noreply.github.com',
       });
     });
 

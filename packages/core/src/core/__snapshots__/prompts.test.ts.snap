@@ -2729,7 +2729,7 @@ Operate using a **Research -> Strategy -> Execution** lifecycle. For the Executi
   - Respect explicit user instructions and repository instructions that prohibit AI attribution, even when attribution is enabled in settings.
   - When attribution applies, preserve the commit subject, meaningful commit body, and any existing unrelated trailers, and append:
     - \`🤖 Generated with M31A\`
-  - Include the trailer \`Co-Authored-By: M31A <m31a@tonmoyinfrastructure.org>\` in the commit's final trailer paragraph (separated from the \`🤖 Generated with M31A\` line by a blank line so Git's trailer parser preserves all trailers).
+  - Include the trailer \`Co-Authored-By: M31A <373349270+m31a-code[bot]@users.noreply.github.com>\` in the commit's final trailer paragraph (separated from the \`🤖 Generated with M31A\` line by a blank line so Git's trailer parser preserves all trailers).
   - Never append duplicate \`🤖 Generated with M31A\` footers or duplicate \`Co-Authored-By\` trailers for M31A.
   - Never modify global or repository Git \`user.name\`, \`user.email\`, author/committer identity, signing configuration, or hooks to apply attribution."
 `;

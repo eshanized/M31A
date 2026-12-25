@@ -257,7 +257,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | --- | --- | --- |
 | `attribution.enabled` | `true` | যোগ্য কমিটে M31A অ্যাট্রিবিউশন ফুটার এবং কো-অথর ট্রেইলার যুক্ত করে। |
 | `attribution.name` | `"M31A"` | জেনারেটেড-বাই ফুটার এবং `Co-Authored-By` ট্রেইলারে ব্যবহৃত ডিসপ্লে নাম। |
-| `attribution.email` | `"m31a@tonmoyinfrastructure.org"` | `Co-Authored-By` ট্রেইলারে ব্যবহৃত কো-অথর ইমেইল। |
+| `attribution.email` | `"373349270+m31a-code[bot]@users.noreply.github.com"` | `Co-Authored-By` ট্রেইলারে ব্যবহৃত কো-অথর ইমেইল। |
 
 ```json
 {
@@ -265,7 +265,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
     "attribution": {
       "enabled": true,
       "name": "M31A",
-      "email": "m31a@tonmoyinfrastructure.org"
+      "email": "373349270+m31a-code[bot]@users.noreply.github.com"
     }
   }
 }
@@ -274,7 +274,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 - **এটি কী করে:** M31A-র তৈরি Git কমিটে `🤖 Generated with <name>` ফুটার এবং বৈধ ইমেইল কনফিগার করা থাকলে `Co-Authored-By: <name> <email>` ট্রেইলারের মাধ্যমে স্বচ্ছভাবে M31A-কে AI অবদানকারী হিসেবে চিহ্নিত করে।
 - **কখন অ্যাট্রিবিউশন যুক্ত হয়:** শুধু যখন M31A কমিট করা পরিবর্তনগুলো লিখেছে বা গুরুত্বপূর্ণভাবে পরিবর্তন করেছে এবং ব্যবহারকারী স্পষ্টভাবে কমিট করতে বলেছেন। শুধু রিভিউ, ব্যাখ্যা, তদন্ত, অসম্পর্কিত ব্যবহারকারীর পরিবর্তন, বা ব্যবহারকারী/রিপোজিটরি পর্যায়ের অপ্ট-আউটের ক্ষেত্রে অ্যাট্রিবিউশন যুক্ত হয় না। ডুপ্লিকেট M31A ট্রেইলার যোগ করা হয় না।
 - **কীভাবে বন্ধ করবেন:** ইউজার বা ট্রাস্টেড ওয়ার্কস্পেস সেটিংসে `git.attribution.enabled` এর মান `false` সেট করুন।
-- **কীভাবে আইডেন্টিটি কাস্টমাইজ করবেন:** `git.attribution.name` এবং `git.attribution.email` ওভাররাইড করুন। আনসেট থাকলে ডিফল্ট ইমেইল `m31a@tonmoyinfrastructure.org` ব্যবহৃত হয়; ফাঁকা বা অবৈধ ইমেইল দিলে জেনারেটেড-বাই ফুটার থাকে কিন্তু `Co-Authored-By` বাদ দেওয়া হয়।
+- **কীভাবে আইডেন্টিটি কাস্টমাইজ করবেন:** `git.attribution.name` এবং `git.attribution.email` ওভাররাইড করুন। আনসেট থাকলে ডিফল্ট ইমেইল `373349270+m31a-code[bot]@users.noreply.github.com` ব্যবহৃত হয়; ফাঁকা বা অবৈধ ইমেইল দিলে জেনারেটেড-বাই ফুটার থাকে কিন্তু `Co-Authored-By` বাদ দেওয়া হয়।
 - **GitHub প্রোফাইল অ্যাট্রিবিউশন:** GitHub শুধু তখনই `Co-Authored-By` ট্রেইলারকে কোনো GitHub প্রোফাইলের সাথে যুক্ত করে যখন কনফিগার করা ইমেইলটি সেই GitHub অ্যাকাউন্টের সাথে যাচাইকৃত ও সংযুক্ত থাকে। M31A কখনো ইমেইল তৈরি করে না বা অভ্যন্তরীণ শ্যাডো চেকপয়েন্ট রিপোজিটরির ইমেইল পাবলিক পরিচয় হিসেবে পুনর্ব্যবহার করে না।
 - **আপনার Git পরিচয় অপরিবর্তিত থাকে:** অ্যাট্রিবিউশন শুধু কমিট মেসেজ পরিবর্তন করে। এটি কখনো আপনার Git `user.name`, `user.email`, author/committer পরিচয়, সাইনিং কনফিগারেশন, হুক, বা শ্যাডো Git চেকপয়েন্ট পরিবর্তন করে না।
 
@@ -515,7 +515,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `lsp.servers` | `object` | `{}` | না |
 | `git.attribution.enabled` | `boolean` | `true` | না |
 | `git.attribution.name` | `string` | `"M31A"` | না |
-| `git.attribution.email` | `string` | `"m31a@tonmoyinfrastructure.org"` | না |
+| `git.attribution.email` | `string` | `"373349270+m31a-code[bot]@users.noreply.github.com"` | না |
 | `admin.secureModeEnabled` | `boolean` | `false` | না |
 | `admin.mcp.enabled` | `boolean` | `true` | না |
 | `admin.mcp.config` | `object` | `{}` | না |

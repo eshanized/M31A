@@ -257,7 +257,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | --- | --- | --- |
 | `attribution.enabled` | `true` | योग्य कमिट्स पर M31A एट्रिब्यूशन फुटर और को-ऑथर ट्रेलर जोड़ता है। |
 | `attribution.name` | `"M31A"` | जनरेटेड-बाय फुटर और `Co-Authored-By` ट्रेलर में उपयोग किया जाने वाला डिस्प्ले नाम। |
-| `attribution.email` | `"m31a@tonmoyinfrastructure.org"` | `Co-Authored-By` ट्रेलर में उपयोग किया जाने वाला को-ऑथर ईमेल। |
+| `attribution.email` | `"373349270+m31a-code[bot]@users.noreply.github.com"` | `Co-Authored-By` ट्रेलर में उपयोग किया जाने वाला को-ऑथर ईमेल। |
 
 ```json
 {
@@ -265,7 +265,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
     "attribution": {
       "enabled": true,
       "name": "M31A",
-      "email": "m31a@tonmoyinfrastructure.org"
+      "email": "373349270+m31a-code[bot]@users.noreply.github.com"
     }
   }
 }
@@ -274,7 +274,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 - **यह क्या करता है:** M31A द्वारा बनाए गए Git कमिट्स में `🤖 Generated with <name>` फुटर और वैध ईमेल कॉन्फ़िगर होने पर `Co-Authored-By: <name> <email>` ट्रेलर जोड़कर पारदर्शी रूप से M31A की पहचान AI योगदानकर्ता के रूप में करता है।
 - **एट्रिब्यूशन कब जोड़ा जाता है:** केवल तब जब M31A ने कमिट किए जाने वाले बदलाव लिखे हों या उन्हें महत्वपूर्ण रूप से संशोधित किया हो और उपयोगकर्ता ने स्पष्ट रूप से कमिट का अनुरोध किया हो। केवल रिव्यू, व्याख्या, जांच, असंबद्ध उपयोगकर्ता बदलाव, या उपयोगकर्ता/रिपॉज़िटरी स्तर के ऑप्ट-आउट पर एट्रिब्यूशन नहीं जोड़ा जाता। डुप्लीकेट M31A ट्रेलर नहीं जोड़े जाते।
 - **इसे कैसे बंद करें:** यूज़र या ट्रस्टेड वर्कस्पेस सेटिंग्स में `git.attribution.enabled` को `false` सेट करें।
-- **आइडेंटिटी कैसे कस्टमाइज़ करें:** `git.attribution.name` और `git.attribution.email` को ओवरराइड करें। अनसेट होने पर डिफ़ॉल्ट `m31a@tonmoyinfrastructure.org` उपयोग होता है; खाली या अमान्य मान देने पर जनरेटेड-बाय फुटर रहता है और `Co-Authored-By` छोड़ दिया जाता है।
+- **आइडेंटिटी कैसे कस्टमाइज़ करें:** `git.attribution.name` और `git.attribution.email` को ओवरराइड करें। अनसेट होने पर डिफ़ॉल्ट `373349270+m31a-code[bot]@users.noreply.github.com` उपयोग होता है; खाली या अमान्य मान देने पर जनरेटेड-बाय फुटर रहता है और `Co-Authored-By` छोड़ दिया जाता है।
 - **GitHub प्रोफाइल एट्रिब्यूशन:** GitHub केवल तभी `Co-Authored-By` ट्रेलर को किसी GitHub प्रोफाइल से जोड़ता है जब कॉन्फ़िगर किया गया ईमेल उस GitHub खाते से सत्यापित और संबद्ध हो। M31A कभी कोई ईमेल गढ़ता नहीं है और न ही अपने आंतरिक शैडो चेकपॉइंट रिपॉज़िटरी ईमेल का सार्वजनिक पहचान के रूप में पुनः उपयोग करता है।
 - **आपकी Git पहचान अपरिवर्तित रहती है:** एट्रिब्यूशन केवल कमिट मैसेज को अपडेट करता है। यह कभी आपकी Git `user.name`, `user.email`, author/committer पहचान, साइनिंग कॉन्फ़िगरेशन, हुक्स, या आंतरिक शैडो Git चेकपॉइंट्स को नहीं बदलता।
 
@@ -515,7 +515,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `lsp.servers` | `object` | `{}` | नहीं |
 | `git.attribution.enabled` | `boolean` | `true` | नहीं |
 | `git.attribution.name` | `string` | `"M31A"` | नहीं |
-| `git.attribution.email` | `string` | `"m31a@tonmoyinfrastructure.org"` | नहीं |
+| `git.attribution.email` | `string` | `"373349270+m31a-code[bot]@users.noreply.github.com"` | नहीं |
 | `admin.secureModeEnabled` | `boolean` | `false` | नहीं |
 | `admin.mcp.enabled` | `boolean` | `true` | नहीं |
 | `admin.mcp.config` | `object` | `{}` | नहीं |

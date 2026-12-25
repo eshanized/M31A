@@ -271,7 +271,7 @@ Selected keys:
 | --- | --- | --- |
 | `attribution.enabled` | `true` | Append M31A attribution footers and co-author trailers to qualifying commits. |
 | `attribution.name` | `"M31A"` | Display name used in the generated-by footer and `Co-Authored-By` trailer. |
-| `attribution.email` | `"m31a@tonmoyinfrastructure.org"` | Co-author email used in the `Co-Authored-By` trailer. |
+| `attribution.email` | `"373349270+m31a-code[bot]@users.noreply.github.com"` | Co-author email used in the `Co-Authored-By` trailer. |
 
 ```json
 {
@@ -279,7 +279,7 @@ Selected keys:
     "attribution": {
       "enabled": true,
       "name": "M31A",
-      "email": "m31a@tonmoyinfrastructure.org"
+      "email": "373349270+m31a-code[bot]@users.noreply.github.com"
     }
   }
 }
@@ -288,7 +288,7 @@ Selected keys:
 - **What it does:** Transparently identifies M31A as an AI contributor on Git commits created by M31A using a `🤖 Generated with <name>` footer and, when a valid email is configured, a `Co-Authored-By: <name> <email>` trailer.
 - **When attribution is appended:** Only when M31A authored or materially modified the changes being committed and the user has explicitly requested a commit. Read-only reviews, explanations, investigations, unrelated user changes, and explicit user or repository opt-outs are never attributed. Duplicate M31A trailers are not appended.
 - **How to disable it:** Set `git.attribution.enabled` to `false` in user or trusted workspace settings.
-- **How to customize the identity:** Override `git.attribution.name` and `git.attribution.email`. When unset, `git.attribution.email` defaults to `m31a@tonmoyinfrastructure.org`; setting it to an empty string or an invalid value omits `Co-Authored-By` while keeping the generated-by footer.
+- **How to customize the identity:** Override `git.attribution.name` and `git.attribution.email`. When unset, `git.attribution.email` defaults to `373349270+m31a-code[bot]@users.noreply.github.com`; setting it to an empty string or an invalid value omits `Co-Authored-By` while keeping the generated-by footer.
 - **GitHub profile attribution:** GitHub only links a `Co-Authored-By` trailer to a GitHub profile when the configured email is verified and associated with that GitHub account. M31A never fabricates an email or reuses its internal shadow checkpoint repository email as a public identity.
 - **Your Git identity is unchanged:** Attribution only adjusts commit messages. It never modifies your Git `user.name`, `user.email`, author/committer identity, signing configuration, hooks, or internal shadow Git checkpoints.
 
@@ -529,7 +529,7 @@ This generated index lists every documented leaf setting, its schema type, defau
 | `lsp.servers` | `object` | `{}` | No |
 | `git.attribution.enabled` | `boolean` | `true` | No |
 | `git.attribution.name` | `string` | `"M31A"` | No |
-| `git.attribution.email` | `string` | `"m31a@tonmoyinfrastructure.org"` | No |
+| `git.attribution.email` | `string` | `"373349270+m31a-code[bot]@users.noreply.github.com"` | No |
 | `admin.secureModeEnabled` | `boolean` | `false` | No |
 | `admin.mcp.enabled` | `boolean` | `true` | No |
 | `admin.mcp.config` | `object` | `{}` | No |

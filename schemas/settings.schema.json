@@ -2676,9 +2676,9 @@
             },
             "email": {
               "title": "Co-Author Email",
-              "description": "Email address used in the Co-Authored-By trailer. Defaults to m31a@tonmoyinfrastructure.org. When set to an empty string or an invalid value, the generated-by footer is kept and the Co-Authored-By trailer is omitted. For linked GitHub profile attribution, this email must be associated with a GitHub account.",
-              "markdownDescription": "Email address used in the Co-Authored-By trailer. Defaults to m31a@tonmoyinfrastructure.org. When set to an empty string or an invalid value, the generated-by footer is kept and the Co-Authored-By trailer is omitted. For linked GitHub profile attribution, this email must be associated with a GitHub account.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `m31a@tonmoyinfrastructure.org`",
-              "default": "m31a@tonmoyinfrastructure.org",
+              "description": "Email address used in the Co-Authored-By trailer. Defaults to 373349270+m31a-code[bot]@users.noreply.github.com. When set to an empty string or an invalid value, the generated-by footer is kept and the Co-Authored-By trailer is omitted. For linked GitHub profile attribution, this email must be associated with a GitHub account.",
+              "markdownDescription": "Email address used in the Co-Authored-By trailer. Defaults to 373349270+m31a-code[bot]@users.noreply.github.com. When set to an empty string or an invalid value, the generated-by footer is kept and the Co-Authored-By trailer is omitted. For linked GitHub profile attribution, this email must be associated with a GitHub account.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `373349270+m31a-code[bot]@users.noreply.github.com`",
+              "default": "373349270+m31a-code[bot]@users.noreply.github.com",
               "type": "string"
             }
           },

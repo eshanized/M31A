@@ -9,7 +9,8 @@
 
 export const DEFAULT_GIT_ATTRIBUTION_ENABLED = true;
 export const DEFAULT_GIT_ATTRIBUTION_NAME = 'M31A';
-export const DEFAULT_GIT_ATTRIBUTION_EMAIL = 'm31a@tonmoyinfrastructure.org';
+export const DEFAULT_GIT_ATTRIBUTION_EMAIL =
+  '373349270+m31a-code[bot]@users.noreply.github.com';
 
 export interface GitAttributionConfigInput {
   enabled?: boolean;

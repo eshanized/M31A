@@ -559,7 +559,7 @@ describe('SettingsSchema', () => {
       expect(attribution.properties.name.default).toBe('M31A');
       expect(attribution.properties.email.type).toBe('string');
       expect(attribution.properties.email.default).toBe(
-        'm31a@tonmoyinfrastructure.org',
+        '373349270+m31a-code[bot]@users.noreply.github.com',
       );
     });
   });

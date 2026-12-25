@@ -981,7 +981,7 @@ describe('PromptProvider', () => {
       expect(prompt).toContain('# Git Repository');
       expect(prompt).toContain('🤖 Generated with M31A');
       expect(prompt).toContain(
-        'Co-Authored-By: M31A <m31a@tonmoyinfrastructure.org>',
+        'Co-Authored-By: M31A <373349270+m31a-code[bot]@users.noreply.github.com>',
       );
       expect(prompt).not.toContain('m31a@users.noreply.github.com');
     });

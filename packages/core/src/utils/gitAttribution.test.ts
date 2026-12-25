@@ -25,6 +25,7 @@ describe('gitAttribution', () => {
       'bot@example.com',
       'm31a-bot@users.noreply.github.com',
       '12345+m31a@users.noreply.github.com',
+      '373349270+m31a-code[bot]@users.noreply.github.com',
       '  dev+ai@sub.domain.org  ',
     ])('accepts valid email %j', (email) => {
       expect(isValidGitEmail(email)).toBe(true);
@@ -57,7 +58,9 @@ describe('gitAttribution', () => {
       });
       expect(config.enabled).toBe(true);
       expect(config.name).toBe('M31A');
-      expect(config.email).toBe('m31a@tonmoyinfrastructure.org');
+      expect(config.email).toBe(
+        '373349270+m31a-code[bot]@users.noreply.github.com',
+      );
       expect(config.email).not.toBe(SHADOW_REPO_AUTHOR_EMAIL);
     });
 
@@ -242,7 +245,7 @@ describe('gitAttribution', () => {
       const policy = renderGitAttributionPolicy({ enabled: true });
       expect(policy).toContain('🤖 Generated with M31A');
       expect(policy).toContain(
-        'Co-Authored-By: M31A <m31a@tonmoyinfrastructure.org>',
+        'Co-Authored-By: M31A <373349270+m31a-code[bot]@users.noreply.github.com>',
       );
       expect(policy).not.toContain(SHADOW_REPO_AUTHOR_EMAIL);
     });
