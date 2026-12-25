@@ -272,12 +272,22 @@ function VirtualizedList<T>(
       scrollTop: number,
       offsets: number[],
     ): { index: number; offset: number } => {
-      const index = findLastIndex(offsets, (offset) => offset <= scrollTop);
-      if (index === -1) {
+      if (offsets.length === 0 || offsets[0] > scrollTop) {
         return { index: 0, offset: 0 };
       }
+      // Binary search for largest index with offsets[index] <= scrollTop.
+      let lo = 0;
+      let hi = offsets.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (offsets[mid] <= scrollTop) {
+          lo = mid;
+        } else {
+          hi = mid - 1;
+        }
+      }
 
-      return { index, offset: scrollTop - offsets[index] };
+      return { index: lo, offset: scrollTop - offsets[lo] };
     },
     [],
   );

@@ -1,4 +1,10 @@
-import { createContext, useCallback, useContext, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
 import { SettingScope } from '../../config/settings.js';
 import { useSettingsStore } from './SettingsContext.js';
 
@@ -32,12 +38,15 @@ export const VimModeProvider = ({
     return newValue;
   }, [vimEnabled, setSetting]);
 
-  const value = {
-    vimEnabled,
-    vimMode,
-    toggleVimEnabled,
-    setVimMode,
-  };
+  const value = useMemo(
+    () => ({
+      vimEnabled,
+      vimMode,
+      toggleVimEnabled,
+      setVimMode,
+    }),
+    [vimEnabled, vimMode, toggleVimEnabled, setVimMode],
+  );
 
   return (
     <VimModeContext.Provider value={value}>{children}</VimModeContext.Provider>

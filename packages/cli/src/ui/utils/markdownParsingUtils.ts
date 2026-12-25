@@ -124,7 +124,7 @@ export const parseMarkdownToANSI = (
   // See issue #25656.
   const text = convertLatexPreservingSpans(rawText);
   // Early return for plain text without markdown or URLs
-  if (!/[*_~`<[https?:]/.test(text)) {
+  if (!/[*_~`<[]|https?:/.test(text)) {
     return ansiColorize(text, baseColor);
   }
 

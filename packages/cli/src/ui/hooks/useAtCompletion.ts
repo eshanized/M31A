@@ -390,6 +390,8 @@ export function useAtCompletion(props: UseAtCompletionProps): void {
             searcher.initialize().then(() => {
               if (initEpoch.current === currentEpoch) {
                 fileSearchMap.current.set(dir, searcher);
+              } else {
+                void searcher.close?.();
               }
             }),
           );

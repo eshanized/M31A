@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   type Config,
   type MCPServerConfig,
@@ -249,105 +249,148 @@ export function useMcpStatus(config: Config) {
     };
   }, [config, manager, serverNameKey, revision, settings]);
 
-  const managerBlocked = manager?.getBlockedMcpServers() ?? [];
-  const blockedNames = new Set(
-    managerBlocked.map((server) => server.toLowerCase()),
-  );
-  const adminMcp = settings.merged.admin?.mcp;
-  const adminAllowlist = adminMcp?.config;
-  const hasAdminAllowlist = Boolean(
-    adminAllowlist && Object.keys(adminAllowlist).length > 0,
-  );
-  // Use the same consolidated allow/exclude policy view as the configuration
-  // loader and MCP manager (allowlists intersect across scopes).
-  const allowedNames = loadedSettings.getConsolidatedAllowedMcpServers();
-  const excludedNames = loadedSettings.getConsolidatedExcludedMcpServers();
-  const normalized = (value: string) => value.toLowerCase().trim();
-  const isListed = (list: string[] | undefined, name: string) =>
-    Boolean(list?.some((entry) => normalized(entry) === normalized(name)));
-
-  const servers: McpServerSidebarStatus[] = serverNames.map((name) => {
-    const server = serverConfigs[name];
-    const scope = resolveMcpServerScope(name, server, settings);
-    const enabledState = enablement[name] ?? {
-      enabled: true,
-      isSessionDisabled: false,
-    };
-    const tools = (config.toolRegistry?.getAllTools() ?? []).filter(
-      (tool) => tool instanceof DiscoveredMCPTool && tool.serverName === name,
+  const { servers, connectedCount, issueCount } = useMemo(() => {
+    const managerBlocked = manager?.getBlockedMcpServers() ?? [];
+    const blockedNames = new Set(
+      managerBlocked.map((server) => server.toLowerCase()),
     );
-    const prompts = config
-      .getPromptRegistry()
-      .getAllPrompts()
-      .filter((prompt) => 'serverName' in prompt && prompt.serverName === name);
-    const resources =
-      manager
-        ?.getAllResources()
-        .filter((resource) => resource.serverName === name) ?? [];
-    const connection = getMCPServerStatus(name);
+    const adminMcp = settings.merged.admin?.mcp;
+    const adminAllowlist = adminMcp?.config;
+    const hasAdminAllowlist = Boolean(
+      adminAllowlist && Object.keys(adminAllowlist).length > 0,
+    );
+    // Use the same consolidated allow/exclude policy view as the configuration
+    // loader and MCP manager (allowlists intersect across scopes).
+    const allowedNames = loadedSettings.getConsolidatedAllowedMcpServers();
+    const excludedNames = loadedSettings.getConsolidatedExcludedMcpServers();
+    const normalized = (value: string) => value.toLowerCase().trim();
+    const allowedSet = allowedNames
+      ? new Set(allowedNames.map(normalized))
+      : null;
+    const excludedSet = excludedNames
+      ? new Set(excludedNames.map(normalized))
+      : null;
 
-    let policyReason: string | undefined;
-    if (blockedNames.has(normalized(name))) {
-      policyReason = 'Blocked by MCP allowlist or policy';
-    } else if (adminMcp?.enabled === false) {
-      policyReason = 'MCP is disabled by administrator policy';
-    } else if (
-      hasAdminAllowlist &&
-      !Object.prototype.hasOwnProperty.call(adminAllowlist, name) &&
-      Object.prototype.hasOwnProperty.call(
-        settings.merged.mcpServers ?? {},
-        name,
-      )
-    ) {
-      policyReason = 'Excluded by administrator MCP allowlist';
-    } else if (
-      allowedNames &&
-      allowedNames.length > 0 &&
-      !isListed(allowedNames, name)
-    ) {
-      policyReason = 'Not included in mcp.allowed';
-    } else if (isListed(excludedNames, name)) {
-      policyReason = 'Included in mcp.excluded';
+    // Single-pass counts per server instead of O(servers * registries) filtering.
+    const toolCounts = new Map<string, number>();
+    const promptCounts = new Map<string, number>();
+    const resourceCounts = new Map<string, number>();
+    if (serverNames.length > 0) {
+      for (const tool of config.toolRegistry?.getAllTools() ?? []) {
+        if (tool instanceof DiscoveredMCPTool) {
+          toolCounts.set(
+            tool.serverName,
+            (toolCounts.get(tool.serverName) ?? 0) + 1,
+          );
+        }
+      }
+      for (const prompt of config.getPromptRegistry?.()?.getAllPrompts() ??
+        []) {
+        if ('serverName' in prompt && typeof prompt.serverName === 'string') {
+          promptCounts.set(
+            prompt.serverName,
+            (promptCounts.get(prompt.serverName) ?? 0) + 1,
+          );
+        }
+      }
+      for (const resource of manager?.getAllResources() ?? []) {
+        resourceCounts.set(
+          resource.serverName,
+          (resourceCounts.get(resource.serverName) ?? 0) + 1,
+        );
+      }
     }
-    const policyBlocked = Boolean(policyReason);
 
+    const builtServers: McpServerSidebarStatus[] = serverNames.map((name) => {
+      const server = serverConfigs[name];
+      const scope = resolveMcpServerScope(name, server, settings);
+      const enabledState = enablement[name] ?? {
+        enabled: true,
+        isSessionDisabled: false,
+      };
+      const connection = getMCPServerStatus(name);
+      const normName = normalized(name);
+
+      let policyReason: string | undefined;
+      if (blockedNames.has(normName)) {
+        policyReason = 'Blocked by MCP allowlist or policy';
+      } else if (adminMcp?.enabled === false) {
+        policyReason = 'MCP is disabled by administrator policy';
+      } else if (
+        hasAdminAllowlist &&
+        !Object.prototype.hasOwnProperty.call(adminAllowlist, name) &&
+        Object.prototype.hasOwnProperty.call(
+          settings.merged.mcpServers ?? {},
+          name,
+        )
+      ) {
+        policyReason = 'Excluded by administrator MCP allowlist';
+      } else if (
+        allowedSet &&
+        allowedSet.size > 0 &&
+        !allowedSet.has(normName)
+      ) {
+        policyReason = 'Not included in mcp.allowed';
+      } else if (excludedSet && excludedSet.has(normName)) {
+        policyReason = 'Included in mcp.excluded';
+      }
+      const policyBlocked = Boolean(policyReason);
+
+      return {
+        name,
+        scope: scope.scope,
+        overriddenScopes: scope.overriddenScopes,
+        connection,
+        enabled: enabledState.enabled,
+        sessionDisabled: enabledState.isSessionDisabled,
+        policyBlocked,
+        policyReason,
+        auth:
+          auth[name] ??
+          (server.oauth?.enabled || mcpServerRequiresOAuth.has(name)
+            ? 'unknown'
+            : 'not-applicable'),
+        toolCount: toolCounts.get(name) ?? 0,
+        promptCount: promptCounts.get(name) ?? 0,
+        resourceCount: resourceCounts.get(name) ?? 0,
+        invocationCount: manager?.getToolInvocationCount(name) ?? 0,
+        error: manager?.getLastError(name),
+      };
+    });
+
+    const connected = builtServers.filter(
+      (server) =>
+        !server.policyBlocked &&
+        server.enabled &&
+        server.connection === MCPServerStatus.CONNECTED,
+    ).length;
+    const issues = builtServers.filter(
+      (server) =>
+        server.policyBlocked ||
+        !server.enabled ||
+        server.connection === MCPServerStatus.DISCONNECTED ||
+        Boolean(server.error) ||
+        server.auth === 'unauthenticated' ||
+        server.auth === 'expired',
+    ).length;
     return {
-      name,
-      scope: scope.scope,
-      overriddenScopes: scope.overriddenScopes,
-      connection,
-      enabled: enabledState.enabled,
-      sessionDisabled: enabledState.isSessionDisabled,
-      policyBlocked,
-      policyReason,
-      auth:
-        auth[name] ??
-        (server.oauth?.enabled || mcpServerRequiresOAuth.has(name)
-          ? 'unknown'
-          : 'not-applicable'),
-      toolCount: tools.length,
-      promptCount: prompts.length,
-      resourceCount: resources.length,
-      invocationCount: manager?.getToolInvocationCount(name) ?? 0,
-      error: manager?.getLastError(name),
+      servers: builtServers,
+      connectedCount: connected,
+      issueCount: issues,
     };
-  });
-
-  const connectedCount = servers.filter(
-    (server) =>
-      !server.policyBlocked &&
-      server.enabled &&
-      server.connection === MCPServerStatus.CONNECTED,
-  ).length;
-  const issueCount = servers.filter(
-    (server) =>
-      server.policyBlocked ||
-      !server.enabled ||
-      server.connection === MCPServerStatus.DISCONNECTED ||
-      Boolean(server.error) ||
-      server.auth === 'unauthenticated' ||
-      server.auth === 'expired',
-  ).length;
+    // revision triggers recomputation when registries mutate in place
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    config,
+    manager,
+    settings,
+    loadedSettings,
+    serverNames,
+    serverConfigs,
+    enablement,
+    auth,
+    revision,
+  ]);
 
   return {
     discoveryState,

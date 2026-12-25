@@ -28,181 +28,163 @@
     <text x="0" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="121" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">43</text>
-    <text x="81" y="121" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="121" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line43</text>
-    <text x="189" y="121" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="121" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="121" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line43 = </text>
     <text x="216" y="121" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="121" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="121" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="138" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">44</text>
-    <text x="81" y="138" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="138" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line44</text>
-    <text x="189" y="138" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="138" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="138" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line44 = </text>
     <text x="216" y="138" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="138" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="138" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="155" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">45</text>
-    <text x="81" y="155" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="155" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line45</text>
-    <text x="189" y="155" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="155" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="155" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line45 = </text>
     <text x="216" y="155" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="155" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="155" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="172" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">46</text>
-    <text x="81" y="172" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="172" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line46</text>
-    <text x="189" y="172" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="172" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="172" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line46 = </text>
     <text x="216" y="172" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="172" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="172" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="189" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">47</text>
-    <text x="81" y="189" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="189" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line47</text>
-    <text x="189" y="189" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="189" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="189" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line47 = </text>
     <text x="216" y="189" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="189" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="189" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="206" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">48</text>
-    <text x="81" y="206" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="206" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line48</text>
-    <text x="189" y="206" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="206" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="206" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line48 = </text>
     <text x="216" y="206" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="206" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="206" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="223" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">49</text>
-    <text x="81" y="223" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="223" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line49</text>
-    <text x="189" y="223" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="223" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="223" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line49 = </text>
     <text x="216" y="223" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="223" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="223" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="240" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">50</text>
-    <text x="81" y="240" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="240" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line50</text>
-    <text x="189" y="240" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="240" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="240" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line50 = </text>
     <text x="216" y="240" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="240" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="240" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="257" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">51</text>
-    <text x="81" y="257" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="257" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line51</text>
-    <text x="189" y="257" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="257" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="257" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line51 = </text>
     <text x="216" y="257" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="257" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="257" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="274" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">52</text>
-    <text x="81" y="274" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="274" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line52</text>
-    <text x="189" y="274" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="274" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="274" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line52 = </text>
     <text x="216" y="274" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="274" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="274" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="291" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">53</text>
-    <text x="81" y="291" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="291" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line53</text>
-    <text x="189" y="291" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="291" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="291" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line53 = </text>
     <text x="216" y="291" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="291" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="291" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="308" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">54</text>
-    <text x="81" y="308" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="308" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line54</text>
-    <text x="189" y="308" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="308" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="308" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line54 = </text>
     <text x="216" y="308" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="308" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="308" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="325" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">55</text>
-    <text x="81" y="325" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="325" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line55</text>
-    <text x="189" y="325" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="325" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="325" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line55 = </text>
     <text x="216" y="325" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="325" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="325" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="342" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">56</text>
-    <text x="81" y="342" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="342" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line56</text>
-    <text x="189" y="342" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="342" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="342" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line56 = </text>
     <text x="216" y="342" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="342" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="342" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="359" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">57</text>
-    <text x="81" y="359" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="359" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line57</text>
-    <text x="189" y="359" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="359" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="359" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line57 = </text>
     <text x="216" y="359" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="359" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="359" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="376" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">58</text>
-    <text x="81" y="376" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="376" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line58</text>
-    <text x="189" y="376" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="376" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="376" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line58 = </text>
     <text x="216" y="376" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="376" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="376" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="393" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="393" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="393" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">59</text>
-    <text x="81" y="393" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="393" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line59</text>
-    <text x="189" y="393" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="393" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="393" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line59 = </text>
     <text x="216" y="393" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="393" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="393" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="393" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="393" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="410" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="410" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="410" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">60</text>
-    <text x="81" y="410" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">const </text>
-    <text x="135" y="410" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">line60</text>
-    <text x="189" y="410" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs"> = </text>
+    <text x="81" y="410" fill="#8ccf7e" textLength="45" lengthAdjust="spacingAndGlyphs">const</text>
+    <text x="126" y="410" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> line60 = </text>
     <text x="216" y="410" fill="#99d1f7" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
-    <text x="252" y="410" fill="#68736e" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
+    <text x="252" y="410" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="410" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="410" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="427" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
@@ -238,7 +220,10 @@
     <text x="0" y="461" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="461" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="36" y="461" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">62</text>
-    <text x="81" y="461" fill="#edf2ee" textLength="180" lengthAdjust="spacingAndGlyphs"> buffer: TextBuffer;</text>
+    <text x="90" y="461" fill="#e6c373" textLength="54" lengthAdjust="spacingAndGlyphs">buffer</text>
+    <text x="144" y="461" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">: </text>
+    <text x="162" y="461" fill="#6cb4eb" textLength="90" lengthAdjust="spacingAndGlyphs">TextBuffer</text>
+    <text x="252" y="461" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">;</text>
     <text x="864" y="461" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="882" y="461" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="0" y="478" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>

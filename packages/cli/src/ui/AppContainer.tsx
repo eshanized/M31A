@@ -3169,17 +3169,20 @@ const AppContainerImpl = ({
     ],
   );
 
+  const appContextValue = useMemo(
+    () => ({
+      version: props.version,
+      startupWarnings: props.startupWarnings || [],
+    }),
+    [props.version, props.startupWarnings],
+  );
+
   return (
     <UIStateContext.Provider value={uiState}>
       <InputContext.Provider value={inputState}>
         <UIActionsContext.Provider value={uiActions}>
           <ConfigContext.Provider value={config}>
-            <AppContext.Provider
-              value={{
-                version: props.version,
-                startupWarnings: props.startupWarnings || [],
-              }}
-            >
+            <AppContext.Provider value={appContextValue}>
               <ToolActionsProvider
                 config={config}
                 toolCalls={allToolCalls}

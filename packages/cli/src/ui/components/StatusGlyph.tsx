@@ -12,6 +12,34 @@ const COLOR_CYCLE_DURATION_MS = 6000;
 const DEFAULT_COLOR_CYCLE_INTERVAL_MS = 120;
 const MAX_GRADIENT_STOPS = 3;
 
+let cachedGradientKey = '';
+let cachedGradient: ReturnType<typeof tinygradient> | null = null;
+function getCachedGradient(): ReturnType<typeof tinygradient> {
+  const g = theme.ui.gradient;
+  const colors =
+    g && g.length > 0
+      ? g
+      : [
+          theme.text.accent,
+          theme.ui.active,
+          theme.ui.focus,
+          theme.text.primary,
+        ];
+  const clean = colors.filter((c): c is string => !!c);
+  // Keep the gradient restrained: a few theme stops, slowly cycled.
+  const palette = (clean.length > 0 ? clean : [theme.text.primary]).slice(
+    0,
+    MAX_GRADIENT_STOPS,
+  );
+  const key = palette.join('\0');
+  if (cachedGradient && cachedGradientKey === key) {
+    return cachedGradient;
+  }
+  cachedGradientKey = key;
+  cachedGradient = tinygradient([...palette, palette[0]]);
+  return cachedGradient;
+}
+
 export interface StatusGlyphProps {
   /** Whether the active spinner state is shown. Defaults to true. */
   active?: boolean;
@@ -99,23 +127,7 @@ export const StatusGlyph: React.FC<StatusGlyphProps> = React.memo(
       );
     }
 
-    const g = theme.ui.gradient;
-    const colors =
-      g && g.length > 0
-        ? g
-        : [
-            theme.text.accent,
-            theme.ui.active,
-            theme.ui.focus,
-            theme.text.primary,
-          ];
-    const clean = colors.filter((c): c is string => !!c);
-    // Keep the gradient restrained: a few theme stops, slowly cycled.
-    const palette = (clean.length > 0 ? clean : [theme.text.primary]).slice(
-      0,
-      MAX_GRADIENT_STOPS,
-    );
-    const gradient = tinygradient([...palette, palette[0]]);
+    const gradient = getCachedGradient();
     const progress = (time % COLOR_CYCLE_DURATION_MS) / COLOR_CYCLE_DURATION_MS;
     const currentColor = gradient.rgbAt(progress).toHexString();
 

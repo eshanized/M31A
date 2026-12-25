@@ -1,5 +1,5 @@
 import type React from 'react';
-import { createContext, useContext, useCallback } from 'react';
+import { createContext, useContext, useCallback, useMemo } from 'react';
 import {
   ToolConfirmationOutcome,
   MessageBusType,
@@ -117,16 +117,19 @@ export const ToolActionsProvider: React.FC<ToolActionsProviderProps> = (
     [confirm],
   );
 
+  const value = useMemo(
+    () => ({
+      confirm,
+      cancel,
+      isExpanded,
+      toggleExpansion,
+      toggleAllExpansion,
+    }),
+    [confirm, cancel, isExpanded, toggleExpansion, toggleAllExpansion],
+  );
+
   return (
-    <ToolActionsContext.Provider
-      value={{
-        confirm,
-        cancel,
-        isExpanded,
-        toggleExpansion,
-        toggleAllExpansion,
-      }}
-    >
+    <ToolActionsContext.Provider value={value}>
       {children}
     </ToolActionsContext.Provider>
   );

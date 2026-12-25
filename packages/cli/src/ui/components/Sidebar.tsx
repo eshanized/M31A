@@ -100,12 +100,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
     return () => {
       cancelled = true;
     };
-  }, [
-    config,
-    uiState.dialogsVisible,
-    uiState.settingsNonce,
-    uiState.currentModel,
-  ]);
+  }, [config, uiState.settingsNonce, uiState.currentModel]);
 
   const { columns, showLabels } = useStatusColumnItems(
     innerWidth,

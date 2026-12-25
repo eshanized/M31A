@@ -93,6 +93,10 @@ function renderHastNode(
   return null;
 }
 
+const MAX_HIGHLIGHT_CACHE_SIZE = 2000;
+const MAX_CACHED_LINE_LENGTH = 500;
+const highlightLineCache = new Map<string, React.ReactNode>();
+
 function highlightAndRenderLine(
   line: string,
   language: string | null,
@@ -100,6 +104,17 @@ function highlightAndRenderLine(
 ): React.ReactNode {
   try {
     const strippedLine = stripAnsi(line);
+    const cacheable = strippedLine.length <= MAX_CACHED_LINE_LENGTH;
+    const cacheKey = cacheable
+      ? `${theme.name}\0${language ?? ''}\0${strippedLine}`
+      : '';
+    if (cacheable) {
+      const cached = highlightLineCache.get(cacheKey);
+      if (cached !== undefined) {
+        return cached;
+      }
+    }
+
     const lowlight = getLowlight();
     const getHighlightedLine = () =>
       !language || !lowlight.registered(language)
@@ -107,8 +122,19 @@ function highlightAndRenderLine(
         : lowlight.highlight(language, strippedLine);
 
     const renderedNode = renderHastNode(getHighlightedLine(), theme, undefined);
+    const result = renderedNode !== null ? renderedNode : strippedLine;
 
-    return renderedNode !== null ? renderedNode : strippedLine;
+    if (cacheable) {
+      if (highlightLineCache.size >= MAX_HIGHLIGHT_CACHE_SIZE) {
+        const oldestKey = highlightLineCache.keys().next().value;
+        if (oldestKey !== undefined) {
+          highlightLineCache.delete(oldestKey);
+        }
+      }
+      highlightLineCache.set(cacheKey, result);
+    }
+
+    return result;
   } catch {
     return stripAnsi(line);
   }

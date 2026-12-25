@@ -29,91 +29,50 @@ This function aims to find an *intelligent* or "safe" index within the provided 
 **In essence, `findSafeSplitPoint` tries to be a good Markdown citizen when forced to divide content, preferring structural boundaries over arbitrary character limits, with a strong emphasis on not corrupting code blocks.**
 */
 
-/**
- * Checks if a given character index within a string is inside a fenced (```) code block.
- * @param content The full string content.
- * @param indexToTest The character index to test.
- * @returns True if the index is inside a code block's content, false otherwise.
- */
-const isIndexInsideCodeBlock = (
-  content: string,
-  indexToTest: number,
-): boolean => {
-  let fenceCount = 0;
-  let searchPos = 0;
-  while (searchPos < content.length) {
-    const nextFence = content.indexOf('```', searchPos);
-    if (nextFence === -1 || nextFence >= indexToTest) {
-      break;
-    }
-    fenceCount++;
-    searchPos = nextFence + 3;
-  }
-  return fenceCount % 2 === 1;
-};
-
-/**
- * Finds the starting index of the code block that encloses the given index.
- * Returns -1 if the index is not inside a code block.
- * @param content The markdown content.
- * @param index The index to check.
- * @returns Start index of the enclosing code block or -1.
- */
-const findEnclosingCodeBlockStart = (
-  content: string,
-  index: number,
-): number => {
-  if (!isIndexInsideCodeBlock(content, index)) {
-    return -1;
-  }
-  let currentSearchPos = 0;
-  while (currentSearchPos < index) {
-    const blockStartIndex = content.indexOf('```', currentSearchPos);
-    if (blockStartIndex === -1 || blockStartIndex >= index) {
-      break;
-    }
-    const blockEndIndex = content.indexOf('```', blockStartIndex + 3);
-    if (blockStartIndex < index) {
-      if (blockEndIndex === -1 || index < blockEndIndex + 3) {
-        return blockStartIndex;
-      }
-    }
-    if (blockEndIndex === -1) break;
-    currentSearchPos = blockEndIndex + 3;
-  }
-  return -1;
-};
-
 export const findLastSafeSplitPoint = (content: string) => {
-  const enclosingBlockStart = findEnclosingCodeBlockStart(
-    content,
-    content.length,
-  );
-  if (enclosingBlockStart !== -1) {
-    // The end of the content is contained in a code block. Split right before.
-    return enclosingBlockStart;
+  // Jump directly between triple-backtick fences using native indexOf (O(N)).
+  // fenceRanges stores alternating [openStart, closeEnd] positions for closed blocks.
+  const fenceRanges: number[] = [];
+  let pos = 0;
+  let openStart = -1;
+
+  while (pos < content.length) {
+    const idx = content.indexOf('```', pos);
+    if (idx === -1) break;
+    if (openStart === -1) {
+      openStart = idx;
+    } else {
+      fenceRanges.push(openStart, idx + 3);
+      openStart = -1;
+    }
+    pos = idx + 3;
   }
 
-  // Search for the last double newline (\n\n) not in a code block.
-  let searchStartIndex = content.length;
-  while (searchStartIndex >= 0) {
-    const dnlIndex = content.lastIndexOf('\n\n', searchStartIndex);
+  // If the end of the content is inside an unclosed code block, split right before it.
+  if (openStart !== -1) {
+    return openStart;
+  }
+
+  // Fast backward search for the last double newline not inside a closed code block.
+  let searchStart = content.length;
+  let rangeCursor = fenceRanges.length - 2; // points to [open, close] pair
+  while (searchStart >= 0) {
+    const dnlIndex = content.lastIndexOf('\n\n', searchStart);
     if (dnlIndex === -1) {
-      // No more double newlines found.
       break;
     }
-
-    const potentialSplitPoint = dnlIndex + 2;
-    if (!isIndexInsideCodeBlock(content, potentialSplitPoint)) {
-      return potentialSplitPoint;
+    const candidate = dnlIndex + 2;
+    while (rangeCursor >= 0 && fenceRanges[rangeCursor + 1] <= candidate) {
+      rangeCursor -= 2;
     }
-
-    // If potentialSplitPoint was inside a code block,
-    // the next search should start *before* the \n\n we just found to ensure progress.
-    searchStartIndex = dnlIndex - 1;
+    if (rangeCursor < 0 || candidate <= fenceRanges[rangeCursor]) {
+      return candidate;
+    }
+    // Candidate lies inside [fenceRanges[rangeCursor], fenceRanges[rangeCursor + 1]);
+    // jump directly before that opening fence.
+    searchStart = fenceRanges[rangeCursor] - 1;
+    rangeCursor -= 2;
   }
 
-  // If no safe double newline is found, return content.length
-  // to keep the entire content as one piece.
   return content.length;
 };

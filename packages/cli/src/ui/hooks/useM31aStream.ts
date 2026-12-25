@@ -398,6 +398,14 @@ export const useM31aStream = (
   );
 
   const [lastM31aActivityTime, setLastM31aActivityTime] = useState<number>(0);
+  const lastM31aActivityUpdateRef = useRef<number>(0);
+  const markM31aActivity = useCallback(() => {
+    const now = Date.now();
+    if (now - lastM31aActivityUpdateRef.current >= 250) {
+      lastM31aActivityUpdateRef.current = now;
+      setLastM31aActivityTime(now);
+    }
+  }, []);
   const [pushedToolCallIds, pushedToolCallIdsRef, setPushedToolCallIds] =
     useStateAndRef<Set<string>>(new Set());
   const [_isFirstToolInGroup, isFirstToolInGroupRef, setIsFirstToolInGroup] =
@@ -2062,11 +2070,11 @@ export const useM31aStream = (
 
         switch (event.type) {
           case ServerM31aEventType.Thought:
-            setLastM31aActivityTime(Date.now());
+            markM31aActivity();
             handleThoughtEvent(event.value, userMessageTimestamp);
             break;
           case ServerM31aEventType.Content:
-            setLastM31aActivityTime(Date.now());
+            markM31aActivity();
             m31aMessageBuffer = handleContentEvent(
               event.value,
               m31aMessageBuffer,
@@ -2209,6 +2217,7 @@ export const useM31aStream = (
     [
       handleContentEvent,
       handleThoughtEvent,
+      markM31aActivity,
       thoughtRef,
       handleUserCancelledEvent,
       handleErrorEvent,
