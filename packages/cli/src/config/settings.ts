@@ -22,8 +22,6 @@ import {
 } from '@m31a/core';
 import { parse } from 'shell-quote';
 import stripJsonComments from 'strip-json-comments';
-import { M31aLight } from '../ui/themes/builtin/light/m31a-light.js';
-import { M31aDark } from '../ui/themes/builtin/dark/m31a-dark.js';
 import { isWorkspaceTrusted } from './trustedFolders.js';
 import {
   type Settings,
@@ -912,9 +910,9 @@ function coerceValidSettings(
 
 function normalizeLegacyTheme(settings: Settings): void {
   if (settings.ui?.theme === 'VS') {
-    settings.ui.theme = M31aLight.name;
+    settings.ui.theme = 'M31A Light';
   } else if (settings.ui?.theme === 'VS2015') {
-    settings.ui.theme = M31aDark.name;
+    settings.ui.theme = 'M31A';
   }
 }
 

@@ -60,7 +60,25 @@ async function run() {
     return;
   }
 
-  if (!process.env['M31A_NO_RELAUNCH'] && !process.env['SANDBOX']) {
+  // One-shot help/list commands and non-TTY piped runs never trigger interactive
+  // IPC relaunches (auth/worktree/trust dialogs), so avoid paying for a second
+  // Node.js process spawn (~400ms+ cold start overhead).
+  const isOneShotHelpOrList =
+    scriptArgs.includes('--help') ||
+    scriptArgs.includes('-h') ||
+    scriptArgs.includes('--list-models');
+  const isNonInteractivePipe =
+    !process.stdout.isTTY &&
+    !scriptArgs.includes('-i') &&
+    !scriptArgs.includes('--prompt-interactive') &&
+    !scriptArgs.includes('--worktree');
+
+  if (
+    !process.env['M31A_NO_RELAUNCH'] &&
+    !process.env['SANDBOX'] &&
+    !isOneShotHelpOrList &&
+    !isNonInteractivePipe
+  ) {
     // --- Lightweight Parent Process / Daemon ---
     // We avoid importing heavy dependencies here to save ~1.5s of startup time.
 

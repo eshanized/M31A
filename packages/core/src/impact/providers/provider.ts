@@ -45,6 +45,8 @@ export interface LanguageProvider {
   readonly language: string;
   readonly supportedExtensions: readonly string[];
   canHandle(filePath: string): boolean;
+  /** Optional async initialization (e.g., lazy-loading a parser library). */
+  prepare?(): Promise<void>;
   parseFile(ctx: LanguageProviderContext): ParsedFileFacts;
 }
 

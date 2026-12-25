@@ -257,6 +257,13 @@ export class ImpactIndexer {
   }): Promise<IndexSyncStats> {
     const signal = options?.signal;
     throwIfAborted(signal);
+    const preparePromises = this.registry
+      .getProviders()
+      .map((provider) => provider.prepare?.())
+      .filter((p): p is Promise<void> => p !== undefined);
+    if (preparePromises.length > 0) {
+      await Promise.all(preparePromises);
+    }
 
     let recoveryNote: string | undefined;
     let rebuiltFromScratch = Boolean(options?.forceRebuild);
@@ -567,6 +574,13 @@ export class ImpactIndexer {
     deletedFilePaths: readonly string[],
     signal?: AbortSignal,
   ): Promise<IndexSyncStats> {
+    const preparePromises = this.registry
+      .getProviders()
+      .map((provider) => provider.prepare?.())
+      .filter((p): p is Promise<void> => p !== undefined);
+    if (preparePromises.length > 0) {
+      await Promise.all(preparePromises);
+    }
     if (!this.currentConfigFingerprint) {
       return this.runSync({ signal });
     }

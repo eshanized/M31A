@@ -24,16 +24,30 @@ export type PackageJson = BasePackageJson & {
  * const version = pkg?.version ?? 'unknown';
  * ```
  */
+const packageJsonCache = new Map<string, PackageJson | undefined>();
+const MAX_PACKAGE_JSON_CACHE_SIZE = 64;
+
+export function clearPackageJsonCache(): void {
+  packageJsonCache.clear();
+}
+
 export async function getPackageJson(
   cwd: string,
 ): Promise<PackageJson | undefined> {
+  if (packageJsonCache.has(cwd)) {
+    return packageJsonCache.get(cwd);
+  }
   try {
     const result = await readPackageUp({ cwd, normalize: false });
-    if (!result) {
-      return undefined;
+    const value = result?.packageJson;
+    if (packageJsonCache.size >= MAX_PACKAGE_JSON_CACHE_SIZE) {
+      const oldestKey = packageJsonCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        packageJsonCache.delete(oldestKey);
+      }
     }
-
-    return result.packageJson;
+    packageJsonCache.set(cwd, value);
+    return value;
   } catch (error) {
     debugLogger.error('Error occurred while reading package.json', error);
     return undefined;

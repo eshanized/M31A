@@ -6,30 +6,10 @@ import {
   metrics,
   propagation,
 } from '@opentelemetry/api';
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
-import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-grpc';
-import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-grpc';
-import { OTLPTraceExporter as OTLPTraceExporterHttp } from '@opentelemetry/exporter-trace-otlp-http';
-import { OTLPLogExporter as OTLPLogExporterHttp } from '@opentelemetry/exporter-logs-otlp-http';
-import { OTLPMetricExporter as OTLPMetricExporterHttp } from '@opentelemetry/exporter-metrics-otlp-http';
-import { CompressionAlgorithm } from '@opentelemetry/otlp-exporter-base';
-import { Metadata } from '@grpc/grpc-js';
-import { NodeSDK } from '@opentelemetry/sdk-node';
-import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions';
-import { resourceFromAttributes } from '@opentelemetry/resources';
-import {
-  BatchSpanProcessor,
-  ConsoleSpanExporter,
-} from '@opentelemetry/sdk-trace-node';
-import {
-  BatchLogRecordProcessor,
-  ConsoleLogRecordExporter,
-} from '@opentelemetry/sdk-logs';
-import {
-  ConsoleMetricExporter,
-  PeriodicExportingMetricReader,
-} from '@opentelemetry/sdk-metrics';
-import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
+import type { NodeSDK } from '@opentelemetry/sdk-node';
+import type { BatchSpanProcessor } from '@opentelemetry/sdk-trace-node';
+import type { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
+import type { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
 import type { Config } from '../config/config.js';
 import { SERVICE_NAME } from './constants.js';
 import { initializeMetrics } from './metrics.js';
@@ -75,16 +55,14 @@ class DiagLoggerAdapter {
   }
 }
 
-diag.setLogger(new DiagLoggerAdapter(), {
-  logLevel: DiagLogLevel.INFO,
-  suppressOverrideMessage: true,
-});
+let diagLoggerConfigured = false;
 
 let sdk: NodeSDK | undefined;
 let spanProcessor: BatchSpanProcessor | undefined;
 let logRecordProcessor: BatchLogRecordProcessor | undefined;
 let metricReader: PeriodicExportingMetricReader | undefined;
 let telemetryInitialized = false;
+let telemetryInitPromise: Promise<void> | undefined;
 let keychainAvailabilityListener:
   ((event: KeychainAvailabilityEvent) => void) | undefined = undefined;
 let tokenStorageTypeListener:
@@ -176,6 +154,63 @@ export async function initializeTelemetry(config: Config): Promise<void> {
     return;
   }
 
+  if (telemetryInitPromise) {
+    return telemetryInitPromise;
+  }
+
+  telemetryInitPromise = doInitializeTelemetry(config).finally(() => {
+    telemetryInitPromise = undefined;
+  });
+  return telemetryInitPromise;
+}
+
+function unwrapModule<T extends object>(mod: T & { default?: T }): T {
+  const maybeDefault = mod.default;
+  if (maybeDefault && typeof maybeDefault === 'object') {
+    return maybeDefault;
+  }
+  return mod;
+}
+
+async function doInitializeTelemetry(config: Config): Promise<void> {
+  if (!diagLoggerConfigured) {
+    diag.setLogger(new DiagLoggerAdapter(), {
+      logLevel: DiagLogLevel.INFO,
+      suppressOverrideMessage: true,
+    });
+    diagLoggerConfigured = true;
+  }
+
+  // Lazily load heavy OpenTelemetry SDK/exporter/gRPC packages only when
+  // telemetry is actually enabled so cold startup never parses them.
+  const [
+    sdkNodeMod,
+    semconvMod,
+    resourcesMod,
+    sdkTraceNodeMod,
+    sdkLogsMod,
+    sdkMetricsMod,
+    httpInstrMod,
+  ] = await Promise.all([
+    import('@opentelemetry/sdk-node'),
+    import('@opentelemetry/semantic-conventions'),
+    import('@opentelemetry/resources'),
+    import('@opentelemetry/sdk-trace-node'),
+    import('@opentelemetry/sdk-logs'),
+    import('@opentelemetry/sdk-metrics'),
+    import('@opentelemetry/instrumentation-http'),
+  ]);
+  const { NodeSDK } = unwrapModule(sdkNodeMod);
+  const { SemanticResourceAttributes } = unwrapModule(semconvMod);
+  const { resourceFromAttributes } = unwrapModule(resourcesMod);
+  const { BatchSpanProcessor, ConsoleSpanExporter } =
+    unwrapModule(sdkTraceNodeMod);
+  const { BatchLogRecordProcessor, ConsoleLogRecordExporter } =
+    unwrapModule(sdkLogsMod);
+  const { ConsoleMetricExporter, PeriodicExportingMetricReader } =
+    unwrapModule(sdkMetricsMod);
+  const { HttpInstrumentation } = unwrapModule(httpInstrMod);
+
   const serviceVersion = await getVersion();
   const resource = resourceFromAttributes({
     [SemanticResourceAttributes.SERVICE_NAME]: SERVICE_NAME,
@@ -210,22 +245,26 @@ export async function initializeTelemetry(config: Config): Promise<void> {
   const telemetryOutfile = config.getTelemetryOutfile();
   const useOtlp = !!parsedEndpoint && !telemetryOutfile;
 
-  let spanExporter:
-    | OTLPTraceExporter
-    | OTLPTraceExporterHttp
-    | FileSpanExporter
-    | ConsoleSpanExporter;
-  let logExporter:
-    | OTLPLogExporter
-    | OTLPLogExporterHttp
-    | FileLogExporter
-    | ConsoleLogRecordExporter;
+  let spanExporter: ConstructorParameters<typeof BatchSpanProcessor>[0];
+  let logExporter: ConstructorParameters<
+    typeof BatchLogRecordProcessor
+  >[0]['exporter'];
 
   if (useOtlp) {
     const otlpHeaders = config.getTelemetryOtlpHeaders?.() ?? {};
     const hasHeaders = Object.keys(otlpHeaders).length > 0;
 
     if (otlpProtocol === 'http') {
+      const [traceHttpMod, logHttpMod, metricHttpMod] = await Promise.all([
+        import('@opentelemetry/exporter-trace-otlp-http'),
+        import('@opentelemetry/exporter-logs-otlp-http'),
+        import('@opentelemetry/exporter-metrics-otlp-http'),
+      ]);
+      const { OTLPTraceExporter: OTLPTraceExporterHttp } =
+        unwrapModule(traceHttpMod);
+      const { OTLPLogExporter: OTLPLogExporterHttp } = unwrapModule(logHttpMod);
+      const { OTLPMetricExporter: OTLPMetricExporterHttp } =
+        unwrapModule(metricHttpMod);
       const buildUrl = (path: string) => {
         const url = new URL(parsedEndpoint);
         // Join the existing pathname with the new path, handling trailing slashes.
@@ -249,7 +288,20 @@ export async function initializeTelemetry(config: Config): Promise<void> {
       });
     } else {
       // grpc
-      let metadata: Metadata | undefined;
+      const [traceGrpcMod, logGrpcMod, metricGrpcMod, otlpBaseMod, grpcMod] =
+        await Promise.all([
+          import('@opentelemetry/exporter-trace-otlp-grpc'),
+          import('@opentelemetry/exporter-logs-otlp-grpc'),
+          import('@opentelemetry/exporter-metrics-otlp-grpc'),
+          import('@opentelemetry/otlp-exporter-base'),
+          import('@grpc/grpc-js'),
+        ]);
+      const { OTLPTraceExporter } = unwrapModule(traceGrpcMod);
+      const { OTLPLogExporter } = unwrapModule(logGrpcMod);
+      const { OTLPMetricExporter } = unwrapModule(metricGrpcMod);
+      const { CompressionAlgorithm } = unwrapModule(otlpBaseMod);
+      const { Metadata } = unwrapModule(grpcMod);
+      let metadata: InstanceType<typeof Metadata> | undefined;
       if (hasHeaders) {
         const candidateMetadata = new Metadata();
         let validCount = 0;
@@ -365,6 +417,9 @@ export async function initializeTelemetry(config: Config): Promise<void> {
  * This is useful for ensuring telemetry is written before critical operations like /clear.
  */
 export async function flushTelemetry(config: Config): Promise<void> {
+  if (telemetryInitPromise) {
+    await telemetryInitPromise;
+  }
   if (!telemetryInitialized || !spanProcessor || !logRecordProcessor) {
     return;
   }
@@ -387,6 +442,9 @@ export async function shutdownTelemetry(
   config: Config,
   fromProcessExit = true,
 ): Promise<void> {
+  if (telemetryInitPromise) {
+    await telemetryInitPromise;
+  }
   if (!telemetryInitialized || !sdk) {
     return;
   }

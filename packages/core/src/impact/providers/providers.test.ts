@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import {
@@ -12,7 +12,10 @@ import {
   type LanguageProviderContext,
 } from './provider.js';
 import { JsonManifestProvider } from './jsonManifestProvider.js';
-import { TypeScriptLanguageProvider } from './typescriptProvider.js';
+import {
+  TypeScriptLanguageProvider,
+  ensureTypeScriptLoaded,
+} from './typescriptProvider.js';
 import { PythonLanguageProvider } from './pythonProvider.js';
 
 // Posix-normalized fake repo root: resolving the POSIX-absolute '/repo'
@@ -33,6 +36,10 @@ function makeRegistry(): LanguageProviderRegistry {
 }
 
 describe('Language Intelligence Providers', () => {
+  beforeAll(async () => {
+    await ensureTypeScriptLoaded();
+  });
+
   it('extracts symbols, imports, re-exports, calls, JSX, and unresolved constructs from TypeScript/TSX', () => {
     const registry = makeRegistry();
     const provider = registry.getProvider(REPO_POSIX + '/src/app.tsx');

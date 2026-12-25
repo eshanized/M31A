@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { getPackageJson } from './package.js';
+import { clearPackageJsonCache, getPackageJson } from './package.js';
 import { readPackageUp } from 'read-package-up';
 
 vi.mock('read-package-up', () => ({
@@ -9,6 +9,7 @@ vi.mock('read-package-up', () => ({
 describe('getPackageJson', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    clearPackageJsonCache();
   });
 
   afterEach(() => {

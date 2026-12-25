@@ -145,15 +145,24 @@ export class StartupProfiler {
       'phases',
     );
 
+    const isDocker = fs.existsSync('/.dockerenv');
     const commonDetails = {
       os_platform: os.platform(),
       os_arch: os.arch(),
       os_release: os.release(),
-      is_docker: fs.existsSync('/.dockerenv'),
+      is_docker: isDocker,
     };
 
     // Get all performance measures.
     const measures = performance.getEntriesByType('measure');
+    const measureByName = new Map<string, PerformanceEntry>();
+    for (const m of measures) {
+      if (!measureByName.has(m.name)) {
+        measureByName.set(m.name, m);
+      }
+    }
+
+    const startupPhases: StartupPhaseStats[] = [];
 
     for (const phase of this.phases.values()) {
       // Warn about incomplete phases.
@@ -165,7 +174,7 @@ export class StartupProfiler {
       }
 
       // Find the corresponding measure.
-      const measure = measures.find((m) => m.name === phase.name);
+      const measure = measureByName.get(phase.name);
 
       if (measure && phase.cpuUsage) {
         const details = {
@@ -185,20 +194,6 @@ export class StartupProfiler {
           phase: phase.name,
           details,
         });
-      } else {
-        debugLogger.debug(
-          '[STARTUP] Skipping phase without measure:',
-          phase.name,
-        );
-      }
-    }
-
-    // Emit StartupStats event
-    const startupPhases: StartupPhaseStats[] = [];
-    for (const phase of this.phases.values()) {
-      if (!phase.ended) continue;
-      const measure = measures.find((m) => m.name === phase.name);
-      if (measure && phase.cpuUsage) {
         startupPhases.push({
           name: phase.name,
           duration_ms: Math.round(measure.duration),
@@ -212,6 +207,11 @@ export class StartupProfiler {
               1000,
           ),
         });
+      } else {
+        debugLogger.debug(
+          '[STARTUP] Skipping phase without measure:',
+          phase.name,
+        );
       }
     }
 
@@ -222,7 +222,7 @@ export class StartupProfiler {
           startupPhases,
           os.platform(),
           os.release(),
-          fs.existsSync('/.dockerenv'),
+          isDocker,
         ),
       );
     }

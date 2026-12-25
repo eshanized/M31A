@@ -143,20 +143,25 @@ export async function loadSandboxConfig(
   }
 
   const command = getSandboxCommand(sandboxValue);
+  if (!command) {
+    return undefined;
+  }
 
-  const packageJson = await getPackageJson(__dirname);
-  const image =
+  let image =
     process.env['M31A_SANDBOX_IMAGE'] ??
     process.env['M31A_SANDBOX_IMAGE_DEFAULT'] ??
-    customImage ??
-    packageJson?.config?.sandboxImageUri;
+    customImage;
+  if (!image) {
+    const packageJson = await getPackageJson(__dirname);
+    image = packageJson?.config?.sandboxImageUri;
+  }
 
   const isNative =
     command === 'windows-native' ||
     command === 'sandbox-exec' ||
     command === 'lxc';
 
-  return command && (image || isNative)
+  return image || isNative
     ? { enabled: true, allowedPaths, networkAccess, command, image }
     : undefined;
 }

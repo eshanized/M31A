@@ -35,7 +35,6 @@ import {
   getCommandRootsAsync,
   isDefaultGetCommandRoots,
   getShellConfiguration,
-  initializeShellParsers,
   stripShellWrapper,
   parseCommandDetails,
   parseCommandDetailsAsync,
@@ -1508,9 +1507,6 @@ export class ShellTool extends BaseDeclarativeTool<
     private readonly context: AgentLoopContext,
     messageBus: MessageBus,
   ) {
-    void initializeShellParsers().catch(() => {
-      // Errors are surfaced when parsing commands.
-    });
     const definition = getShellDefinition(
       context.config.isInteractiveShellEnabled(),
       context.config.getEnableShellOutputEfficiency(),

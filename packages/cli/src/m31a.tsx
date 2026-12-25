@@ -77,7 +77,6 @@ import {
   type InitializationResult,
 } from './core/initializer.js';
 import { validateAuthMethod } from './config/auth.js';
-import { runAcpClient } from './acp/acpStdioTransport.js';
 import { validateNonInteractiveAuth } from './validateNonInterActiveAuth.js';
 import { appEvents, AppEvent } from './utils/events.js';
 import {
@@ -91,7 +90,6 @@ import { loadSandboxConfig } from './config/sandboxConfig.js';
 import { deleteSession, listSessions } from './utils/sessions.js';
 import { createPolicyUpdater } from './config/policy.js';
 
-import { setupTerminalAndTheme } from './utils/terminalTheme.js';
 import { runDeferredCommand } from './deferred.js';
 import { cleanupBackgroundLogs } from './utils/logCleanup.js';
 import { SlashCommandConflictHandler } from './services/SlashCommandConflictHandler.js';
@@ -624,10 +622,13 @@ export async function main() {
     validateDnsResolutionOrder(settings.merged.advanced.dnsResolutionOrder),
   );
 
+  const loadConfigHandle = startupProfiler.start('load_cli_config');
   const partialConfig = await loadCliConfig(settings.merged, sessionId, argv, {
     projectHooks: settings.workspace.settings.hooks,
+    worktreeSettings: worktreeInfo,
     loadedSettings: settings,
   });
+  loadConfigHandle?.end();
 
   adminControlsListner.setConfig(partialConfig);
 
@@ -790,21 +791,29 @@ export async function main() {
   }
 
   // We are now past the logic handling potentially launching a child process
-  // to run M31A. It is now safe to perform expensive initialization that
-  // may have side effects.
+  // to run M31A. Reuse partialConfig unless remote admin settings changed.
   {
-    const loadConfigHandle = startupProfiler.start('load_cli_config');
-    config = await loadCliConfig(settings.merged, sessionId, argv, {
-      projectHooks: settings.workspace.settings.hooks,
-      worktreeSettings: worktreeInfo,
-      loadedSettings: settings,
-    });
-    loadConfigHandle?.end();
+    if (remoteAdminSettings) {
+      const reloadConfigHandle = startupProfiler.start('load_cli_config');
+      config = await loadCliConfig(settings.merged, sessionId, argv, {
+        projectHooks: settings.workspace.settings.hooks,
+        worktreeSettings: worktreeInfo,
+        loadedSettings: settings,
+      });
+      reloadConfigHandle?.end();
+    } else {
+      config = partialConfig;
+    }
 
     // Initialize storage immediately after loading config to ensure that
     // storage-related operations (like listing or resuming sessions) have
     // access to the project identifier.
     await config.storage.initialize();
+
+    if (config.getTelemetryEnabled()) {
+      const { initializeTelemetry } = await import('@m31a/core');
+      await initializeTelemetry(config);
+    }
 
     adminControlsListner.setConfig(config);
 
@@ -885,6 +894,7 @@ export async function main() {
     }
 
     const terminalHandle = startupProfiler.start('setup_terminal');
+    const { setupTerminalAndTheme } = await import('./utils/terminalTheme.js');
     await setupTerminalAndTheme(config, settings);
     terminalHandle?.end();
 
@@ -893,6 +903,7 @@ export async function main() {
     initAppHandle?.end();
 
     if (config.getAcpMode()) {
+      const { runAcpClient } = await import('./acp/acpStdioTransport.js');
       return runAcpClient(config, settings, argv);
     }
 

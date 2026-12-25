@@ -5,7 +5,35 @@
  */
 
 import * as path from 'node:path';
-import ts from 'typescript';
+import type tsType from 'typescript';
+
+let ts!: typeof tsType;
+let tsLoadPromise: Promise<typeof tsType> | null = null;
+
+/**
+ * Lazily loads the TypeScript compiler API so it is split out of the main CLI
+ * startup bundle and only parsed when TypeScript impact analysis runs.
+ */
+export async function ensureTypeScriptLoaded(): Promise<typeof tsType> {
+  if (ts) {
+    return ts;
+  }
+  if (!tsLoadPromise) {
+    tsLoadPromise = import('typescript').then((mod) => {
+      ts = (mod.default ?? mod) as typeof tsType;
+      return ts;
+    });
+  }
+  return tsLoadPromise;
+}
+
+function assertTypeScriptLoaded(): void {
+  if (!ts) {
+    throw new Error(
+      'TypeScript compiler not loaded. Call ensureTypeScriptLoaded() or provider.prepare() before parseFile().',
+    );
+  }
+}
 import type {
   ExtractedCall,
   ExtractedExport,
@@ -66,12 +94,12 @@ interface ParsedTypeScriptDiagnostic {
   code: number;
   start?: number;
   length?: number;
-  messageText: string | ts.DiagnosticMessageChain;
+  messageText: string | tsType.DiagnosticMessageChain;
 }
 
 function isDiagnosticMessageChain(
   value: unknown,
-): value is ts.DiagnosticMessageChain {
+): value is tsType.DiagnosticMessageChain {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
@@ -125,7 +153,7 @@ function isParsedTypeScriptDiagnostic(
 }
 
 function getParseDiagnostics(
-  sourceFile: ts.SourceFile,
+  sourceFile: tsType.SourceFile,
 ): readonly ParsedTypeScriptDiagnostic[] {
   // TypeScript stores parser diagnostics on SourceFile at runtime but omits
   // that internal field from its public declaration.
@@ -142,7 +170,7 @@ function toPosix(p: string): string {
   return p.replace(/\\/g, '/');
 }
 
-function getScriptKind(filePath: string): ts.ScriptKind {
+function getScriptKind(filePath: string): tsType.ScriptKind {
   const ext = path.extname(filePath).toLowerCase();
   switch (ext) {
     case '.ts':
@@ -162,7 +190,10 @@ function getScriptKind(filePath: string): ts.ScriptKind {
   }
 }
 
-function getLocation(sourceFile: ts.SourceFile, node: ts.Node): SourceLocation {
+function getLocation(
+  sourceFile: tsType.SourceFile,
+  node: tsType.Node,
+): SourceLocation {
   const start = sourceFile.getLineAndCharacterOfPosition(
     node.getStart(sourceFile),
   );
@@ -176,7 +207,7 @@ function getLocation(sourceFile: ts.SourceFile, node: ts.Node): SourceLocation {
   };
 }
 
-function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
+function hasModifier(node: tsType.Node, kind: tsType.SyntaxKind): boolean {
   if (!ts.canHaveModifiers(node)) {
     return false;
   }
@@ -184,13 +215,13 @@ function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
   return mods?.some((m) => m.kind === kind) ?? false;
 }
 
-function getRootIdentifier(expr: ts.Expression): string | undefined {
+function getRootIdentifier(expr: tsType.Expression): string | undefined {
   let current = expr;
   while (ts.isPropertyAccessExpression(current)) current = current.expression;
   return ts.isIdentifier(current) ? current.text : undefined;
 }
 
-function getCalleeInfo(expr: ts.Expression): {
+function getCalleeInfo(expr: tsType.Expression): {
   calleeName: string;
   qualifier?: string;
   isMemberCall: boolean;
@@ -210,7 +241,7 @@ function getCalleeInfo(expr: ts.Expression): {
   return null;
 }
 
-function getEntityNameInfo(name: ts.EntityName): {
+function getEntityNameInfo(name: tsType.EntityName): {
   symbolName: string;
   qualifier?: string;
 } {
@@ -225,7 +256,7 @@ function getEntityNameInfo(name: ts.EntityName): {
   };
 }
 
-function getJsxTagInfo(tagName: ts.JsxTagNameExpression): {
+function getJsxTagInfo(tagName: tsType.JsxTagNameExpression): {
   symbolName: string;
   qualifier?: string;
 } | null {
@@ -263,7 +294,12 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     return (TS_EXTENSIONS as readonly string[]).includes(ext);
   }
 
+  async prepare(): Promise<void> {
+    await ensureTypeScriptLoaded();
+  }
+
   parseFile(ctx: LanguageProviderContext): ParsedFileFacts {
+    assertTypeScriptLoaded();
     const normalizedFilePath = toPosix(ctx.filePath);
     const sourceFile = ts.createSourceFile(
       normalizedFilePath,
@@ -341,9 +377,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         resolutionMode,
       );
 
-    const collectIdentifiersInSubtree = (root: ts.Node): string[] => {
+    const collectIdentifiersInSubtree = (root: tsType.Node): string[] => {
       const names = new Set<string>();
-      const walk = (n: ts.Node) => {
+      const walk = (n: tsType.Node) => {
         if (ts.isIdentifier(n)) {
           if (!TEST_RUNNER_CALLEES.has(n.text)) {
             names.add(n.text);
@@ -356,7 +392,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     };
 
     const addBindingNames = (
-      bindingName: ts.BindingName,
+      bindingName: tsType.BindingName,
       names: Set<string>,
     ): void => {
       if (ts.isIdentifier(bindingName)) {
@@ -370,9 +406,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       }
     };
 
-    const collectVarNames = (root: ts.Node): Set<string> => {
+    const collectVarNames = (root: tsType.Node): Set<string> => {
       const names = new Set<string>();
-      const walk = (node: ts.Node) => {
+      const walk = (node: tsType.Node) => {
         if (
           node !== root &&
           (ts.isFunctionLike(node) || ts.isClassLike(node))
@@ -395,10 +431,10 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     };
 
     const collectBlockScopedNames = (
-      block: ts.Block | ts.CaseBlock,
+      block: tsType.Block | tsType.CaseBlock,
     ): Set<string> => {
       const names = new Set<string>();
-      const walk = (node: ts.Node) => {
+      const walk = (node: tsType.Node) => {
         if (
           node !== block &&
           (ts.isBlock(node) ||
@@ -432,11 +468,14 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       return names;
     };
 
-    const hasTypeParameterInScope = (node: ts.Node, name: string): boolean => {
-      let current: ts.Node | undefined = node.parent;
+    const hasTypeParameterInScope = (
+      node: tsType.Node,
+      name: string,
+    ): boolean => {
+      let current: tsType.Node | undefined = node.parent;
       while (current && current !== sourceFile) {
-        const genericNode = current as ts.Node & {
-          typeParameters?: ts.NodeArray<ts.TypeParameterDeclaration>;
+        const genericNode = current as tsType.Node & {
+          typeParameters?: tsType.NodeArray<tsType.TypeParameterDeclaration>;
         };
         if (
           genericNode.typeParameters?.some(
@@ -450,7 +489,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     };
 
     const visit = (
-      node: ts.Node,
+      node: tsType.Node,
       containerName?: string,
       callerName?: string,
       shadowedNames: ReadonlySet<string> = new Set(),
@@ -1421,14 +1460,14 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     );
 
     if (isRelative || hasPathAlias || specifier.startsWith('/')) {
-      const host: ts.ModuleResolutionHost = {
+      const host: tsType.ModuleResolutionHost = {
         fileExists: (fileName) => ctx.knownFiles.has(toPosix(fileName)),
         readFile: () => undefined,
         directoryExists: () => true,
         getCurrentDirectory: () => ctx.workspaceRoot,
       };
 
-      const compilerOptions: ts.CompilerOptions = {
+      const compilerOptions: tsType.CompilerOptions = {
         moduleResolution: ts.ModuleResolutionKind.Bundler,
         module: ts.ModuleKind.ESNext,
         target: ts.ScriptTarget.ESNext,

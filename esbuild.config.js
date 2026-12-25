@@ -65,6 +65,8 @@ const baseConfig = {
   format: 'esm',
   external,
   loader: { '.node': 'file' },
+  minify: process.env.DEV !== 'true',
+  keepNames: true,
   write: true,
 };
 
