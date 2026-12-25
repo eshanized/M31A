@@ -512,6 +512,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `contextManagement.tools.outputMasking.minPrunableThresholdTokens` | `number` | `30000` | না |
 | `contextManagement.tools.outputMasking.protectLatestTurn` | `boolean` | `true` | না |
 | `web.renderer` | `enum` | `"auto"` | না |
+| `web.summarize` | `boolean` | `false` | না |
 | `web.lightpanda.executable` | `string` | `"lightpanda"` | না |
 | `web.lightpanda.timeoutMs` | `number` | `20000` | না |
 | `web.lightpanda.maxOutputBytes` | `number` | `250000` | না |

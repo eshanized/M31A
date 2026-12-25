@@ -526,6 +526,7 @@ This generated index lists every documented leaf setting, its schema type, defau
 | `contextManagement.tools.outputMasking.minPrunableThresholdTokens` | `number` | `30000` | No |
 | `contextManagement.tools.outputMasking.protectLatestTurn` | `boolean` | `true` | No |
 | `web.renderer` | `enum` | `"auto"` | No |
+| `web.summarize` | `boolean` | `false` | No |
 | `web.lightpanda.executable` | `string` | `"lightpanda"` | No |
 | `web.lightpanda.timeoutMs` | `number` | `20000` | No |
 | `web.lightpanda.maxOutputBytes` | `number` | `250000` | No |

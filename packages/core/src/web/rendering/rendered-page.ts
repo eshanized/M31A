@@ -24,11 +24,19 @@ export interface LightpandaConfig {
 
 export interface WebConfig {
   renderer: WebRendererMode;
+  /**
+   * When true, standard WebFetch runs an explicit summarizer-model request
+   * over the retrieved content. When false (default), WebFetch returns the
+   * bounded retrieved content directly to the requesting agent, avoiding an
+   * extra model round trip on every fetch.
+   */
+  summarize: boolean;
   lightpanda: LightpandaConfig;
 }
 
 export interface WebConfigInput {
   renderer?: string;
+  summarize?: boolean;
   lightpanda?: {
     executable?: string;
     timeoutMs?: number;
@@ -37,6 +45,7 @@ export interface WebConfigInput {
 }
 
 export const DEFAULT_WEB_RENDERER_MODE: WebRendererMode = 'auto';
+export const DEFAULT_WEB_SUMMARIZE = false;
 export const DEFAULT_LIGHTPANDA_EXECUTABLE = 'lightpanda';
 export const DEFAULT_LIGHTPANDA_TIMEOUT_MS = 20_000;
 export const MIN_LIGHTPANDA_TIMEOUT_MS = 1_000;
@@ -94,6 +103,7 @@ export function normalizeWebConfig(raw?: WebConfigInput): WebConfig {
 
   return {
     renderer,
+    summarize: raw?.summarize === true,
     lightpanda: {
       executable,
       timeoutMs,

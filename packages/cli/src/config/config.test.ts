@@ -1976,6 +1976,7 @@ describe('loadCliConfig web rendering settings', () => {
     const config = await loadCliConfig(settings, 'test-session', argv);
     expect(config.getWebConfig()).toEqual({
       renderer: 'auto',
+      summarize: false,
       lightpanda: {
         executable: 'lightpanda',
         timeoutMs: 20_000,
@@ -1990,6 +1991,7 @@ describe('loadCliConfig web rendering settings', () => {
     const settings = createTestMergedSettings({
       web: {
         renderer: 'lightpanda',
+        summarize: true,
         lightpanda: {
           executable: '/opt/lightpanda/lightpanda',
           timeoutMs: 30_000,
@@ -2000,6 +2002,7 @@ describe('loadCliConfig web rendering settings', () => {
     const config = await loadCliConfig(settings, 'test-session', argv);
     expect(config.getWebConfig()).toEqual({
       renderer: 'lightpanda',
+      summarize: true,
       lightpanda: {
         executable: '/opt/lightpanda/lightpanda',
         timeoutMs: 30_000,

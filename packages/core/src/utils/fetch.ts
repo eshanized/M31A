@@ -417,6 +417,100 @@ export async function isPrivateIpAsync(url: string): Promise<boolean> {
   }
 }
 
+export interface PrivateIpCheckOptions {
+  /** Abort waiting promptly; an aborted check reports unverified (private). */
+  signal?: AbortSignal;
+  /** Finite bound in milliseconds; expiry reports unverified (private). */
+  timeoutMs?: number;
+  /**
+   * Bypass both the settled-result cache and any in-flight lookup to force a
+   * fresh resolution. Use for gates that must not reuse an earlier verdict
+   * (standalone validation, post-render final destination checks, proxy mode):
+   * a cached or in-flight "public" result could otherwise mask a DNS-rebinding
+   * flip within the cache TTL. The fresh result refreshes the cache.
+   */
+  skipCache?: boolean;
+}
+
+/**
+ * How long a settled validation-layer DNS result may be reused. This only
+ * coalesces repeated preflight/transport validation lookups within a normal
+ * operation window; direct connections via `defaultSafeAgent` re-resolve and
+ * validate addresses in `safeLookup` immediately before connecting
+ * (anti-DNS-rebinding). Proxy mode (`createSafeProxyAgent`) does not attach
+ * `safeLookup`, so `fetchWithTimeout` passes `skipCache: true` there.
+ * Callers that use a verdict as a standalone gate (rather than pairing it
+ * with `fetchWithTimeout`/`safeLookup`) must pass `skipCache` so a cached
+ * "public" verdict cannot mask a rebinding flip inside the TTL window.
+ */
+export const PRIVATE_IP_DNS_CACHE_TTL_MS = 30_000;
+const PRIVATE_IP_CACHE_MAX_ENTRIES = 1_000;
+
+const privateIpCache = new Map<
+  string,
+  { isPrivate: boolean; expiresAt: number }
+>();
+const privateIpInFlight = new Map<string, Promise<boolean>>();
+const privateIpGeneration = new Map<string, number>();
+
+function bumpPrivateIpGeneration(hostname: string): number {
+  const next = (privateIpGeneration.get(hostname) ?? 0) + 1;
+  privateIpGeneration.set(hostname, next);
+  return next;
+}
+
+function lookupPrivateIpCoalesced(
+  hostname: string,
+  url: string,
+  skipCache = false,
+): { pending: Promise<boolean>; generation: number } {
+  const cached = privateIpCache.get(hostname);
+  if (!skipCache && cached && cached.expiresAt > Date.now()) {
+    return {
+      pending: Promise.resolve(cached.isPrivate),
+      generation: privateIpGeneration.get(hostname) ?? 0,
+    };
+  }
+  if (cached && (skipCache || cached.expiresAt <= Date.now())) {
+    privateIpCache.delete(hostname);
+  }
+
+  if (!skipCache) {
+    const existing = privateIpInFlight.get(hostname);
+    if (existing) {
+      return {
+        pending: existing,
+        generation: privateIpGeneration.get(hostname) ?? 0,
+      };
+    }
+  }
+
+  const generation = bumpPrivateIpGeneration(hostname);
+  const pending = isPrivateIpAsync(url)
+    .then((isPrivate) => {
+      if (privateIpGeneration.get(hostname) === generation) {
+        if (privateIpCache.size >= PRIVATE_IP_CACHE_MAX_ENTRIES) {
+          const oldest = privateIpCache.keys().next().value;
+          if (oldest !== undefined) {
+            privateIpCache.delete(oldest);
+          }
+        }
+        privateIpCache.set(hostname, {
+          isPrivate,
+          expiresAt: Date.now() + PRIVATE_IP_DNS_CACHE_TTL_MS,
+        });
+      }
+      return isPrivate;
+    })
+    .finally(() => {
+      if (privateIpInFlight.get(hostname) === pending) {
+        privateIpInFlight.delete(hostname);
+      }
+    });
+  privateIpInFlight.set(hostname, pending);
+  return { pending, generation };
+}
+
 /**
  * Checks if a URL targets or resolves to a private, loopback, or reserved network.
  * Fails closed on resolution errors or timeouts.
@@ -432,14 +526,75 @@ export async function isPrivateIpAsync(url: string): Promise<boolean> {
  * - Multi-IP resolution: rejects if ANY resolved address is private or reserved
  *
  * @param url - The URL string to inspect
+ * @param options - Optional abort signal / finite timeout bounding the wait.
+ *   Expiry or abort reports unverified as `true` (fail closed). Pass
+ *   `skipCache` to force a fresh resolution instead of reusing a cached
+ *   verdict (see {@link PrivateIpCheckOptions.skipCache}).
  * @returns Promise resolving to `true` if private/reserved or resolution failed, `false` if safe public IP
  */
-export async function isPrivateIp(url: string): Promise<boolean> {
+export async function isPrivateIp(
+  url: string,
+  options?: PrivateIpCheckOptions,
+): Promise<boolean> {
+  let hostname: string;
   try {
-    return await isPrivateIpAsync(url);
+    hostname = sanitizeHostname(new URL(url).hostname);
   } catch {
-    return true; // Fail closed
+    return true; // Unparseable URL: fail closed.
   }
+
+  const { signal, timeoutMs } = options ?? {};
+  if (signal?.aborted) {
+    return true; // Unverified within a cancelled operation: fail closed.
+  }
+
+  const { pending, generation } = lookupPrivateIpCoalesced(
+    hostname,
+    url,
+    options?.skipCache === true,
+  );
+  const bounded =
+    signal !== undefined ||
+    (timeoutMs !== undefined && Number.isFinite(timeoutMs) && timeoutMs > 0);
+  if (!bounded) {
+    try {
+      return await pending;
+    } catch {
+      return true; // Fail closed
+    }
+  }
+
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (value: boolean, abandonPending: boolean) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (abandonPending && privateIpInFlight.get(hostname) === pending) {
+        // Invalidate this generation and remove it from in-flight so a later
+        // check starts fresh and this abandoned lookup cannot overwrite cache.
+        if (privateIpGeneration.get(hostname) === generation) {
+          bumpPrivateIpGeneration(hostname);
+        }
+        privateIpInFlight.delete(hostname);
+      }
+      resolve(value);
+    };
+    const onAbort = () => finish(true, true);
+    const timer =
+      timeoutMs !== undefined && Number.isFinite(timeoutMs) && timeoutMs > 0
+        ? setTimeout(() => finish(true, true), timeoutMs)
+        : undefined;
+    const cleanup = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    pending.then(
+      (value) => finish(value, false),
+      () => finish(true, false),
+    );
+  });
 }
 
 /**
@@ -448,6 +603,12 @@ export async function isPrivateIp(url: string): Promise<boolean> {
  *
  * Returns `false` if the destination is private, reserved, invalid, or cannot be
  * resolved (fail-closed security posture).
+ *
+ * This always performs a fresh resolution (`skipCache`): because this is a
+ * standalone gate, it must not reuse a cached "public" verdict that a DNS
+ * rebinding flip could have invalidated. Pairing with `fetchWithTimeout`
+ * (whose `safeLookup` re-validates at connect time) makes a cached
+ * validation verdict safe; this standalone helper does not assume that.
  *
  * @example
  * ```ts
@@ -463,7 +624,7 @@ export async function isPrivateIp(url: string): Promise<boolean> {
  */
 export async function validateUrlDestination(url: string): Promise<boolean> {
   try {
-    const isPrivate = await isPrivateIp(url);
+    const isPrivate = await isPrivateIp(url, { skipCache: true });
     return !isPrivate;
   } catch {
     return false; // Fail closed
@@ -681,7 +842,10 @@ export async function fetchWithTimeout(
       };
       controller.signal.addEventListener('abort', onAbort, { once: true });
 
-      isPrivateIp(parsed.href).then(
+      isPrivateIp(parsed.href, {
+        signal: controller.signal,
+        skipCache: Boolean(currentProxy),
+      }).then(
         (value) => {
           controller.signal.removeEventListener('abort', onAbort);
           resolve(value);

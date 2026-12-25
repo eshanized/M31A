@@ -36,9 +36,11 @@ const {
   readResponseBodyWithLimit,
   getMaxWebFetchResponseBytes,
   PrivateIpError,
+  PRIVATE_IP_DNS_CACHE_TTL_MS,
   setGlobalProxy,
   createSafeProxyAgent,
   createSafeAgent,
+  validateUrlDestination,
 } = await import('./fetch.js');
 interface ErrorWithCode extends Error {
   code?: string;
@@ -145,6 +147,210 @@ describe('fetch utils', () => {
     it('should identify public IPs in URLs as non-private', async () => {
       expect(await isPrivateIp('http://8.8.8.8/')).toBe(false);
       expect(await isPrivateIp('https://google.com/')).toBe(false);
+    });
+
+    it('fails closed promptly when DNS never settles and a timeout is given', async () => {
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(() => new Promise<LookupAddress[]>(() => {}));
+
+      await expect(
+        isPrivateIp('https://never-resolves-example.com/', {
+          timeoutMs: 25,
+        }),
+      ).resolves.toBe(true);
+    });
+
+    it('fails closed promptly when aborted while DNS is pending', async () => {
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(() => new Promise<LookupAddress[]>(() => {}));
+
+      const controller = new AbortController();
+      const pending = isPrivateIp('https://abort-during-dns-example.com/', {
+        signal: controller.signal,
+      });
+      controller.abort();
+      await expect(pending).resolves.toBe(true);
+    });
+
+    it('coalesces concurrent and recent checks for a hostname into one lookup', async () => {
+      let lookups = 0;
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(async () => {
+        lookups += 1;
+        return [{ address: '93.184.216.34', family: 4 }];
+      });
+
+      const url = 'https://coalesce-example.com/page';
+      await Promise.all([isPrivateIp(url), isPrivateIp(url)]);
+      expect(await isPrivateIp(url)).toBe(false);
+      expect(lookups).toBe(1);
+    });
+
+    it('re-resolves past the cached verdict when skipCache is set', async () => {
+      let lookups = 0;
+      let currentAddress = '93.184.216.34';
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(async () => {
+        lookups += 1;
+        return [{ address: currentAddress, family: 4 }];
+      });
+
+      const url = 'https://skip-cache-example.com/page';
+      expect(await isPrivateIp(url)).toBe(false);
+      expect(await isPrivateIp(url)).toBe(false);
+      expect(lookups).toBe(1);
+
+      // DNS rebinding flip: a fresh check must observe the private address
+      // even though a "public" verdict is still cached.
+      currentAddress = '192.168.1.10';
+      expect(await isPrivateIp(url, { skipCache: true })).toBe(true);
+      expect(lookups).toBe(2);
+
+      // The standalone gate always resolves fresh.
+      expect(await validateUrlDestination(url)).toBe(false);
+      expect(lookups).toBe(3);
+    });
+
+    it('expires cached verdicts after the TTL', async () => {
+      let lookups = 0;
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(async () => {
+        lookups += 1;
+        return [{ address: '93.184.216.34', family: 4 }];
+      });
+
+      const nowSpy = vi.spyOn(Date, 'now');
+      let now = 1_000_000;
+      nowSpy.mockImplementation(() => now);
+      try {
+        const url = 'https://ttl-expiry-example.com/page';
+        expect(await isPrivateIp(url)).toBe(false);
+        expect(lookups).toBe(1);
+
+        now += PRIVATE_IP_DNS_CACHE_TTL_MS - 1_000;
+        expect(await isPrivateIp(url)).toBe(false);
+        expect(lookups).toBe(1);
+
+        now += 2_000;
+        expect(await isPrivateIp(url)).toBe(false);
+        expect(lookups).toBe(2);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
+    it('fails closed for an unparseable URL', async () => {
+      expect(await isPrivateIp('not-a-url')).toBe(true);
+      expect(await validateUrlDestination('not-a-url')).toBe(false);
+    });
+
+    it('fails closed without starting DNS lookup when signal is already aborted', async () => {
+      const lookupMock = vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      );
+      lookupMock.mockRejectedValue(new Error('DNS failure'));
+      lookupMock.mockClear();
+
+      const controller = new AbortController();
+      controller.abort();
+      await expect(
+        isPrivateIp('https://pre-aborted-dns-example.com/', {
+          signal: controller.signal,
+        }),
+      ).resolves.toBe(true);
+      expect(lookupMock).not.toHaveBeenCalled();
+    });
+
+    it('bypasses in-flight lookups when skipCache is true', async () => {
+      let resolveFirst!: (value: LookupAddress[]) => void;
+      let calls = 0;
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(() => {
+        calls += 1;
+        if (calls === 1) {
+          return new Promise<LookupAddress[]>((resolve) => {
+            resolveFirst = resolve;
+          });
+        }
+        return Promise.resolve([{ address: '192.168.1.10', family: 4 }]);
+      });
+
+      const url = 'https://skip-inflight-example.com/page';
+      const first = isPrivateIp(url);
+      const fresh = isPrivateIp(url, { skipCache: true });
+
+      expect(await fresh).toBe(true);
+      expect(calls).toBe(2);
+
+      // Even if the older in-flight lookup resolves "public" later, it must
+      // not overwrite the fresher "private" verdict in cache.
+      resolveFirst([{ address: '93.184.216.34', family: 4 }]);
+      await first;
+      expect(await isPrivateIp(url)).toBe(true);
+      expect(calls).toBe(2);
+    });
+
+    it('does not let an abandoned slow lookup overwrite a newer cached verdict', async () => {
+      let resolveSlow!: (value: LookupAddress[]) => void;
+      let calls = 0;
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(() => {
+        calls += 1;
+        if (calls === 1) {
+          return new Promise<LookupAddress[]>((resolve) => {
+            resolveSlow = resolve;
+          });
+        }
+        return Promise.resolve([{ address: '127.0.0.1', family: 4 }]);
+      });
+
+      const url = 'https://abandoned-lookup-example.com/page';
+      const controller = new AbortController();
+      const abandoned = isPrivateIp(url, { signal: controller.signal });
+      controller.abort();
+      expect(await abandoned).toBe(true);
+
+      // A newer check runs fresh and caches "private".
+      expect(await isPrivateIp(url)).toBe(true);
+      expect(calls).toBe(2);
+
+      // Abandoned slow lookup resolves "public" afterwards; cache must stay private.
+      resolveSlow([{ address: '93.184.216.34', family: 4 }]);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(await isPrivateIp(url)).toBe(true);
+      expect(calls).toBe(2);
     });
   });
 

@@ -2575,6 +2575,13 @@
           "type": "string",
           "enum": ["auto", "http", "lightpanda"]
         },
+        "summarize": {
+          "title": "WebFetch Summarize",
+          "description": "Run a separate summarizer model request over retrieved WebFetch content in standard prompt mode. When false (default), WebFetch returns the bounded retrieved content directly to the requesting agent, avoiding an extra model round trip on every fetch.",
+          "markdownDescription": "Run a separate summarizer model request over retrieved WebFetch content in standard prompt mode. When false (default), WebFetch returns the bounded retrieved content directly to the requesting agent, avoiding an extra model round trip on every fetch.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `false`",
+          "default": false,
+          "type": "boolean"
+        },
         "lightpanda": {
           "title": "Lightpanda",
           "description": "Configuration for the Lightpanda rendering backend. SEA and OS-installer builds bundle a pinned Lightpanda binary; other installs use an external binary from PATH or web.lightpanda.executable.",

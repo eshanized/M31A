@@ -83,6 +83,7 @@ const MAX_STDOUT_BYTES_CAP = 16 * 1024 * 1024;
 const MIN_STDOUT_BYTES = 512 * 1024;
 const AVAILABILITY_CACHE_TTL_MS = 30_000;
 const DEFAULT_TERMINATION_GRACE_MS = 1_000;
+export const DEFAULT_FINAL_DESTINATION_DNS_TIMEOUT_MS = 5_000;
 const LIGHTPANDA_MAX_CONCURRENT_REQUESTS = 8;
 const LIGHTPANDA_MAX_HOST_OPEN_CONNECTIONS = 2;
 export const DEFAULT_MAX_CONCURRENT_LIGHTPANDA_PROCESSES = 4;
@@ -571,6 +572,11 @@ export interface LightpandaRendererOptions {
   terminationGraceMs?: number;
   maxConcurrentProcesses?: number;
   /**
+   * Finite bound for post-render final-destination DNS validation.
+   * Defaults to DEFAULT_FINAL_DESTINATION_DNS_TIMEOUT_MS.
+   */
+  finalDestinationDnsTimeoutMs?: number;
+  /**
    * Internal test-only option allowing loopback URLs for local fixture smoke
    * testing. Must never be exposed in user settings or production WebFetch.
    */
@@ -765,7 +771,13 @@ export class LightpandaRenderer implements PageRenderer {
       Boolean(this.options?.allowLoopbackCidrForTesting) &&
       isLoopbackLiteralUrl(rendered.finalUrl);
 
-    if (!isTestingLoopback && (await isPrivateIp(rendered.finalUrl))) {
+    if (
+      !isTestingLoopback &&
+      (await this.isBlockedFinalDestination(
+        rendered.finalUrl,
+        renderOptions.signal,
+      ))
+    ) {
       throw new PageRenderError(
         `Lightpanda redirected to a blocked or private destination: ${sanitizeUrlForLog(rendered.finalUrl)}`,
         'BLOCKED_DESTINATION',
@@ -779,6 +791,73 @@ export class LightpandaRenderer implements PageRenderer {
     }
 
     return rendered;
+  }
+
+  /**
+   * Validates the post-render final destination with a finite deadline and
+   * the caller's abort signal. A lookup that cannot settle in time (or whose
+   * signal aborts) fails closed as blocked/cancelled instead of leaving the
+   * render pending past the caller's deadline. Returns true when the final
+   * destination is private or could not be verified.
+   */
+  private async isBlockedFinalDestination(
+    finalUrl: string,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    const configuredTimeoutMs = this.options?.finalDestinationDnsTimeoutMs;
+    const timeoutMs =
+      configuredTimeoutMs !== undefined &&
+      Number.isFinite(configuredTimeoutMs) &&
+      configuredTimeoutMs > 0
+        ? configuredTimeoutMs
+        : DEFAULT_FINAL_DESTINATION_DNS_TIMEOUT_MS;
+
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<never>((_resolve, reject) => {
+      timeoutId = setTimeout(() => {
+        reject(
+          new PageRenderError(
+            `Lightpanda final destination could not be verified within ${timeoutMs}ms: ${sanitizeUrlForLog(finalUrl)}`,
+            'BLOCKED_DESTINATION',
+          ),
+        );
+      }, timeoutMs);
+    });
+    let onAbort: (() => void) | undefined;
+    const aborted = new Promise<never>((_resolve, reject) => {
+      onAbort = () => {
+        reject(
+          new PageRenderError('Web render was cancelled.', 'ABORTED', {
+            cause: signal.reason,
+          }),
+        );
+      };
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+
+    try {
+      return await Promise.race([
+        // skipCache: this runs after navigation, potentially long after any
+        // preflight verdict for the same host was cached. A cached "public"
+        // verdict must not mask a rebinding flip during the render.
+        isPrivateIp(finalUrl, { signal, timeoutMs, skipCache: true }).catch(
+          () => true,
+        ),
+        aborted,
+        timedOut,
+      ]);
+    } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+      }
+      if (onAbort) {
+        signal.removeEventListener('abort', onAbort);
+      }
+    }
   }
 
   private runProcess(

@@ -512,6 +512,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `contextManagement.tools.outputMasking.minPrunableThresholdTokens` | `number` | `30000` | नहीं |
 | `contextManagement.tools.outputMasking.protectLatestTurn` | `boolean` | `true` | नहीं |
 | `web.renderer` | `enum` | `"auto"` | नहीं |
+| `web.summarize` | `boolean` | `false` | नहीं |
 | `web.lightpanda.executable` | `string` | `"lightpanda"` | नहीं |
 | `web.lightpanda.timeoutMs` | `number` | `20000` | नहीं |
 | `web.lightpanda.maxOutputBytes` | `number` | `250000` | नहीं |

@@ -609,7 +609,7 @@ exports[`coreTools snapshots for specific models > Model: default > snapshot for
 
 exports[`coreTools snapshots for specific models > Model: default > snapshot for tool: web_fetch 1`] = `
 {
-  "description": "Retrieves, analyzes, and extracts content from explicit HTTP/HTTPS URLs (up to 20 URLs in standard \`prompt\` mode; experimental direct mode uses a separate \`url\` schema). Not a general keyword-search or URL-discovery tool. Provide explicit URL(s) and extraction instructions in \`prompt\`. GitHub 'blob' URLs are automatically converted to raw URLs.",
+  "description": "Retrieves and extracts content from explicit HTTP/HTTPS URLs (up to 20 URLs in standard \`prompt\` mode; experimental direct mode uses a separate \`url\` schema) and returns the bounded content with stable source references for you to analyze. Not a general keyword-search or URL-discovery tool. Provide explicit URL(s) and extraction instructions in \`prompt\`. GitHub 'blob' URLs are automatically converted to raw URLs.",
   "name": "web_fetch",
   "parametersJsonSchema": {
     "properties": {
