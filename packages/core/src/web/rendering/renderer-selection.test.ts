@@ -26,6 +26,7 @@ describe('normalizeWebConfig', () => {
   it('returns default configuration when input is omitted', () => {
     expect(normalizeWebConfig()).toEqual({
       renderer: DEFAULT_WEB_RENDERER_MODE,
+      summarize: false,
       lightpanda: {
         executable: DEFAULT_LIGHTPANDA_EXECUTABLE,
         timeoutMs: DEFAULT_LIGHTPANDA_TIMEOUT_MS,
@@ -46,6 +47,7 @@ describe('normalizeWebConfig', () => {
       }),
     ).toEqual({
       renderer: 'auto',
+      summarize: false,
       lightpanda: {
         executable: '/usr/local/bin/lightpanda',
         timeoutMs: MIN_LIGHTPANDA_TIMEOUT_MS,
@@ -63,12 +65,24 @@ describe('normalizeWebConfig', () => {
       }),
     ).toEqual({
       renderer: 'lightpanda',
+      summarize: false,
       lightpanda: {
         executable: DEFAULT_LIGHTPANDA_EXECUTABLE,
         timeoutMs: MAX_LIGHTPANDA_TIMEOUT_MS,
         maxOutputBytes: MIN_LIGHTPANDA_MAX_OUTPUT_BYTES,
       },
     });
+  });
+
+  it('defaults summarize to false and only enables it for explicit true', () => {
+    expect(normalizeWebConfig({ summarize: true }).summarize).toBe(true);
+    expect(normalizeWebConfig({ summarize: false }).summarize).toBe(false);
+    expect(normalizeWebConfig({}).summarize).toBe(false);
+    expect(
+      normalizeWebConfig({
+        summarize: 'yes' as unknown as boolean,
+      }).summarize,
+    ).toBe(false);
   });
 });
 
@@ -240,6 +254,27 @@ describe('resolveHtmlWithRenderer', () => {
       content: '# Rendered Markdown',
       retrievalMethod: 'lightpanda',
     });
+  });
+
+  it('keeps HTTP result in auto mode without invoking the renderer when content is sufficient', async () => {
+    const sufficientText = 'Server-rendered documentation content. '.repeat(8);
+    const result = await resolveHtmlWithRenderer({
+      requestedUrl: 'https://example.com',
+      httpFinalUrl: 'https://example.com/',
+      httpStatus: 200,
+      webConfig: normalizeWebConfig({ renderer: 'auto' }),
+      renderer,
+      signal: new AbortController().signal,
+      readHtmlBody: async () =>
+        `<html><body><p>${sufficientText}</p><script src="/app.js"></script></body></html>`,
+      cancelResponseBody: async () => {},
+      convertHtml: () => sufficientText,
+    });
+
+    expect(result.retrievalMethod).toBe('http');
+    expect(result.content).toBe(sufficientText);
+    expect(renderer.isAvailable).not.toHaveBeenCalled();
+    expect(renderer.render).not.toHaveBeenCalled();
   });
 
   it('never swallows AbortError in auto mode', async () => {

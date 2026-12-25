@@ -471,7 +471,7 @@ The user has the ability to modify the \`new_string\` content. If modified, this
   web_fetch: {
     name: WEB_FETCH_TOOL_NAME,
     description:
-      "Retrieves, analyzes, and extracts content from explicit HTTP/HTTPS URLs (up to 20 URLs in standard `prompt` mode; experimental direct mode uses a separate `url` schema). Not a general keyword-search or URL-discovery tool. Provide explicit URL(s) and extraction instructions in `prompt`. GitHub 'blob' URLs are automatically converted to raw URLs.",
+      "Retrieves and extracts content from explicit HTTP/HTTPS URLs (up to 20 URLs in standard `prompt` mode; experimental direct mode uses a separate `url` schema) and returns the bounded content with stable source references for you to analyze. Not a general keyword-search or URL-discovery tool. Provide explicit URL(s) and extraction instructions in `prompt`. GitHub 'blob' URLs are automatically converted to raw URLs.",
     parametersJsonSchema: {
       type: 'object',
       properties: {

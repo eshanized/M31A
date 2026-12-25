@@ -2957,6 +2957,20 @@ const SETTINGS_SCHEMA = {
           { value: 'lightpanda', label: 'Lightpanda' },
         ],
       },
+      summarize: {
+        type: 'boolean',
+        label: 'WebFetch Summarize',
+        category: 'Tools',
+        requiresRestart: true,
+        default: false,
+        description: oneLine`
+          Run a separate summarizer model request over retrieved WebFetch
+          content in standard prompt mode. When false (default), WebFetch
+          returns the bounded retrieved content directly to the requesting
+          agent, avoiding an extra model round trip on every fetch.
+        `,
+        showInDialog: false,
+      },
       lightpanda: {
         type: 'object',
         label: 'Lightpanda',

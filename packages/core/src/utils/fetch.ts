@@ -417,6 +417,68 @@ export async function isPrivateIpAsync(url: string): Promise<boolean> {
   }
 }
 
+export interface PrivateIpCheckOptions {
+  /** Abort waiting promptly; an aborted check reports unverified (private). */
+  signal?: AbortSignal;
+  /** Finite bound in milliseconds; expiry reports unverified (private). */
+  timeoutMs?: number;
+}
+
+/**
+ * How long a settled validation-layer DNS result may be reused. This only
+ * coalesces repeated preflight/transport validation lookups within a normal
+ * operation window; connection-time `safeLookup` always re-resolves and
+ * validates addresses immediately before connecting (anti-DNS-rebinding).
+ */
+export const PRIVATE_IP_DNS_CACHE_TTL_MS = 30_000;
+const PRIVATE_IP_CACHE_MAX_ENTRIES = 1_000;
+
+const privateIpCache = new Map<
+  string,
+  { isPrivate: boolean; expiresAt: number }
+>();
+const privateIpInFlight = new Map<string, Promise<boolean>>();
+
+function lookupPrivateIpCoalesced(
+  hostname: string,
+  url: string,
+): Promise<boolean> {
+  const cached = privateIpCache.get(hostname);
+  if (cached && cached.expiresAt > Date.now()) {
+    return Promise.resolve(cached.isPrivate);
+  }
+  if (cached) {
+    privateIpCache.delete(hostname);
+  }
+
+  const existing = privateIpInFlight.get(hostname);
+  if (existing) {
+    return existing;
+  }
+
+  const pending = isPrivateIpAsync(url)
+    .then((isPrivate) => {
+      if (privateIpCache.size >= PRIVATE_IP_CACHE_MAX_ENTRIES) {
+        const oldest = privateIpCache.keys().next().value;
+        if (oldest !== undefined) {
+          privateIpCache.delete(oldest);
+        }
+      }
+      privateIpCache.set(hostname, {
+        isPrivate,
+        expiresAt: Date.now() + PRIVATE_IP_DNS_CACHE_TTL_MS,
+      });
+      return isPrivate;
+    })
+    .finally(() => {
+      if (privateIpInFlight.get(hostname) === pending) {
+        privateIpInFlight.delete(hostname);
+      }
+    });
+  privateIpInFlight.set(hostname, pending);
+  return pending;
+}
+
 /**
  * Checks if a URL targets or resolves to a private, loopback, or reserved network.
  * Fails closed on resolution errors or timeouts.
@@ -432,14 +494,66 @@ export async function isPrivateIpAsync(url: string): Promise<boolean> {
  * - Multi-IP resolution: rejects if ANY resolved address is private or reserved
  *
  * @param url - The URL string to inspect
+ * @param options - Optional abort signal / finite timeout bounding the wait.
+ *   Expiry or abort reports unverified as `true` (fail closed).
  * @returns Promise resolving to `true` if private/reserved or resolution failed, `false` if safe public IP
  */
-export async function isPrivateIp(url: string): Promise<boolean> {
+export async function isPrivateIp(
+  url: string,
+  options?: PrivateIpCheckOptions,
+): Promise<boolean> {
+  let hostname: string;
   try {
-    return await isPrivateIpAsync(url);
+    hostname = sanitizeHostname(new URL(url).hostname);
   } catch {
-    return true; // Fail closed
+    return false;
   }
+
+  const pending = lookupPrivateIpCoalesced(hostname, url);
+  const { signal, timeoutMs } = options ?? {};
+  const bounded =
+    signal !== undefined ||
+    (timeoutMs !== undefined && Number.isFinite(timeoutMs) && timeoutMs > 0);
+  if (!bounded) {
+    try {
+      return await pending;
+    } catch {
+      return true; // Fail closed
+    }
+  }
+
+  if (signal?.aborted) {
+    return true; // Unverified within a cancelled operation: fail closed.
+  }
+
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (value: boolean, abandonPending: boolean) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (abandonPending && privateIpInFlight.get(hostname) === pending) {
+        // Let a later check start a fresh lookup instead of rejoining a
+        // lookup this caller already gave up on.
+        privateIpInFlight.delete(hostname);
+      }
+      resolve(value);
+    };
+    const onAbort = () => finish(true, true);
+    const timer =
+      timeoutMs !== undefined && Number.isFinite(timeoutMs) && timeoutMs > 0
+        ? setTimeout(() => finish(true, true), timeoutMs)
+        : undefined;
+    const cleanup = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    pending.then(
+      (value) => finish(value, false),
+      () => finish(true, false),
+    );
+  });
 }
 
 /**

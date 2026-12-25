@@ -320,7 +320,11 @@ describe('WebFetchTool', () => {
       getRetryFetchErrors: vi.fn().mockReturnValue(false),
       getMaxAttempts: vi.fn().mockReturnValue(3),
       getDirectWebFetch: vi.fn().mockReturnValue(false),
-      getWebConfig: vi.fn().mockReturnValue(normalizeWebConfig()),
+      // Most execute tests exercise the opt-in summarization path; the
+      // default raw-content path has dedicated tests overriding this.
+      getWebConfig: vi
+        .fn()
+        .mockReturnValue(normalizeWebConfig({ summarize: true })),
       modelConfigService: {
         getResolvedConfig: vi.fn().mockImplementation(({ model }) => ({
           model,
@@ -422,6 +426,7 @@ describe('WebFetchTool', () => {
         text: () => Promise.resolve(pageText),
       });
       mockGenerateContent.mockImplementationOnce(async (_config, request) => {
+        expect(_config).toEqual({ model: 'summarizer-default' });
         expect(request[0].parts[0].text).toContain(pageText);
         return {
           candidates: [
@@ -459,6 +464,37 @@ describe('WebFetchTool', () => {
       expect(result.error).toBeUndefined();
       expect(result.llmContent).toContain('Summary based on retrieved page.');
       expect(result.returnDisplay).toContain('Retrieved content from 1 URL');
+    });
+
+    it('returns retrieved content directly without a model request by default', async () => {
+      vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+        normalizeWebConfig(),
+      );
+      const pageText = 'Content returned without an internal summary call.';
+      mockFetch('https://raw-default.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/plain' }),
+        text: () => Promise.resolve(pageText),
+      });
+
+      const updateOutput = vi.fn();
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://raw-default.example' })
+        .execute({
+          abortSignal: new AbortController().signal,
+          updateOutput,
+        });
+
+      expect(result.error).toBeUndefined();
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+      expect(result.llmContent).toContain(pageText);
+      expect(result.llmContent).toContain('[1] https://raw-default.example');
+      expect(result.returnDisplay).toMatch(
+        /\[timings: total=\d+ms dnsValidation=\d+ms fetch=\d+ms summary=0ms retries=0\]/,
+      );
+      expect(updateOutput).toHaveBeenCalledWith(
+        expect.stringContaining('(elapsed'),
+      );
     });
 
     it('aborts promptly when DNS preflight is cancelled', async () => {
@@ -860,8 +896,10 @@ describe('WebFetchTool', () => {
       expect(summaryText).toContain(
         '<source id="1" url="https://first-source.example/page">',
       );
+      // Numbering follows original (deduplicated) URL positions, so the
+      // failed second URL leaves a gap rather than renumbering the last.
       expect(summaryText).toContain(
-        '<source id="2" url="https://last-source.example/page">',
+        '<source id="3" url="https://last-source.example/page">',
       );
       expect(summaryText).not.toContain(
         '<source id="2" url="https://failed-source.example/page">',
@@ -870,11 +908,53 @@ describe('WebFetchTool', () => {
         '[1] https://first-source.example/page',
       );
       expect(result.llmContent).toContain(
-        '[2] https://last-source.example/page',
+        '[3] https://last-source.example/page',
       );
       expect(result.llmContent).not.toContain(
         '[2] https://failed-source.example/page',
       );
+      expect(result.llmContent).toContain(
+        'https://failed-source.example/page: source unavailable',
+      );
+    });
+
+    it('retains successful pages with stable numbering when another URL hangs past its deadline', async () => {
+      vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+        normalizeWebConfig(),
+      );
+      const goodUrl = 'https://good-source.example/page';
+      const hangingUrl = 'https://hanging-source.example/page';
+      vi.mocked(fetchUtils.fetchWithTimeout).mockImplementation(
+        async (actualUrl) => {
+          if (actualUrl === goodUrl) {
+            return new Response('good source body', {
+              headers: { 'content-type': 'text/plain' },
+            });
+          }
+          return new Promise<Response>(() => {});
+        },
+      );
+
+      vi.useFakeTimers();
+      try {
+        const pending = new WebFetchTool(mockConfig, bus)
+          .build({ prompt: `Compare ${goodUrl} and ${hangingUrl}` })
+          .execute({ abortSignal: new AbortController().signal });
+
+        await vi.advanceTimersByTimeAsync(45_000);
+        const result = await pending;
+
+        expect(result.error).toBeUndefined();
+        expect(mockGenerateContent).not.toHaveBeenCalled();
+        expect(result.llmContent).toContain('good source body');
+        expect(result.llmContent).toContain(`[1] ${goodUrl}`);
+        expect(result.llmContent).toContain(
+          `${hangingUrl}: Per-URL time budget exceeded after 45s.`,
+        );
+        expect(result.returnDisplay).toContain('[timings: total=');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('returns a clear error if all requested URLs are blocked', async () => {
@@ -1670,7 +1750,7 @@ describe('WebFetchTool', () => {
 
     it('never launches Lightpanda in http mode even for a confirmed JS shell', async () => {
       vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
-        normalizeWebConfig({ renderer: 'http' }),
+        normalizeWebConfig({ renderer: 'http', summarize: true }),
       );
       vi.mocked(convert).mockReturnValue(
         'You need to enable JavaScript to run this app.',
@@ -1730,7 +1810,7 @@ describe('WebFetchTool', () => {
       'keeps HTTP result in auto mode for negative fixture: $name',
       async ({ html, extracted }) => {
         vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
-          normalizeWebConfig({ renderer: 'auto' }),
+          normalizeWebConfig({ renderer: 'auto', summarize: true }),
         );
         vi.mocked(convert).mockReturnValue(extracted);
         const renderSpy = vi.spyOn(LightpandaRenderer.prototype, 'render');
@@ -1755,7 +1835,7 @@ describe('WebFetchTool', () => {
 
     it('invokes Lightpanda in auto mode for a confirmed JS shell and wraps output as untrusted', async () => {
       vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
-        normalizeWebConfig({ renderer: 'auto' }),
+        normalizeWebConfig({ renderer: 'auto', summarize: true }),
       );
       vi.mocked(convert).mockReturnValue(
         'You need to enable JavaScript to run this app.',
@@ -1806,7 +1886,7 @@ describe('WebFetchTool', () => {
 
     it('falls back to original HTTP content in auto mode when Lightpanda is unavailable or fails', async () => {
       vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
-        normalizeWebConfig({ renderer: 'auto' }),
+        normalizeWebConfig({ renderer: 'auto', summarize: true }),
       );
       vi.mocked(convert).mockReturnValue(
         'You need to enable JavaScript to run this app.',
@@ -1858,7 +1938,7 @@ describe('WebFetchTool', () => {
 
     it('never converts caller cancellation into an ordinary fallback in auto mode', async () => {
       vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
-        normalizeWebConfig({ renderer: 'auto' }),
+        normalizeWebConfig({ renderer: 'auto', summarize: true }),
       );
       vi.mocked(convert).mockReturnValue(
         'You need to enable JavaScript to run this app.',
@@ -1889,7 +1969,7 @@ describe('WebFetchTool', () => {
 
     it('in explicit lightpanda mode, renders rich HTML without reading HTTP body and skips non-HTML', async () => {
       vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
-        normalizeWebConfig({ renderer: 'lightpanda' }),
+        normalizeWebConfig({ renderer: 'lightpanda', summarize: true }),
       );
       const read = vi.fn(async () => ({
         done: false,
@@ -1984,7 +2064,7 @@ describe('WebFetchTool', () => {
 
     it('preserves source numbering when a URL fails and attributes redirected URLs', async () => {
       vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
-        normalizeWebConfig({ renderer: 'auto' }),
+        normalizeWebConfig({ renderer: 'auto', summarize: true }),
       );
       vi.mocked(convert).mockImplementation((raw) =>
         raw.includes('id="root"')
@@ -2035,15 +2115,18 @@ describe('WebFetchTool', () => {
       expect(result.llmContent).toContain(
         '[1] https://source-one.example/page',
       );
+      // Source numbering stays stable by original URL position: the failed
+      // second URL leaves a gap instead of renumbering the third source.
       expect(result.llmContent).toContain(
-        '[2] https://source-three.example/rendered-final',
+        '[3] https://source-three.example/rendered-final',
       );
+      expect(result.llmContent).toContain('source-two.example/fail');
     });
 
     it('uses Lightpanda in experimental direct WebFetch for HTML while keeping media unchanged', async () => {
       vi.spyOn(mockConfig, 'getDirectWebFetch').mockReturnValue(true);
       vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
-        normalizeWebConfig({ renderer: 'auto' }),
+        normalizeWebConfig({ renderer: 'auto', summarize: true }),
       );
       vi.mocked(convert).mockReturnValue(
         'You need to enable JavaScript to run this app.',
@@ -2079,7 +2162,7 @@ describe('WebFetchTool', () => {
 
       // Media in experimental mode continues bypassing Lightpanda even in explicit lightpanda mode
       vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
-        normalizeWebConfig({ renderer: 'lightpanda' }),
+        normalizeWebConfig({ renderer: 'lightpanda', summarize: true }),
       );
       renderSpy.mockClear();
       const imageBytes = Buffer.from('png-bytes');

@@ -896,6 +896,92 @@ while :; do sleep 1; done`,
   // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
   // and fixture shell scripts cannot be spawned without a shell.
   it.skipIf(process.platform === 'win32')(
+    'settles promptly on abort when final-destination DNS never resolves',
+    async () => {
+      const exe = await createFixtureExecutable(
+        'lp-dns-abort',
+        `
+      process.stdout.write(JSON.stringify({
+        url: 'https://hanging-dns.example/final',
+        http_status: 200,
+        headers: [],
+        dump: 'markdown',
+        content: '# Page',
+        error: null,
+        terminated: false,
+        bot_challenge: null,
+        page_status: {},
+      }));
+      `,
+      );
+      vi.mocked(fetchUtils.isPrivateIp).mockImplementation(
+        () => new Promise<boolean>(() => {}),
+      );
+
+      const renderer = new LightpandaRenderer(
+        { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
+        { useAvailabilityCache: false },
+      );
+      const controller = new AbortController();
+      const pending = renderer.render('https://public.example/', {
+        signal: controller.signal,
+        timeoutMs: 5000,
+        maxOutputBytes: 50_000,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      controller.abort(new Error('caller cancelled'));
+      await expect(pending).rejects.toMatchObject({ code: 'ABORTED' });
+    },
+  );
+
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'fails closed promptly when final-destination DNS exceeds its deadline',
+    async () => {
+      const exe = await createFixtureExecutable(
+        'lp-dns-timeout',
+        `
+      process.stdout.write(JSON.stringify({
+        url: 'https://hanging-dns.example/final',
+        http_status: 200,
+        headers: [],
+        dump: 'markdown',
+        content: '# Page',
+        error: null,
+        terminated: false,
+        bot_challenge: null,
+        page_status: {},
+      }));
+      `,
+      );
+      vi.mocked(fetchUtils.isPrivateIp).mockImplementation(
+        () => new Promise<boolean>(() => {}),
+      );
+
+      const renderer = new LightpandaRenderer(
+        { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
+        {
+          useAvailabilityCache: false,
+          finalDestinationDnsTimeoutMs: 50,
+        },
+      );
+
+      await expect(
+        renderer.render('https://public.example/', {
+          signal: new AbortController().signal,
+          timeoutMs: 5000,
+          maxOutputBytes: 50_000,
+        }),
+      ).rejects.toMatchObject({ code: 'BLOCKED_DESTINATION' });
+    },
+  );
+
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
     'classifies missing dynamic linker ENOENT on an existing executable as unsupported platform and caches it',
     async () => {
       const missingLinkerBin = path.join(tempDir, 'lp-musl-mismatch');

@@ -146,6 +146,55 @@ describe('fetch utils', () => {
       expect(await isPrivateIp('http://8.8.8.8/')).toBe(false);
       expect(await isPrivateIp('https://google.com/')).toBe(false);
     });
+
+    it('fails closed promptly when DNS never settles and a timeout is given', async () => {
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(() => new Promise<LookupAddress[]>(() => {}));
+
+      await expect(
+        isPrivateIp('https://never-resolves-example.com/', {
+          timeoutMs: 25,
+        }),
+      ).resolves.toBe(true);
+    });
+
+    it('fails closed promptly when aborted while DNS is pending', async () => {
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(() => new Promise<LookupAddress[]>(() => {}));
+
+      const controller = new AbortController();
+      const pending = isPrivateIp('https://abort-during-dns-example.com/', {
+        signal: controller.signal,
+      });
+      controller.abort();
+      await expect(pending).resolves.toBe(true);
+    });
+
+    it('coalesces concurrent and recent checks for a hostname into one lookup', async () => {
+      let lookups = 0;
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(async () => {
+        lookups += 1;
+        return [{ address: '93.184.216.34', family: 4 }];
+      });
+
+      const url = 'https://coalesce-example.com/page';
+      await Promise.all([isPrivateIp(url), isPrivateIp(url)]);
+      expect(await isPrivateIp(url)).toBe(false);
+      expect(lookups).toBe(1);
+    });
   });
 
   describe('isPrivateIpAsync', () => {
