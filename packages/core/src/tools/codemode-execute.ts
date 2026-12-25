@@ -1,12 +1,11 @@
-import * as fs from 'node:fs/promises';
-import * as path from 'node:path';
 import * as util from 'node:util';
-import * as vm from 'node:vm';
-import { glob } from 'glob';
+import { Worker, type WorkerOptions } from 'node:worker_threads';
+import { globIterate } from 'glob';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import { type Config } from '../config/config.js';
 import { getErrorMessage } from '../utils/errors.js';
 import { resolveToRealPath } from '../utils/paths.js';
+import { CODEMODE_WORKER_SOURCE } from './codemode-worker-source.js';
 import { EXECUTE_DEFINITION } from './definitions/coreTools.js';
 import { resolveToolDeclaration } from './definitions/resolver.js';
 import { EXECUTE_DISPLAY_NAME, EXECUTE_TOOL_NAME } from './tool-names.js';
@@ -29,6 +28,16 @@ const MAX_OUTPUT_CHARS = 32_000;
 const MAX_FILE_READ_BYTES = 256 * 1024;
 const MAX_GLOB_RESULTS = 200;
 const MAX_GREP_MATCHES = 100;
+const MAX_RESULT_CHARS = 1_000_000;
+
+type ResultPayload =
+  { kind: 'undefined' } | { kind: 'json' | 'text'; text: string };
+
+type WorkerToHostMessage =
+  | { type: 'validate-request'; id: number; path: string }
+  | { type: 'glob-request'; id: number; pattern: string; cwd: string }
+  | { type: 'done'; logs: string[]; payload: ResultPayload }
+  | { type: 'error'; message: string; logs: string[] };
 
 function formatOutputValue(value: unknown): string {
   if (typeof value === 'string') {
@@ -47,165 +56,246 @@ function capOutput(text: string): string {
   );
 }
 
+function toAbortError(signal: AbortSignal): Error {
+  const reason: unknown = signal.reason;
+  if (reason instanceof Error) {
+    return reason;
+  }
+  const message = getErrorMessage(reason);
+  const error = new Error(
+    message.length > 0 ? message : 'Execution aborted by caller.',
+  );
+  error.name = 'AbortError';
+  return error;
+}
+
+function deserializeResult(payload: ResultPayload): unknown {
+  if (payload.kind === 'undefined') {
+    return undefined;
+  }
+  if (payload.kind === 'json') {
+    try {
+      return JSON.parse(payload.text) as unknown;
+    } catch {
+      return payload.text;
+    }
+  }
+  return payload.text;
+}
+
 /**
- * Runs a read-only JavaScript inspection script inside an isolated V8 VM context
- * with workspace-scoped helper APIs and strict timeout / output bounds.
+ * Runs a read-only JavaScript inspection script in a dedicated worker
+ * thread (see codemode-worker-source.ts) so the execution deadline and
+ * caller cancellation can forcibly terminate the script — including async
+ * continuations and helper operations — instead of merely racing it.
+ * Path validation stays on the host (over RPC) because
+ * `Config.validatePathAccess` is stateful host logic; glob enumeration
+ * also stays host-side but runs on a cancellable async iterator.
+ *
+ * The returned promise settles only after the worker has exited, so a
+ * timeout or abort can never return while orphaned work keeps running.
  */
 export async function runSandboxedInspection(
   code: string,
   config: Config,
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  abortSignal?: AbortSignal,
 ): Promise<{ logs: string[]; result: unknown }> {
-  const targetDir = config.getTargetDir();
-  const logs: string[] = [];
+  if (abortSignal?.aborted) {
+    throw toAbortError(abortSignal);
+  }
 
-  const assertWorkspaceReadPath = (relOrAbsPath: string): string => {
-    const resolved = path.resolve(targetDir, relOrAbsPath);
-    let realTarget = resolved;
-    try {
-      realTarget = resolveToRealPath(resolved);
-    } catch {
-      realTarget = resolved;
-    }
-    const err = config.validatePathAccess(realTarget, 'read');
-    if (err) {
-      throw new Error(err);
-    }
-    return realTarget;
+  // `type: 'module'` is supported by the runtime but missing from the
+  // installed @types/node WorkerOptions, hence the local intersection.
+  const workerOptions: WorkerOptions & { type: 'module' } = {
+    eval: true,
+    type: 'module',
+    workerData: {
+      code,
+      targetDir: config.getTargetDir(),
+      timeoutMs,
+      limits: {
+        maxFileReadBytes: MAX_FILE_READ_BYTES,
+        maxGlobResults: MAX_GLOB_RESULTS,
+        maxGrepMatches: MAX_GREP_MATCHES,
+        maxOutputChars: MAX_OUTPUT_CHARS,
+        maxResultChars: MAX_RESULT_CHARS,
+      },
+    },
   };
+  const worker = new Worker(CODEMODE_WORKER_SOURCE, workerOptions);
 
-  const sandboxApi = {
-    console: {
-      log: (...args: unknown[]) => {
-        logs.push(args.map((a) => formatOutputValue(a)).join(' '));
-      },
-      warn: (...args: unknown[]) => {
-        logs.push('[warn] ' + args.map((a) => formatOutputValue(a)).join(' '));
-      },
-      error: (...args: unknown[]) => {
-        logs.push('[error] ' + args.map((a) => formatOutputValue(a)).join(' '));
-      },
-    },
-    readFile: async (
-      filePath: string,
-      opts?: { startLine?: number; endLine?: number },
-    ): Promise<string> => {
-      const safePath = assertWorkspaceReadPath(filePath);
-      const stat = await fs.stat(safePath);
-      if (
-        stat.size > MAX_FILE_READ_BYTES &&
-        !opts?.startLine &&
-        !opts?.endLine
-      ) {
-        throw new Error(
-          `File "${filePath}" exceeds ${MAX_FILE_READ_BYTES} bytes without startLine/endLine slice.`,
-        );
+  return new Promise<{ logs: string[]; result: unknown }>((resolve, reject) => {
+    let settled = false;
+    let failure: Error | null = null;
+    const runController = new AbortController();
+    const hostTasks = new Set<Promise<unknown>>();
+
+    const finish = async (
+      error: Error | null,
+      value?: { logs: string[]; result: unknown },
+    ): Promise<void> => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      abortSignal?.removeEventListener('abort', onAbort);
+      runController.abort();
+      worker.off('message', onMessage);
+      worker.off('error', onWorkerError);
+      worker.off('exit', onExit);
+      try {
+        await worker.terminate();
+      } catch {
+        // Worker already gone; termination is best-effort at this point.
       }
-      const raw = await fs.readFile(safePath, 'utf-8');
-      if (opts?.startLine !== undefined || opts?.endLine !== undefined) {
-        const lines = raw.split('\n');
-        const start = Math.max(1, opts.startLine ?? 1) - 1;
-        const end = opts.endLine ?? lines.length;
-        return lines.slice(start, end).join('\n');
+      if (hostTasks.size > 0) {
+        await Promise.allSettled([...hostTasks]);
       }
-      return raw;
-    },
-    listDir: async (dirPath: string = '.'): Promise<string[]> => {
-      const safePath = assertWorkspaceReadPath(dirPath);
-      const entries = await fs.readdir(safePath, { withFileTypes: true });
-      return entries
-        .map((e) => (e.isDirectory() ? `${e.name}/` : e.name))
-        .sort();
-    },
-    glob: async (pattern: string): Promise<string[]> => {
-      const safeBase = assertWorkspaceReadPath('.');
-      const matches = await glob(pattern, {
-        cwd: safeBase,
+      if (error) {
+        if (value?.logs && value.logs.length > 0) {
+          (error as Error & { logs?: string[] }).logs = value.logs;
+        }
+        reject(error);
+      } else {
+        resolve(value ?? { logs: [], result: undefined });
+      }
+    };
+
+    const shutdown = (): void => {
+      if (settled) return;
+      runController.abort();
+      void finish(
+        failure ?? new Error(`Execution timed out after ${timeoutMs}ms.`),
+      );
+    };
+
+    const timer = setTimeout(() => {
+      failure = new Error(`Execution timed out after ${timeoutMs}ms.`);
+      shutdown();
+    }, timeoutMs);
+
+    const onAbort = (): void => {
+      if (abortSignal) {
+        failure = toAbortError(abortSignal);
+      }
+      shutdown();
+    };
+    abortSignal?.addEventListener('abort', onAbort, { once: true });
+
+    const handleValidate = (id: number, requestedPath: string): void => {
+      let realTarget = requestedPath;
+      try {
+        realTarget = resolveToRealPath(requestedPath);
+      } catch {
+        realTarget = requestedPath;
+      }
+      let error: string | null = null;
+      try {
+        error = config.validatePathAccess(realTarget, 'read');
+      } catch (e) {
+        error = getErrorMessage(e);
+      }
+      if (!settled) {
+        worker.postMessage({
+          type: 'validate-response',
+          id,
+          error,
+          realPath: realTarget,
+        });
+      }
+    };
+
+    const runHostGlob = async (
+      pattern: string,
+      cwd: string,
+    ): Promise<string[]> => {
+      const matches: string[] = [];
+      const iterator = globIterate(pattern, {
+        cwd,
         nodir: true,
         ignore: ['**/node_modules/**', '**/.git/**'],
+        // Native glob cancellation: stops the walk itself on abort, instead
+        // of relying only on the per-entry break below (which leaves the
+        // underlying walker paused behind a destroyed stream).
+        signal: runController.signal,
       });
-      return matches.slice(0, MAX_GLOB_RESULTS).sort();
-    },
-    grep: async (
-      pattern: string,
-      subPath: string = '.',
-    ): Promise<Array<{ file: string; line: number; text: string }>> => {
-      const safeTarget = assertWorkspaceReadPath(subPath);
-      const regex = new RegExp(pattern, 'i');
-      const results: Array<{ file: string; line: number; text: string }> = [];
+      for await (const entry of iterator) {
+        if (runController.signal.aborted) {
+          break;
+        }
+        matches.push(entry);
+      }
+      return matches;
+    };
 
-      const searchSingleFile = async (absFile: string): Promise<void> => {
-        if (results.length >= MAX_GREP_MATCHES) return;
-        const stat = await fs.stat(absFile);
-        if (stat.size > MAX_FILE_READ_BYTES) return;
-        const raw = await fs.readFile(absFile, 'utf-8');
-        const lines = raw.split('\n');
-        for (let idx = 0; idx < lines.length; idx++) {
-          const line = lines[idx] ?? '';
-          if (regex.test(line)) {
-            results.push({
-              file: path.relative(targetDir, absFile) || absFile,
-              line: idx + 1,
-              text: line.slice(0, 240),
+    const handleGlob = (id: number, pattern: string, cwd: string): void => {
+      const task: Promise<void> = (async () => {
+        try {
+          const matches = await runHostGlob(pattern, cwd);
+          if (!settled) {
+            worker.postMessage({ type: 'glob-response', id, matches });
+          }
+        } catch (e) {
+          if (!settled) {
+            worker.postMessage({
+              type: 'glob-response',
+              id,
+              error: getErrorMessage(e),
+              matches: [],
             });
-            if (results.length >= MAX_GREP_MATCHES) {
-              break;
-            }
           }
         }
+      })();
+      hostTasks.add(task);
+      const forget = (): void => {
+        hostTasks.delete(task);
       };
+      void task.then(forget, forget);
+    };
 
-      const targetStat = await fs.stat(safeTarget);
-      if (targetStat.isFile()) {
-        await searchSingleFile(safeTarget);
-        return results;
+    const onMessage = (msg: WorkerToHostMessage): void => {
+      switch (msg.type) {
+        case 'validate-request':
+          handleValidate(msg.id, msg.path);
+          break;
+        case 'glob-request':
+          handleGlob(msg.id, msg.pattern, msg.cwd);
+          break;
+        case 'done':
+          void finish(null, {
+            logs: msg.logs,
+            result: deserializeResult(msg.payload),
+          });
+          break;
+        case 'error':
+          void finish(new Error(msg.message), {
+            logs: msg.logs,
+            result: undefined,
+          });
+          break;
+        default:
+          break;
       }
+    };
 
-      const files = await glob('**/*', {
-        cwd: safeTarget,
-        nodir: true,
-        ignore: ['**/node_modules/**', '**/.git/**'],
-      });
-      for (const rel of files) {
-        if (results.length >= MAX_GREP_MATCHES) break;
-        const candidate = path.join(safeTarget, rel);
-        if (!config.validatePathAccess(candidate, 'read')) {
-          await searchSingleFile(candidate);
-        }
-      }
-      return results;
-    },
-  };
+    const onWorkerError = (err: Error): void => {
+      void finish(err);
+    };
 
-  const context = vm.createContext(sandboxApi, {
-    codeGeneration: { strings: false, wasm: false },
+    const onExit = (exitCode: number): void => {
+      if (settled) return;
+      void finish(
+        failure ??
+          new Error(
+            `CodeMode worker exited unexpectedly (exit code ${exitCode}).`,
+          ),
+      );
+    };
+
+    worker.on('message', onMessage);
+    worker.on('error', onWorkerError);
+    worker.on('exit', onExit);
   });
-
-  const wrapped = `(async () => {\n${code}\n})()`;
-  const script = new vm.Script(wrapped, { filename: 'm31a-codemode.js' });
-  const executionPromise: unknown = script.runInContext(context, {
-    timeout: timeoutMs,
-  });
-
-  const resolvedPromise = Promise.resolve(executionPromise);
-
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const result = await Promise.race([
-      resolvedPromise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error(`Execution timed out after ${timeoutMs}ms.`)),
-          timeoutMs,
-        );
-      }),
-    ]);
-    return { logs, result };
-  } finally {
-    if (timer) {
-      clearTimeout(timer);
-    }
-  }
 }
 
 class ExecuteToolInvocation extends BaseToolInvocation<
@@ -227,13 +317,13 @@ class ExecuteToolInvocation extends BaseToolInvocation<
     return `Execute read-only JS inspection (${preview.slice(0, 60)})`;
   }
 
-  async execute({
-    abortSignal: _abortSignal,
-  }: ExecuteOptions): Promise<ToolResult> {
+  async execute({ abortSignal }: ExecuteOptions): Promise<ToolResult> {
     try {
       const { logs, result } = await runSandboxedInspection(
         this.params.code,
         this.config,
+        DEFAULT_TIMEOUT_MS,
+        abortSignal,
       );
       const parts: string[] = [];
       if (logs.length > 0) {
@@ -257,8 +347,17 @@ class ExecuteToolInvocation extends BaseToolInvocation<
       };
     } catch (error) {
       const msg = getErrorMessage(error);
+      const rawLogs =
+        typeof error === 'object' && error !== null && 'logs' in error
+          ? error.logs
+          : undefined;
+      const errorLogs = Array.isArray(rawLogs)
+        ? rawLogs.filter((l): l is string => typeof l === 'string')
+        : [];
+      const logText =
+        errorLogs.length > 0 ? `\nConsole:\n${errorLogs.join('\n')}` : '';
       return {
-        llmContent: `Sandboxed execute error: ${msg}`,
+        llmContent: `Sandboxed execute error: ${msg}${logText}`,
         returnDisplay: `Error: ${msg}`,
         error: {
           message: msg,
