@@ -522,7 +522,7 @@ describe('BaseSettingsDialog', () => {
         rawValue: { foo: 'bar' },
         editValue: '{"foo":"bar"}',
       };
-      const { stdin } = await renderDialog({
+      const { stdin, unmount } = await renderDialog({
         items: [objectItem],
       });
 
@@ -541,12 +541,13 @@ describe('BaseSettingsDialog', () => {
           expect.objectContaining({ type: 'object' }),
         );
       });
+      unmount();
     });
 
     it('should commit edit on Enter', async () => {
       const items = createMockItems(4);
       const stringItem = items.find((i) => i.type === 'string')!;
-      const { stdin, waitUntilReady, unmount } = await renderDialog({
+      const { stdin, lastFrame, waitUntilReady, unmount } = await renderDialog({
         items: [stringItem],
       });
 
@@ -556,11 +557,13 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      // Type some characters
+      // Type some characters and wait for the edit buffer to render
       await act(async () => {
         stdin.write('x');
       });
-      await waitUntilReady();
+      await waitFor(() => {
+        expect(lastFrame()).toContain('test-valuex');
+      });
 
       // Commit with Enter
       await act(async () => {
