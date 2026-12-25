@@ -25,5 +25,17 @@ describe('cryptoUtils', () => {
       const input = ['id-123', 'id-456'];
       expect(deriveStableId(input)).toBe(deriveStableId(input));
     });
+
+    it('should preserve legacy IDs for separator-free inputs', () => {
+      expect(deriveStableId(['environment-context'])).toBe(
+        'd04923d38bb0f6017037e74183378ef4',
+      );
+    });
+
+    it('should disambiguate IDs containing the separator', () => {
+      expect(deriveStableId(['a|b', 'c'])).not.toBe(
+        deriveStableId(['a', 'b|c']),
+      );
+    });
   });
 });

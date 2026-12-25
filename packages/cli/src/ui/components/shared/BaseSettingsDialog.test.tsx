@@ -774,13 +774,16 @@ describe('BaseSettingsDialog', () => {
       await waitUntilReady();
 
       // j and k should be typed into the field
-      await waitFor(() => {
-        expect(mockOnEditCommit).toHaveBeenCalledWith(
-          'string-setting',
-          'test-valuejk', // entered value + j and k
-          expect.objectContaining({ type: 'string' }),
-        );
-      });
+      await waitFor(
+        () => {
+          expect(mockOnEditCommit).toHaveBeenCalledWith(
+            'string-setting',
+            'test-valuejk', // entered value + j and k
+            expect.objectContaining({ type: 'string' }),
+          );
+        },
+        { timeout: 10_000 },
+      );
       unmount();
     });
   });

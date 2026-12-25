@@ -15,7 +15,7 @@ export function getPromptIdWithFallback(componentName: string): string {
     return promptId;
   }
 
-  const fallbackId = `${componentName}-fallback-${Date.now()}-${randomUUID()}`;
+  const fallbackId = `${componentName}-fallback-${Date.now()}-${randomUUID().replace(/-/g, '')}`;
   debugLogger.warn(
     `Could not find promptId in context for ${componentName}. This is unexpected. Using a fallback ID: ${fallbackId}`,
   );
