@@ -76,6 +76,7 @@ vi.mock('os', async () => {
 describe('sea-launch', () => {
   describe('main', () => {
     it('executes main logic', async () => {
+      const originalTitle = process.title;
       const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {});
       const consoleSpy = vi
         .spyOn(globalThis.console, 'error')
@@ -87,13 +88,17 @@ describe('sea-launch', () => {
         return Buffer.from('content');
       });
 
-      await main(mockGetAsset);
+      try {
+        await main(mockGetAsset);
 
-      expect(consoleSpy).toHaveBeenCalled();
-      expect(exitSpy).toHaveBeenCalled();
-
-      exitSpy.mockRestore();
-      consoleSpy.mockRestore();
+        expect(process.title).toBe('m31a');
+        expect(consoleSpy).toHaveBeenCalled();
+        expect(exitSpy).toHaveBeenCalled();
+      } finally {
+        process.title = originalTitle;
+        exitSpy.mockRestore();
+        consoleSpy.mockRestore();
+      }
     });
   });
 

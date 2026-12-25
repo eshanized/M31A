@@ -274,6 +274,8 @@ async function main(getAssetFn = getAsset) {
 
   sanitizeArgv(process.argv, process.execPath);
 
+  process.title = 'm31a';
+
   const manifestJson = getAssetFn('manifest.json', 'utf8');
   if (!manifestJson) {
     console.error('Fatal Error: Corrupted binary. Please reinstall.');

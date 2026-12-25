@@ -50,6 +50,7 @@ async function getMemoryNodeArgs(): Promise<string[]> {
 }
 
 async function run() {
+  process.title = 'm31a';
   const scriptArgs = getScriptArgs();
   if (
     scriptArgs.length === 1 &&
