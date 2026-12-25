@@ -153,17 +153,31 @@ describe('isStrictlyApproved', () => {
 
   it('rejects a hasError:false parse whose details omit a root', async () => {
     // Real getCommandRootsAsync still derives both roots for this input, so
-    // the roots/details length check detects the divergence. A parser that
-    // truncates both derivations equally cannot be detected at this layer
-    // (see PR description).
+    // the roots/details length check detects the divergence. Parser-internal
+    // truncation that affects every derivation equally is covered by the
+    // parser-level isComplete evidence (#326).
     vi.mocked(shellUtils.parseCommandDetailsAsync).mockResolvedValueOnce({
       details: [{ name: 'ls', text: 'ls -la', startIndex: 0 }],
       hasError: false,
+      isComplete: true,
     });
     expect(
       await isStrictlyApproved(createRequest('bash', ['-c', 'ls -la && pwd']), [
         'cat',
       ]),
     ).toBe(false);
+  });
+
+  it('rejects a hasError:false parse that reports itself incomplete (#326)', async () => {
+    // Details and the real roots derivation agree on this single command,
+    // so only the parser-level completeness evidence can reject it.
+    vi.mocked(shellUtils.parseCommandDetailsAsync).mockResolvedValueOnce({
+      details: [{ name: 'ls', text: 'ls -la', startIndex: 0 }],
+      hasError: false,
+      isComplete: false,
+    });
+    expect(await isStrictlyApproved(createRequest('ls', ['-la']), ['ls'])).toBe(
+      false,
+    );
   });
 });

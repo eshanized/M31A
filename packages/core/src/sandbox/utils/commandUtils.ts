@@ -44,7 +44,12 @@ export async function isStrictlyApproved(
         undefined,
         { allowBashFallback: false },
       );
-      if (!parsed || parsed.hasError) return false;
+      // Parser-level completeness (#326): roots/pipeline length checks
+      // derive from the same parse and cannot detect equal truncation of
+      // every derivation, so require the parser's own completeness
+      // evidence; missing evidence fails closed.
+      if (!parsed || parsed.hasError || parsed.isComplete !== true)
+        return false;
       const executableDetails = parsed.details.filter(
         (detail) => !REDIRECTION_NAMES.has(detail.name),
       );

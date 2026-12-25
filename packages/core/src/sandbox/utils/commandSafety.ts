@@ -71,7 +71,11 @@ export async function isStrictlyApproved(
     const parsed = parseCommandDetails(stripped, undefined, {
       allowBashFallback: false,
     });
-    if (!parsed || parsed.hasError) {
+    // Parser-level completeness (#326): length checks against
+    // splitCommands() cannot detect a parser that truncated every
+    // derivation equally, so approval additionally requires the parser's
+    // own completeness evidence. Missing evidence fails closed.
+    if (!parsed || parsed.hasError || parsed.isComplete !== true) {
       return false;
     }
     const executableDetails = parsed.details.filter(

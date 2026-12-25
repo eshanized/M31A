@@ -220,14 +220,29 @@ if ($errors -and $errors.Count -gt 0) {
 $commandAsts = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true)
 $commandObjects = @()
 $hasRedirection = $false
+# Parser-level completeness accounting (#326): every CommandAst must be
+# emitted below, counted as covered (an invocation whose first element is a
+# script block; its inner commands are emitted separately), or counted as
+# skipped. A skipped CommandAst (e.g. an invocation or dot-source of a
+# variable, whose dynamic target has no static name) makes the parse
+# incomplete instead of being silently dropped.
+$emittedCommandCount = 0
+$skippedCommandCount = 0
+$coveredCommandCount = 0
 foreach ($commandAst in $commandAsts) {
   if ($commandAst.Redirections.Count -gt 0) {
     $hasRedirection = $true
   }
   $name = $commandAst.GetCommandName()
   if ([string]::IsNullOrWhiteSpace($name)) {
+    if ($commandAst.CommandElements.Count -gt 0 -and $commandAst.CommandElements[0] -is [System.Management.Automation.Language.ScriptBlockExpressionAst]) {
+      $coveredCommandCount++
+    } else {
+      $skippedCommandCount++
+    }
     continue
   }
+  $emittedCommandCount++
   $cmdArgs = @()
   if ($commandAst.CommandElements.Count -gt 1) {
     for ($i = 1; $i -lt $commandAst.CommandElements.Count; $i++) {
@@ -241,6 +256,7 @@ foreach ($commandAst in $commandAsts) {
     args = @($cmdArgs)
   }
 }
+$allInvokeMembers = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] }, $true)
 $staticInvocations = $ast.FindAll({
   param($node)
   $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and (
@@ -272,9 +288,17 @@ $hasSubExpr = $ast.FindAll({
   ($node -is [System.Management.Automation.Language.ParenExpressionAst] -and
    $node.Pipeline.FindAll({ param($p) $p -is [System.Management.Automation.Language.CommandAst] }, $false).Count -gt 0)
 }, $true).Count -gt 0
+$skippedInvokeMemberCount = $allInvokeMembers.Count - $staticInvocations.Count
 [PSCustomObject]@{
   success = $true
   commands = @($commandObjects)
+  commandAstCount = $commandAsts.Count
+  emittedCommandCount = $emittedCommandCount
+  skippedCommandCount = $skippedCommandCount
+  coveredCommandCount = $coveredCommandCount
+  invokeMemberAstCount = $allInvokeMembers.Count
+  emittedInvokeMemberCount = $staticInvocations.Count
+  isComplete = ($skippedCommandCount -eq 0 -and $skippedInvokeMemberCount -eq 0)
   hasRedirection = $hasRedirection
   hasCommandSubstitution = $hasSubExpr
 } | ConvertTo-Json -Compress -Depth 4
@@ -511,6 +535,100 @@ function hasPromptCommandTransform(root: Node): boolean {
   return false;
 }
 
+/**
+ * Node types that extractNameFromNode can turn into a ParsedCommandDetail.
+ * An executable node of one of these types that yields no detail means the
+ * parser dropped a command the grammar did represent.
+ */
+const BASH_DETAIL_NODE_TYPES = new Set([
+  'command',
+  'declaration_command',
+  'unset_command',
+  'test_command',
+  'file_redirect',
+  'heredoc_redirect',
+  'herestring_redirect',
+  'command_substitution',
+  'backtick_substitution',
+  'process_substitution',
+  'subshell',
+]);
+
+/**
+ * Shell keyword prefixes this tree-sitter-bash grammar has no dedicated node
+ * types for (there is no time_clause/coproc_clause rule): `time rm ...` and
+ * `coproc rm ...` lex as a plain `command` named `time`/`coproc` with the
+ * actual invocation as bare word arguments, and `coproc x { rm ...; }`
+ * additionally mislexes the closing brace as a command named `}`. In all
+ * these forms the executed command is not represented as its own detail, so
+ * the parse is incomplete regardless of the (unrelated) error flag.
+ */
+const BASH_UNREPRESENTED_PREFIX_COMMANDS = new Set(['coproc', 'time']);
+
+/**
+ * Parser-level completeness for Bash (#326): walks the primary tree (not
+ * the derived details) and reports whether every executable construct is
+ * represented. Incomplete when error-recovered (ERROR/MISSING) nodes are
+ * present, when an executable node produced no detail, or when a keyword
+ * prefix hides the real invocation inside another command's arguments.
+ */
+function hasIncompleteBashExecutableCoverage(root: Node): boolean {
+  const stack: Node[] = [root];
+
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (!current) {
+      continue;
+    }
+
+    if (current.type === 'ERROR' || current.isMissing) {
+      return true;
+    }
+
+    if (BASH_DETAIL_NODE_TYPES.has(current.type)) {
+      const name = extractNameFromNode(current);
+      if (!name || !name.trim()) {
+        return true;
+      }
+
+      if (current.type === 'command') {
+        if (name === '{' || name === '}') {
+          return true;
+        }
+        if (BASH_UNREPRESENTED_PREFIX_COMMANDS.has(name)) {
+          const nameNode = current.childForFieldName('name');
+          let hasUnrepresentedArgument = false;
+          for (let i = 0; i < current.childCount; i += 1) {
+            const child = current.child(i);
+            if (
+              child &&
+              child.startIndex !== nameNode?.startIndex &&
+              child.type !== 'command_name' &&
+              child.type !== 'comment' &&
+              child.type !== 'variable_assignment'
+            ) {
+              hasUnrepresentedArgument = true;
+              break;
+            }
+          }
+          if (hasUnrepresentedArgument) {
+            return true;
+          }
+        }
+      }
+    }
+
+    for (let i = current.childCount - 1; i >= 0; i -= 1) {
+      const child = current.child(i);
+      if (child) {
+        stack.push(child);
+      }
+    }
+  }
+
+  return false;
+}
+
 export function parseBashCommandDetails(
   command: string,
 ): CommandParseResult | null {
@@ -537,9 +655,15 @@ export function parseBashCommandDetails(
   try {
     const details = collectCommandDetails(tree.rootNode, command);
 
+    // Completeness is assessed against the tree itself, never against
+    // derivations of `details` (#326), and incompleteness folds into
+    // hasError so every existing hasError consumer fails closed.
+    const isComplete =
+      details.length > 0 && !hasIncompleteBashExecutableCoverage(tree.rootNode);
+
     const hasError =
       tree.rootNode.hasError ||
-      details.length === 0 ||
+      !isComplete ||
       hasPromptCommandTransform(tree.rootNode);
 
     if (hasError) {
@@ -568,6 +692,7 @@ export function parseBashCommandDetails(
     return {
       details: details.sort((a, b) => a.startIndex - b.startIndex),
       hasError,
+      isComplete,
     };
   } finally {
     tree.delete();
@@ -584,8 +709,21 @@ interface RawPowerShellCommand {
 interface RawPowerShellParsePayload {
   success?: unknown;
   commands?: unknown;
+  commandAstCount?: unknown;
+  emittedCommandCount?: unknown;
+  skippedCommandCount?: unknown;
+  coveredCommandCount?: unknown;
+  invokeMemberAstCount?: unknown;
+  emittedInvokeMemberCount?: unknown;
+  isComplete?: unknown;
   hasRedirection?: unknown;
   hasCommandSubstitution?: unknown;
+}
+
+function asNonNegativeInteger(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+    ? value
+    : undefined;
 }
 
 function isRawPowerShellCommand(value: unknown): value is RawPowerShellCommand {
@@ -598,27 +736,40 @@ function isRawPowerShellParsePayload(
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function parsePowerShellParserOutput(
+/**
+ * Validates one PowerShell parser-script payload. Exported for deterministic
+ * truncated-payload tests at the shell-utils layer (#326).
+ *
+ * Completeness is never inferred from the surviving entries alone: the
+ * payload must carry the parser script's own AST accounting
+ * (commandAstCount/emitted/skipped/covered and invoke-member counts, plus
+ * its isComplete flag) and the counts must reconcile with the entries
+ * actually present. Any dropped/invalid entry, invalid span, dropped arg,
+ * missing/mismatched count, or skipped executable construct makes the
+ * result incomplete — and incompleteness folds into hasError so all
+ * existing consumers fail closed.
+ */
+export function parsePowerShellParserOutput(
   rawStdout: string,
   originalCommand: string,
 ): CommandParseResult {
   const output = rawStdout.trim();
   if (!output) {
-    return { details: [], hasError: true };
+    return { details: [], hasError: true, isComplete: false };
   }
 
   let parsedUnknown: unknown;
   try {
     parsedUnknown = JSON.parse(output);
   } catch {
-    return { details: [], hasError: true };
+    return { details: [], hasError: true, isComplete: false };
   }
 
   if (
     !isRawPowerShellParsePayload(parsedUnknown) ||
     parsedUnknown.success !== true
   ) {
-    return { details: [], hasError: true };
+    return { details: [], hasError: true, isComplete: false };
   }
 
   const rawCommandsField = parsedUnknown.commands;
@@ -627,41 +778,113 @@ function parsePowerShellParserOutput(
     : isRawPowerShellCommand(rawCommandsField)
       ? [rawCommandsField]
       : [];
+  // A non-array/non-object commands field on a successful payload cannot be
+  // accounted for; treat its entries as dropped rather than as "no commands".
+  let droppedEntries = 0;
+  if (
+    !Array.isArray(rawCommandsField) &&
+    !isRawPowerShellCommand(rawCommandsField)
+  ) {
+    droppedEntries = 1;
+  }
+  let droppedArgs = 0;
 
   const details = rawCommands
     .map((commandDetail): ParsedCommandDetail | null => {
       if (
         !isRawPowerShellCommand(commandDetail) ||
-        typeof commandDetail.name !== 'string'
+        typeof commandDetail.name !== 'string' ||
+        typeof commandDetail.text !== 'string' ||
+        typeof commandDetail.startIndex !== 'number'
       ) {
+        droppedEntries++;
         return null;
       }
 
       const name = normalizeCommandName(commandDetail.name);
-      const text =
-        typeof commandDetail.text === 'string'
-          ? commandDetail.text.trim()
-          : originalCommand;
-      const rawArgs = commandDetail.args;
+      const text = commandDetail.text.trim();
+      const startIndex = commandDetail.startIndex;
+      if (
+        !name ||
+        !text ||
+        !Number.isInteger(startIndex) ||
+        startIndex < 0 ||
+        startIndex > originalCommand.length
+      ) {
+        droppedEntries++;
+        return null;
+      }
 
-      return {
-        name,
-        text,
-        startIndex:
-          typeof commandDetail.startIndex === 'number'
-            ? commandDetail.startIndex
-            : 0,
-        args: Array.isArray(rawArgs)
-          ? rawArgs.filter((arg): arg is string => typeof arg === 'string')
-          : undefined,
-      };
+      const rawArgs = commandDetail.args;
+      let args: string[] | undefined;
+      if (rawArgs !== undefined) {
+        if (!Array.isArray(rawArgs)) {
+          droppedArgs++;
+        } else {
+          args = rawArgs.filter((arg): arg is string => {
+            if (typeof arg !== 'string') {
+              droppedArgs++;
+              return false;
+            }
+            return true;
+          });
+        }
+      }
+
+      return { name, text, startIndex, args };
     })
     .filter((detail): detail is ParsedCommandDetail => detail !== null)
     .sort((a, b) => a.startIndex - b.startIndex);
 
+  const commandAstCount = asNonNegativeInteger(parsedUnknown.commandAstCount);
+  const emittedCommandCount = asNonNegativeInteger(
+    parsedUnknown.emittedCommandCount,
+  );
+  const skippedCommandCount = asNonNegativeInteger(
+    parsedUnknown.skippedCommandCount,
+  );
+  const coveredCommandCount = asNonNegativeInteger(
+    parsedUnknown.coveredCommandCount,
+  );
+  const invokeMemberAstCount = asNonNegativeInteger(
+    parsedUnknown.invokeMemberAstCount,
+  );
+  const emittedInvokeMemberCount = asNonNegativeInteger(
+    parsedUnknown.emittedInvokeMemberCount,
+  );
+
+  const countsAccounted =
+    commandAstCount !== undefined &&
+    emittedCommandCount !== undefined &&
+    skippedCommandCount !== undefined &&
+    coveredCommandCount !== undefined &&
+    invokeMemberAstCount !== undefined &&
+    emittedInvokeMemberCount !== undefined &&
+    emittedCommandCount + skippedCommandCount + coveredCommandCount ===
+      commandAstCount &&
+    emittedInvokeMemberCount <= invokeMemberAstCount;
+
+  const payloadIsComplete =
+    parsedUnknown.isComplete === true &&
+    skippedCommandCount === 0 &&
+    invokeMemberAstCount !== undefined &&
+    emittedInvokeMemberCount !== undefined &&
+    emittedInvokeMemberCount === invokeMemberAstCount;
+
+  const isComplete =
+    countsAccounted &&
+    payloadIsComplete &&
+    droppedEntries === 0 &&
+    droppedArgs === 0 &&
+    details.length === rawCommands.length &&
+    rawCommands.length ===
+      (emittedCommandCount ?? -1) + (emittedInvokeMemberCount ?? -1) &&
+    details.length > 0;
+
   return {
     details,
-    hasError: details.length === 0,
+    hasError: details.length === 0 || !isComplete,
+    isComplete,
     hasRedirection:
       typeof parsedUnknown.hasRedirection === 'boolean'
         ? parsedUnknown.hasRedirection
@@ -691,6 +914,7 @@ function parsePowerShellCommandDetails(
     return {
       details: [],
       hasError: true,
+      isComplete: false,
     };
   }
 
@@ -746,6 +970,7 @@ async function parsePowerShellCommandDetailsAsync(
     return {
       details: [],
       hasError: true,
+      isComplete: false,
     };
   }
 
@@ -887,15 +1112,21 @@ export function parseCommandDetails(
       cache,
     );
     if (!result || result.hasError) {
+      // If PowerShell actually ran and explicitly reported an incomplete AST,
+      // never let the Bash fallback overwrite that rejection with a spurious
+      // complete Bash parse.
+      if (result?.isComplete === false) {
+        return result;
+      }
       // Never fall back to the Bash parser when PowerShell command substitution
       // is detected, because Bash and PowerShell have incompatible quoting,
       // escaping, and subexpression grammars (e.g. @(...), bare (...)
       // subexpressions, backtick escapes, and Unicode quotes).
       if (detectPowerShellSubstitution(command)) {
-        return result ?? { details: [], hasError: true };
+        return result ?? { details: [], hasError: true, isComplete: false };
       }
       if (options?.allowBashFallback === false) {
-        return result ?? { details: [], hasError: true };
+        return result ?? { details: [], hasError: true, isComplete: false };
       }
       // Fallback to bash parser which is usually good enough for simple commands
       // and doesn't rely on the host PowerShell environment restrictions (e.g., ConstrainedLanguage)
@@ -937,11 +1168,14 @@ export async function parseCommandDetailsAsync(
       return null;
     }
     if (!result || result.hasError) {
+      if (result?.isComplete === false) {
+        return result;
+      }
       if (detectPowerShellSubstitution(command)) {
-        return result ?? { details: [], hasError: true };
+        return result ?? { details: [], hasError: true, isComplete: false };
       }
       if (options?.allowBashFallback === false) {
-        return result ?? { details: [], hasError: true };
+        return result ?? { details: [], hasError: true, isComplete: false };
       }
       await initializeShellParsers();
       const bashResult = parseBashCommandDetails(command);

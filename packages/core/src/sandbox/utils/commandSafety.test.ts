@@ -308,17 +308,44 @@ describe('commandSafety', () => {
       });
 
       it('rejects a hasError:false parse whose details omit a split segment', async () => {
-        // Approval layer can only detect truncation when parse details and
-        // pipeline segments diverge; a parser that truncates both equally is
-        // outside what this length check can observe (see PR description).
+        // Divergence between parse details and pipeline segments is still
+        // rejected; parser-internal truncation is covered separately by
+        // the isComplete evidence tests (#326).
         vi.mocked(shellUtils.parseCommandDetails).mockImplementationOnce(
           () => ({
             details: [{ name: 'ls', text: 'ls -la', startIndex: 0 }],
             hasError: false,
+            isComplete: true,
           }),
         );
         expect(
           await isStrictlyApproved('bash', ['-c', 'ls -la && pwd'], ['cat']),
+        ).toBe(false);
+      });
+
+      it('rejects a hasError:false parse that reports itself incomplete (#326)', async () => {
+        // Details and the real split agree on this single command, so only
+        // the parser-level completeness evidence can reject it.
+        vi.mocked(shellUtils.parseCommandDetails).mockImplementationOnce(
+          () => ({
+            details: [{ name: 'ls', text: 'ls -la', startIndex: 0 }],
+            hasError: false,
+            isComplete: false,
+          }),
+        );
+        expect(await isStrictlyApproved('ls', ['-la'], ['ls'])).toBe(false);
+      });
+
+      it('rejects a time-prefixed trailing command even when both names are approved (#326)', async () => {
+        // tree-sitter-bash has no time_clause node: `time rm ...` lexes as
+        // one command named `time` with rm as an argument, so the real
+        // parser reports the parse incomplete.
+        expect(
+          await isStrictlyApproved(
+            'bash',
+            ['-c', 'ls -la; time rm -rf /tmp/x'],
+            ['ls', 'time'],
+          ),
         ).toBe(false);
       });
     });

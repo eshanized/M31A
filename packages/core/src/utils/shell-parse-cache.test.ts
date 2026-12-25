@@ -206,6 +206,13 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
                 args: ['-First', '5', 'Name'],
               },
             ],
+            commandAstCount: 3,
+            emittedCommandCount: 3,
+            skippedCommandCount: 0,
+            coveredCommandCount: 0,
+            invokeMemberAstCount: 0,
+            emittedInvokeMemberCount: 0,
+            isComplete: true,
             hasRedirection: false,
             hasCommandSubstitution: false,
           }),
@@ -236,6 +243,7 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
             },
           ],
           hasError: false,
+          isComplete: true,
           hasRedirection: false,
           hasCommandSubstitution: false,
         });
@@ -299,6 +307,13 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
               startIndex: 0,
               args: ['"a -> b"'],
             },
+            commandAstCount: 1,
+            emittedCommandCount: 1,
+            skippedCommandCount: 0,
+            coveredCommandCount: 0,
+            invokeMemberAstCount: 0,
+            emittedInvokeMemberCount: 0,
+            isComplete: true,
             hasRedirection: false,
             hasCommandSubstitution: false,
           }),
@@ -324,7 +339,11 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
 
     it('handles empty input without spawning PowerShell', async () => {
       const result = await parseCommandDetailsAsync('   ');
-      expect(result).toEqual({ details: [], hasError: true });
+      expect(result).toEqual({
+        details: [],
+        hasError: true,
+        isComplete: false,
+      });
       expect(await getCommandRootsAsync('')).toEqual([]);
       expect(await hasRedirectionAsync('Get-ChildItem')).toBe(false);
       expect(mockSpawn).not.toHaveBeenCalled();
@@ -368,7 +387,7 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
         await parseCommandDetailsAsync('echo hello', undefined, undefined, {
           allowBashFallback: false,
         }),
-      ).toEqual({ details: [], hasError: true });
+      ).toEqual({ details: [], hasError: true, isComplete: false });
       expect(
         await getCommandRootsAsync('echo hello', undefined, undefined, {
           allowBashFallback: false,
@@ -389,6 +408,13 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
             commands: [
               { name: 'echo', text: 'echo hello', startIndex: 0, args: [] },
             ],
+            commandAstCount: 1,
+            emittedCommandCount: 1,
+            skippedCommandCount: 0,
+            coveredCommandCount: 0,
+            invokeMemberAstCount: 0,
+            emittedInvokeMemberCount: 0,
+            isComplete: true,
             hasRedirection: false,
             hasCommandSubstitution: false,
           }),
@@ -403,6 +429,57 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
       );
       expect(result?.hasError).toBe(false);
       expect(result?.details[0]?.name).toBe('echo');
+      expect(result?.isComplete).toBe(true);
+    });
+
+    // Issue #326: a truncated-but-successful parser payload (success:true,
+    // one of two commands present) must surface as incomplete at the
+    // shell-utils layer, not as a successful single-command parse. The
+    // length checks against split/roots derivations cannot detect this
+    // because they derive from the same truncated details.
+    it('marks a truncated-but-successful PowerShell payload incomplete', async () => {
+      mockSpawn.mockImplementation(() =>
+        createFakeChildProcess({
+          stdout: JSON.stringify({
+            success: true,
+            commands: [
+              {
+                name: 'Get-ChildItem',
+                text: 'Get-ChildItem',
+                startIndex: 0,
+                args: [],
+              },
+            ],
+            commandAstCount: 2,
+            emittedCommandCount: 1,
+            skippedCommandCount: 1,
+            coveredCommandCount: 0,
+            invokeMemberAstCount: 0,
+            emittedInvokeMemberCount: 0,
+            isComplete: false,
+            hasRedirection: false,
+            hasCommandSubstitution: false,
+          }),
+        }),
+      );
+
+      const result = await parseCommandDetailsAsync(
+        'Get-ChildItem; & $evil',
+        undefined,
+        undefined,
+        { allowBashFallback: false },
+      );
+      expect(result?.details.map((d) => d.name)).toEqual(['Get-ChildItem']);
+      expect(result?.isComplete).toBe(false);
+      expect(result?.hasError).toBe(true);
+      expect(
+        await getCommandRootsAsync(
+          'Get-ChildItem; & $evil',
+          undefined,
+          undefined,
+          { allowBashFallback: false },
+        ),
+      ).toEqual([]);
     });
 
     it('does not fall back to Bash parser when allowBashFallback is false (sync)', () => {
@@ -421,7 +498,7 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
         parseCommandDetails('echo hello', undefined, {
           allowBashFallback: false,
         }),
-      ).toEqual({ details: [], hasError: true });
+      ).toEqual({ details: [], hasError: true, isComplete: false });
       expect(
         getCommandRoots('echo hello', undefined, {
           allowBashFallback: false,
@@ -444,12 +521,20 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
       const subExprResult = await parseCommandDetailsAsync(
         'Write-Output @(Get-Process)',
       );
-      expect(subExprResult).toEqual({ details: [], hasError: true });
+      expect(subExprResult).toEqual({
+        details: [],
+        hasError: true,
+        isComplete: false,
+      });
 
       const bareParenResult = await parseCommandDetailsAsync(
         'Write-Output (whoami)',
       );
-      expect(bareParenResult).toEqual({ details: [], hasError: true });
+      expect(bareParenResult).toEqual({
+        details: [],
+        hasError: true,
+        isComplete: false,
+      });
     });
 
     it('falls back to regex redirection detection when PowerShell parsing fails', async () => {
@@ -475,6 +560,13 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
             stdout: JSON.stringify({
               success: true,
               commands: parts,
+              commandAstCount: parts.length,
+              emittedCommandCount: parts.length,
+              skippedCommandCount: 0,
+              coveredCommandCount: 0,
+              invokeMemberAstCount: 0,
+              emittedInvokeMemberCount: 0,
+              isComplete: true,
               hasRedirection: false,
             }),
           });
@@ -549,6 +641,13 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
               startIndex: 0,
               args: [],
             },
+            commandAstCount: 1,
+            emittedCommandCount: 1,
+            skippedCommandCount: 0,
+            coveredCommandCount: 0,
+            invokeMemberAstCount: 0,
+            emittedInvokeMemberCount: 0,
+            isComplete: true,
             hasRedirection: true,
             hasCommandSubstitution: false,
           }),
@@ -608,6 +707,13 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
                 args: ['m31a.txt'],
               },
             ],
+            commandAstCount: 1,
+            emittedCommandCount: 1,
+            skippedCommandCount: 0,
+            coveredCommandCount: 0,
+            invokeMemberAstCount: 0,
+            emittedInvokeMemberCount: 0,
+            isComplete: true,
             hasRedirection: false,
           }),
         }),
@@ -634,6 +740,13 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
                 args: [],
               },
             ],
+            commandAstCount: 2,
+            emittedCommandCount: 2,
+            skippedCommandCount: 0,
+            coveredCommandCount: 0,
+            invokeMemberAstCount: 0,
+            emittedInvokeMemberCount: 0,
+            isComplete: true,
             hasRedirection: false,
           }),
         }),
@@ -713,6 +826,13 @@ describe('CommandParseCache and async PowerShell parsing (#30249)', () => {
                   args: [],
                 },
               ],
+              commandAstCount: 1,
+              emittedCommandCount: 1,
+              skippedCommandCount: 0,
+              coveredCommandCount: 0,
+              invokeMemberAstCount: 0,
+              emittedInvokeMemberCount: 0,
+              isComplete: true,
               hasRedirection: true,
             }),
           }),

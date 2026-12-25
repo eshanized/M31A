@@ -10,6 +10,18 @@ export interface ParsedCommandDetail {
 export interface CommandParseResult {
   details: ParsedCommandDetail[];
   hasError: boolean;
+  /**
+   * Parser-level completeness evidence (#326): true only when the parser
+   * accounted for every executable construct in the input (no dropped,
+   * error-recovered, or otherwise unrepresented commands/invocations).
+   * Parsers in shell-utils always set this; the parsers also fold
+   * incompleteness into `hasError`. Strict automatic approval must require
+   * `isComplete === true` — including treating `undefined` (legacy or
+   * stubbed results that carry no completeness evidence) as incomplete,
+   * because length checks against derivations of the same parse cannot
+   * detect a parser that truncated every derivation equally.
+   */
+  isComplete?: boolean;
   hasRedirection?: boolean;
   hasCommandSubstitution?: boolean;
 }

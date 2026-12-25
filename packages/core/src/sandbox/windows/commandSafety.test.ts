@@ -233,14 +233,38 @@ describe('Windows commandSafety', () => {
     });
 
     it('rejects a hasError:false parse whose details omit a split segment', async () => {
-      // Approval layer can only detect truncation when parse details and
-      // pipeline segments diverge; a parser that truncates both equally is
-      // outside what this length check can observe (see PR description).
+      // Divergence between parse details and pipeline segments is still
+      // rejected; parser-internal truncation is covered separately by
+      // the isComplete evidence tests (#326).
       vi.mocked(shellUtils.parseCommandDetailsAsync).mockResolvedValueOnce({
         details: [{ name: 'echo', text: 'echo hi', startIndex: 0 }],
         hasError: false,
+        isComplete: true,
       });
       expect(await isStrictlyApproved('echo', ['hi && dir'])).toBe(false);
+    });
+
+    it('rejects a hasError:false parse that reports itself incomplete (#326)', async () => {
+      // Details and the real split agree on this single command, so only
+      // the parser-level completeness evidence can reject it.
+      vi.mocked(shellUtils.parseCommandDetailsAsync).mockResolvedValueOnce({
+        details: [{ name: 'echo', text: 'echo hello', startIndex: 0 }],
+        hasError: false,
+        isComplete: false,
+      });
+      expect(await isStrictlyApproved('echo', ['hello'], ['echo'])).toBe(false);
+    });
+
+    it('rejects a trailing variable invocation the PowerShell parser cannot name (#326)', async () => {
+      // `& $evil` has no static command name; the PowerShell AST parse
+      // reports the input incomplete instead of silently dropping it, so
+      // the preceding known-safe Get-ChildItem cannot carry approval.
+      expect(
+        await isStrictlyApproved('powershell', [
+          '-Command',
+          'Get-ChildItem; & $evil',
+        ]),
+      ).toBe(false);
     });
 
     it('uses the sync parse/split seam when splitCommands is stubbed', async () => {
@@ -252,6 +276,7 @@ describe('Windows commandSafety', () => {
             { name: 'dir', text: 'dir', startIndex: 9 },
           ],
           hasError: false,
+          isComplete: true,
         }));
       const splitSpy = vi
         .spyOn(shellUtils, 'splitCommands')

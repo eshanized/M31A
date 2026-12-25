@@ -13,6 +13,8 @@ import {
   getShellConfiguration,
   initializeShellParsers,
   parseCommandDetails,
+  parseBashCommandDetails,
+  parsePowerShellParserOutput,
   splitCommands,
   stripShellWrapper,
   extractWrappedShellCommands,
@@ -104,7 +106,19 @@ const mockPowerShellResult = (
     stdout: Buffer.from(
       JSON.stringify({
         success: true,
-        commands,
+        commands: commands.map((command) => ({
+          ...command,
+          startIndex: 0,
+          args: [],
+        })),
+        // Mirror the real parser script's completeness accounting (#326).
+        commandAstCount: commands.length,
+        emittedCommandCount: commands.length,
+        skippedCommandCount: 0,
+        coveredCommandCount: 0,
+        invokeMemberAstCount: 0,
+        emittedInvokeMemberCount: 0,
+        isComplete: true,
         hasRedirection,
       }),
     ),
@@ -1332,5 +1346,171 @@ describe('detectCommandSubstitution & extractWrappedShellCommands (wrapper bypas
     expect(detectCommandSubstitution('powershell.exe ./script.ps1')).toBe(
       false,
     );
+  });
+});
+
+// Issue #326: parser-level completeness. These tests exercise the parsers
+// themselves (tree-sitter Bash tree / PowerShell parser payload), not
+// stubbed split/roots derivations of their output.
+describe('parser-level completeness (#326)', () => {
+  describe('Bash', () => {
+    it('marks ordinary multi-command input complete', () => {
+      const result = parseBashCommandDetails('ls -la && git status');
+      expect(result?.hasError).toBe(false);
+      expect(result?.isComplete).toBe(true);
+      expect(result?.details.map((d) => d.name)).toEqual(['ls', 'git']);
+    });
+
+    it('marks a coproc brace group incomplete instead of inventing a "}" command', () => {
+      const result = parseBashCommandDetails('coproc MYCOP { rm -rf /tmp/x; }');
+      expect(result?.isComplete).toBe(false);
+      expect(result?.hasError).toBe(true);
+    });
+
+    it('marks time/coproc prefixes incomplete because the target invocation is only an argument', () => {
+      for (const input of [
+        'ls; time rm -rf /tmp/x',
+        'ls; coproc rm -rf /tmp/x',
+        'time "whoami"',
+        "time 'whoami'",
+        'time $CMD',
+        'coproc "whoami"',
+        'coproc $CMD',
+      ]) {
+        const result = parseBashCommandDetails(input);
+        expect(result?.isComplete).toBe(false);
+        expect(result?.hasError).toBe(true);
+      }
+    });
+
+    it('keeps exec with only a redirection complete', () => {
+      const result = parseBashCommandDetails('exec 3<&0');
+      expect(result?.isComplete).toBe(true);
+      expect(result?.details[0]?.name).toBe('exec');
+    });
+  });
+
+  describe('PowerShell payload', () => {
+    const completePayload = (overrides: Record<string, unknown> = {}) =>
+      JSON.stringify({
+        success: true,
+        commands: [
+          {
+            name: 'Get-ChildItem',
+            text: 'Get-ChildItem',
+            startIndex: 0,
+            args: [],
+          },
+          {
+            name: 'Remove-Item',
+            text: 'Remove-Item -Recurse C:\\tmp\\x',
+            startIndex: 18,
+            args: [],
+          },
+        ],
+        commandAstCount: 2,
+        emittedCommandCount: 2,
+        skippedCommandCount: 0,
+        coveredCommandCount: 0,
+        invokeMemberAstCount: 0,
+        emittedInvokeMemberCount: 0,
+        isComplete: true,
+        hasRedirection: false,
+        hasCommandSubstitution: false,
+        ...overrides,
+      });
+    const original = 'Get-ChildItem; Remove-Item -Recurse C:\\tmp\\x';
+
+    it('accepts a complete payload', () => {
+      const result = parsePowerShellParserOutput(completePayload(), original);
+      expect(result.hasError).toBe(false);
+      expect(result.isComplete).toBe(true);
+      expect(result.details.map((d) => d.name)).toEqual([
+        'Get-ChildItem',
+        'Remove-Item',
+      ]);
+    });
+
+    it('marks a truncated-but-successful payload incomplete (trailing command dropped)', () => {
+      const result = parsePowerShellParserOutput(
+        completePayload({
+          commands: [
+            {
+              name: 'Get-ChildItem',
+              text: 'Get-ChildItem',
+              startIndex: 0,
+              args: [],
+            },
+          ],
+          emittedCommandCount: 1,
+          skippedCommandCount: 1,
+          isComplete: false,
+        }),
+        original,
+      );
+      expect(result.details.map((d) => d.name)).toEqual(['Get-ChildItem']);
+      expect(result.isComplete).toBe(false);
+      expect(result.hasError).toBe(true);
+    });
+
+    it('marks a payload whose counts do not reconcile incomplete', () => {
+      const result = parsePowerShellParserOutput(
+        completePayload({
+          commands: [
+            {
+              name: 'Get-ChildItem',
+              text: 'Get-ChildItem',
+              startIndex: 0,
+              args: [],
+            },
+          ],
+          emittedCommandCount: 1,
+        }),
+        original,
+      );
+      expect(result.isComplete).toBe(false);
+      expect(result.hasError).toBe(true);
+    });
+
+    it('marks a payload with a dropped malformed entry incomplete', () => {
+      const result = parsePowerShellParserOutput(
+        completePayload({
+          commands: [
+            {
+              name: 'Get-ChildItem',
+              text: 'Get-ChildItem',
+              startIndex: 0,
+              args: [],
+            },
+            { name: 42, text: 'Remove-Item', startIndex: 18, args: [] },
+          ],
+        }),
+        original,
+      );
+      expect(result.details.map((d) => d.name)).toEqual(['Get-ChildItem']);
+      expect(result.isComplete).toBe(false);
+      expect(result.hasError).toBe(true);
+    });
+
+    it('marks a payload without completeness accounting incomplete', () => {
+      const result = parsePowerShellParserOutput(
+        JSON.stringify({
+          success: true,
+          commands: [
+            {
+              name: 'Get-ChildItem',
+              text: 'Get-ChildItem',
+              startIndex: 0,
+              args: [],
+            },
+          ],
+          hasRedirection: false,
+          hasCommandSubstitution: false,
+        }),
+        original,
+      );
+      expect(result.isComplete).toBe(false);
+      expect(result.hasError).toBe(true);
+    });
   });
 });
