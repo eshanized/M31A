@@ -11,6 +11,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, cpSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,5 +110,46 @@ cpSync(bundledFontsSrc, bundledFontsDest, {
   dereference: true,
 });
 console.log('Copied Cascadia Mono NF fonts to bundle/fonts/');
+
+// 7. Copy the native Windows sandbox helper (M31aSandbox.exe) and its C#
+// source into the bundle root. The bundled WindowsSandboxManager resolves
+// the helper next to the chunk file (bundle/M31aSandbox.exe) and can fall
+// back to compiling the sibling .cs at runtime, so both must ship.
+// Fail closed: a bundle without the helper has a broken windows-native
+// sandbox that only fails on the user's first sandboxed command. The
+// compile script cross-compiles via dotnet when csc.exe is unavailable
+// (e.g. the Linux release job that builds the npm bundle) - issue #226.
+const sandboxHelperSrc = join(
+  root,
+  'packages/core/dist/src/sandbox/windows/M31aSandbox.exe',
+);
+const sandboxHelperSourceSrc = join(
+  root,
+  'packages/core/src/sandbox/windows/M31aSandbox.cs',
+);
+if (!existsSync(sandboxHelperSrc)) {
+  console.log(
+    'Windows sandbox helper not found in core dist; compiling it now...',
+  );
+  try {
+    execFileSync(
+      process.execPath,
+      [join(root, 'packages/core/scripts/compile-windows-sandbox.js')],
+      { stdio: 'inherit', cwd: root },
+    );
+  } catch {
+    // Fall through to the fail-closed check below with a clear message.
+  }
+}
+if (!existsSync(sandboxHelperSrc) || !existsSync(sandboxHelperSourceSrc)) {
+  console.error(
+    `Error: Windows sandbox helper not found (exe: ${sandboxHelperSrc}, source: ${sandboxHelperSourceSrc}).\n` +
+      `Run "npm run build --workspace=@m31a/core" on Windows, or install the .NET SDK so the helper can be cross-compiled (issue #226).`,
+  );
+  process.exit(1);
+}
+copyFileSync(sandboxHelperSrc, join(bundleDir, 'M31aSandbox.exe'));
+copyFileSync(sandboxHelperSourceSrc, join(bundleDir, 'M31aSandbox.cs'));
+console.log('Copied Windows sandbox helper (M31aSandbox.exe/.cs) to bundle/');
 
 console.log('Assets copied to bundle/');

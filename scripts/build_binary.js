@@ -554,6 +554,33 @@ if (existsSync(lightpandaVendorDest)) {
   }
 }
 
+// Add the Windows native sandbox helper (compiled into bundle/ by
+// scripts/copy_bundle_assets.js during step 2). Registered as a root-level
+// asset so sea-launch.cjs extracts it to <runtimeDir>/M31aSandbox.exe -
+// where the bundled WindowsSandboxManager resolves it from the extracted
+// chunk's __dirname. The manifest SHA-256 entry also gives integrity
+// verification on reuse (see verifyIntegrity in sea/sea-launch.cjs).
+// Windows builds only: the helper is a win32 binary and other platforms
+// never load it (issue #226).
+if (process.platform === 'win32') {
+  const sandboxHelperPath = join(bundleDir, 'M31aSandbox.exe');
+  if (!existsSync(sandboxHelperPath)) {
+    console.error(
+      `Error: Windows sandbox helper not found at ${sandboxHelperPath}.\n` +
+        `Run "npm run bundle" first (scripts/copy_bundle_assets.js compiles and copies it).`,
+    );
+    process.exit(1);
+  }
+  const sandboxHelperKey = 'sandbox-helper:M31aSandbox.exe';
+  assets[sandboxHelperKey] = sandboxHelperPath;
+  manifest.files.push({
+    key: sandboxHelperKey,
+    path: 'M31aSandbox.exe',
+    hash: sha256(readFileSync(sandboxHelperPath)),
+  });
+  console.log('Embedded Windows sandbox helper (M31aSandbox.exe) in SEA.');
+}
+
 // Add assets from Staging
 if (includeNativeModules) {
   addAssetsFromDir('node_modules/@lydell', 'node_modules/@lydell');
@@ -590,6 +617,12 @@ function copyExternalBundleAssets(targetDir) {
     'native_modules',
     'policies',
     'examples',
+    // Windows sandbox helper: embedded in the SEA on win32 (see the
+    // sandbox-helper asset above) and extracted to the runtime dir, where
+    // the bundled manager resolves it. The external payload copy would
+    // just duplicate it beside the binary (issue #226).
+    'M31aSandbox.exe',
+    'M31aSandbox.cs',
   ];
 
   for (const f of filesToRemove) {

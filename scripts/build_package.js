@@ -35,6 +35,23 @@ if (packageName === 'core' && existsSync(bundleScript)) {
   });
 }
 
+// Compile the native Windows sandbox helper before copy_files.js copies
+// src -> dist/src, so dist ships M31aSandbox.exe at the path the built
+// WindowsSandboxManager resolves (issue #226). Windows hosts only: other
+// platforms cross-compile at bundle time (scripts/copy_bundle_assets.js).
+// The compile script fails hard (nonzero exit) when no compiler works.
+if (packageName === 'core' && process.platform === 'win32') {
+  const compileScript = join(
+    process.cwd(),
+    'scripts',
+    'compile-windows-sandbox.js',
+  );
+  if (existsSync(compileScript)) {
+    console.log('Compiling native Windows sandbox helper...');
+    execSync(`node "${compileScript}"`, { stdio: 'inherit' });
+  }
+}
+
 // copy .{md,json} files
 execSync('node ../../scripts/copy_files.js', { stdio: 'inherit' });
 
