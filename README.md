@@ -73,7 +73,7 @@ can run interactively, from scripts, or through the Agent Client Protocol (ACP).
 
 ### Requirements
 
-- **npm, npx, or source installation:** Node.js `20.0.0` or newer.
+- **npm, npx, or source installation:** Node.js `22.0.0` or newer.
 - **Native release binaries:** Node.js is bundled. Linux binaries require
   `glibc >= 2.28`; Alpine/musl is not supported.
 - **A model provider account:** M31A uses NVIDIA NIM by default. You can use
@@ -399,15 +399,15 @@ Guides:
 M31A uses several controls together. No single setting should be treated as a
 substitute for reviewing what a task is allowed to do.
 
-| Control                   | What it means                                                                                        |
-| ------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Workspace trust           | Decide whether a project folder is trusted for file and shell operations.                            |
-| `default` approval mode   | Ask before tool execution. This is the default.                                                      |
-| `auto_edit` approval mode | Allow edit tools automatically while retaining approval for other actions, such as shell commands.   |
-| `plan` approval mode      | Keep the agent in read-only planning mode.                                                           |
-| `yolo` approval mode      | Automatically approve all actions. Use only when you understand the risk.                            |
-| Policy rules              | Allow or deny tool calls based on configured rules and arguments.                                    |
-| Sandboxing                | Optionally constrain processes with Docker, Podman, macOS Seatbelt, or supported OS-level isolation. |
+| Control                   | What it means                                                                                                              |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Workspace trust           | Decide whether a project folder is trusted for file and shell operations.                                                  |
+| `default` approval mode   | Ask before tool execution. This is the default.                                                                            |
+| `auto_edit` approval mode | Allow edit tools automatically while retaining approval for other actions, such as shell commands.                         |
+| `plan` approval mode      | Keep the agent in read-only planning mode.                                                                                 |
+| `yolo` approval mode      | Automatically approve all actions. Use only when you understand the risk.                                                  |
+| Policy rules              | Allow or deny tool calls based on configured rules and arguments.                                                          |
+| Sandboxing                | Optionally constrain processes with Docker, Podman, macOS Seatbelt, Windows-native, or other supported OS-level isolation. |
 
 Secrets are stored using the OS keychain where supported, with a local fallback.
 Provider credentials and remote-assistant credentials have separate roles.
@@ -498,7 +498,6 @@ container runtime; read the relevant guide before running them. See
 | [Environment variables](./docs/content/en/6.reference/environment-variables.md) | Provider, sandbox, workspace, and telemetry variables.     |
 | [Architecture](./docs/content/en/6.reference/architecture.md)                   | Packages, runtime, and build pipeline.                     |
 | [Changelog](./CHANGELOG.md)                                                     | Changes by release.                                        |
-| [Roadmap](./ROADMAP.md)                                                         | Current direction and planned work.                        |
 | [Security policy](./SECURITY.md)                                                | How to report a vulnerability.                             |
 | [Releases](https://github.com/eshanized/M31A/releases)                          | Binaries, checksums, and release notes.                    |
 | [npm package](https://www.npmjs.com/package/m31a)                               | Published CLI package.                                     |
@@ -552,7 +551,6 @@ documentation alongside user-facing changes.
 - [Report a bug or request a feature](https://github.com/eshanized/M31A/issues)
 - [Contributing guide](./CONTRIBUTING.md)
 - [Security advisories](https://github.com/eshanized/M31A/security/advisories)
-- [Project roadmap](./ROADMAP.md)
 
 ## Third-Party Dependencies and SBOM
 

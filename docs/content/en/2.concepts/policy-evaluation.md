@@ -111,6 +111,14 @@ Redirection and command substitution downgrade an `ALLOW` to `ask_user` unless
 the rule sets `allowRedirection` or `allowCommandSubstitution`. The YOLO default
 sets both.
 
+Strict automatic approval fails closed on shell parsing: a parse error,
+parser initialization/runtime failure, empty input, or an incomplete parse
+(parser cannot account for every executable invocation in the command) is
+never treated as safely approved, and missing completeness evidence also
+fails closed. In these strict-approval paths the PowerShell-to-Bash fallback
+is disabled, so a command PowerShell failed to parse cannot be approved via
+a Bash interpretation.
+
 There is also a hard **build-file protection** rule with maximum priority:
 editing a detected build configuration file is downgraded to `ask_user`
 (`deny` in non-interactive mode), regardless of a lower-priority allow rule.

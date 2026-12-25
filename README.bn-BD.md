@@ -389,10 +389,32 @@ agent CLI। এটি developer-দের codebase পরীক্ষা, depen
 - Bug জানান বা feature-এর অনুরোধ
   [GitHub Issues](https://github.com/eshanized/M31A/issues)-এ জমা দিন।
 - Pull request জমা দেওয়ার আগে [CONTRIBUTING.md](./CONTRIBUTING.md) পড়ুন।
-- [প্রজেক্টের রোডম্যাপ](./ROADMAP.md) দেখুন।
 - নিরাপত্তাজনিত দুর্বলতা ব্যক্তিগতভাবে
   [GitHub Security Advisories](https://github.com/eshanized/M31A/security/advisories)-এর
   মাধ্যমে জানান।
+
+## তৃতীয়-পক্ষ নির্ভরতা ও SBOM
+
+M31A তার workspace packages ও JavaScript runtime dependencies-কে esbuild দিয়ে
+`bundle/`-এ bundle করে, তাই npmjs.com-এর dependency counter M31A-এর সম্পূর্ণ
+তৃতীয়-পক্ষ footprint প্রতিফলিত করে না (`node-pty`, `@lydell/node-pty`, এবং
+`@github/keytar`-এর মতো optional native modules `optionalDependencies`-এ থাকে)।
+
+প্রতিটি প্রকাশিত npm package ও GitHub Release-এ shipped build-এর বর্ণনাকারী
+schema-validated transparency artifacts থাকে:
+
+- **`THIRD_PARTY_NOTICES.md`** — classification (bundled, external runtime,
+  optional, platform-specific, embedded components, এবং static third-party
+  assets) অনুযায়ী গোষ্ঠীবদ্ধ human-readable তালিকা, copyright ও license texts-সহ।
+- **`sbom/cyclonedx.json`** (GitHub Releases-এ `m31a-<tag>-sbom.cdx.json`) —
+  official schema-এর বিরুদ্ধে validated CycloneDX 1.6 JSON SBOM।
+
+`npm run bundle`-এর পর এই artifacts স্থানীয়ভাবে generate ও validate করুন:
+
+```bash
+npm run transparency:generate
+npm run transparency:validate
+```
 
 ## লাইসেন্স
 
