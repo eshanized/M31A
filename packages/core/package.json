@@ -71,7 +71,7 @@
     "mnemonist": "0.40.8",
     "picomatch": "4.0.7",
     "proper-lockfile": "4.1.2",
-    "re2js": "2.11.0",
+    "re2js": "2.13.0",
     "read-package-up": "11.0.0",
     "shell-quote": "1.12.0",
     "simple-git": "4.3.0",
