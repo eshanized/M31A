@@ -169,6 +169,10 @@ fi
 node -e "const r=require('./review.json'); if (r.error) process.exit(1)"
 ```
 
+In `json` and `stream-json` modes, an API error without an explicit CLI exit code
+exits with `1`. Inspect `error.code` in `json` mode for the provider's error code
+or HTTP status.
+
 Cancellation exits use distinct codes: `130` for `SIGINT`, `143` for `SIGTERM`,
 and `129` for `SIGHUP`. A job that times out should treat these as a failure
 rather than as a review result.

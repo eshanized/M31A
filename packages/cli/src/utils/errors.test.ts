@@ -257,15 +257,20 @@ describe('errors', () => {
         expect(debugLoggerErrorSpy).not.toHaveBeenCalled();
       });
 
-      it('should handle error with code property', () => {
-        const errorWithCode = new Error('Error with code') as Error & {
-          code: number;
-        };
-        errorWithCode.code = 404;
+      it.each([
+        ['code', 404],
+        ['status', 512],
+        ['status', 200],
+      ] as const)('keeps %s %i in JSON and exits with 1', (field, value) => {
+        const error = Object.assign(new Error('API error'), { [field]: value });
 
-        expect(() => {
-          handleError(errorWithCode, mockConfig);
-        }).toThrow('process.exit called with code: 404');
+        expect(() => handleError(error, mockConfig)).toThrow(
+          /^process.exit called with code: 1$/,
+        );
+        expect(coreEventsEmitFeedbackSpy).toHaveBeenCalledWith(
+          'error',
+          expect.stringContaining(`"code": ${value}`),
+        );
       });
 
       it('should handle error with status property', () => {
@@ -311,6 +316,26 @@ describe('errors', () => {
         }).toThrow('process.exit called with code: 1');
 
         expect(runSyncCleanupSpy).toHaveBeenCalled();
+      });
+
+      it('exits with 1 for an HTTP status that would wrap to success', () => {
+        const error = Object.assign(new Error('API error'), { status: 512 });
+        expect(() => handleError(error, mockConfig)).toThrow(
+          /^process.exit called with code: 1$/,
+        );
+      });
+
+      it.each([
+        [0, 1],
+        [1.5, 1],
+        [255, 255],
+        [256, 1],
+      ])('maps exitCode %s to %i', (exitCode, expected) => {
+        const error = Object.assign(new Error('Failure'), { exitCode });
+        expect(() => handleError(error, mockConfig)).toThrow(
+          `process.exit called with code: ${expected}`,
+        );
+        expect(processExitSpy).toHaveBeenCalledWith(expected);
       });
 
       it('should extract exitCode from FatalError instances', () => {
