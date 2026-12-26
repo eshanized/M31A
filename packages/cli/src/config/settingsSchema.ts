@@ -1301,6 +1301,8 @@ const SETTINGS_SCHEMA = {
         category: 'Model',
         requiresRestart: true,
         default: 0.5 as number,
+        minimum: 0.01,
+        maximum: 1,
         description:
           'The fraction of context usage at which to trigger context compression (e.g. 0.2, 0.3).',
         showInDialog: true,

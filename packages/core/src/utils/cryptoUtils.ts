@@ -7,8 +7,11 @@ import { createHash } from 'node:crypto';
  */
 export function deriveStableId(sourceIds: string[]): string {
   const sortedIds = [...sourceIds].sort();
-  return createHash('sha256')
-    .update(sortedIds.join('|'))
-    .digest('hex')
-    .slice(0, 32);
+  // Preserve legacy IDs for separator-free inputs. Only apply length-prefixing
+  // when an element contains the delimiter, closing the
+  // ["a|b","c"] vs ["a","b|c"] alias without changing existing stable IDs.
+  const canonical = sortedIds.some((id) => id.includes('|'))
+    ? sortedIds.map((id) => `${id.length}:${id}`).join('|')
+    : sortedIds.join('|');
+  return createHash('sha256').update(canonical).digest('hex').slice(0, 32);
 }

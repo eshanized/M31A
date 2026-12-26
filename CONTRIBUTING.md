@@ -188,10 +188,10 @@ development setup of this project.
 **Prerequisites:**
 
 1.  **Node.js**:
-    - **Development:** Please use Node.js `>=20.0.0` (see `.nvmrc`). You can use
+    - **Development:** Please use Node.js `>=22.0.0` (see `.nvmrc`). You can use
       a tool like [nvm](https://github.com/nvm-sh/nvm) to manage Node.js
       versions.
-    - **Production:** Any version of Node.js `>=20` is supported.
+    - **Production:** Any version of Node.js `>=22` is supported.
 2.  **Git**
 
 ### Build process
@@ -464,8 +464,8 @@ The process for contributing to the documentation is similar to contributing
 code.
 
 1. **Fork the repository** and create a new branch.
-2. **Make your changes** to the relevant markdown files (such as `README.md`,
-   `ROADMAP.md`, or `CONTRIBUTING.md`).
+2. **Make your changes** to the relevant markdown files (such as `README.md` or
+   `CONTRIBUTING.md`).
 3. **Preview your changes locally** in Markdown rendering.
 4. **Lint and format your changes.** Our preflight check includes linting and
    formatting for documentation files.

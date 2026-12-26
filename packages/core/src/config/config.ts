@@ -3555,8 +3555,15 @@ export class Config implements McpContext, AgentLoopContext {
   }
 
   async getCompressionThreshold(): Promise<number | undefined> {
-    if (this.compressionThreshold) {
-      return this.compressionThreshold;
+    const isValidThreshold = (value: unknown): value is number =>
+      typeof value === 'number' &&
+      Number.isFinite(value) &&
+      value > 0 &&
+      value <= 1;
+    if (this.compressionThreshold !== undefined) {
+      return isValidThreshold(this.compressionThreshold)
+        ? this.compressionThreshold
+        : undefined;
     }
 
     await this.ensureExperimentsLoaded();
@@ -3567,7 +3574,7 @@ export class Config implements McpContext, AgentLoopContext {
     if (remoteThreshold === 0) {
       return undefined;
     }
-    return remoteThreshold;
+    return isValidThreshold(remoteThreshold) ? remoteThreshold : undefined;
   }
 
   async getUserCaching(): Promise<boolean | undefined> {

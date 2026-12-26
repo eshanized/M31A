@@ -45,7 +45,18 @@ import {
 } from '../telemetry/constants.js';
 import { safeJsonStringify } from '../utils/safeJsonStringify.js';
 import { isMcpToolName } from '../tools/mcp-tool.js';
-import { estimateTokenCountSync } from '../utils/tokenCalculation.js';
+import {
+  estimateTokenCountSync,
+  DEFAULT_CHARS_PER_TOKEN,
+} from '../utils/tokenCalculation.js';
+
+function resolveCharsPerToken(charsPerToken?: number): number {
+  return typeof charsPerToken === 'number' &&
+    Number.isFinite(charsPerToken) &&
+    charsPerToken > 0
+    ? charsPerToken
+    : DEFAULT_CHARS_PER_TOKEN;
+}
 
 interface StructuredError {
   status: number;
@@ -67,14 +78,19 @@ function getObjectJsonLengthCached(obj: object): number {
  * Rough token estimate for non-Part config objects (tool definitions, etc.)
  * where estimateTokenCountSync cannot be used directly.
  */
-function estimateConfigTokens(value: unknown): number {
-  return Math.floor(JSON.stringify(value).length / 4);
+function estimateConfigTokens(value: unknown, charsPerToken?: number): number {
+  const divisor = resolveCharsPerToken(charsPerToken);
+  return Math.floor(JSON.stringify(value).length / divisor);
 }
 
-function estimateSingleToolTokens(tool: unknown): {
+function estimateSingleToolTokens(
+  tool: unknown,
+  charsPerToken?: number,
+): {
   toolTokens: number;
   mcpTokens: number;
 } {
+  const divisor = resolveCharsPerToken(charsPerToken);
   if (
     tool &&
     typeof tool === 'object' &&
@@ -91,7 +107,7 @@ function estimateSingleToolTokens(tool: unknown): {
         const rawFunc: unknown = funcs[i];
         if (!rawFunc || typeof rawFunc !== 'object') {
           return {
-            toolTokens: estimateConfigTokens(tool),
+            toolTokens: estimateConfigTokens(tool, divisor),
             mcpTokens: 0,
           };
         }
@@ -103,16 +119,16 @@ function estimateSingleToolTokens(tool: unknown): {
           rawFunc.name &&
           isMcpToolName(rawFunc.name)
         ) {
-          mcpTokens += Math.floor(funcLen / 4);
+          mcpTokens += Math.floor(funcLen / divisor);
         }
       }
       return {
-        toolTokens: Math.floor(totalChars / 4),
+        toolTokens: Math.floor(totalChars / divisor),
         mcpTokens,
       };
     }
 
-    const toolTokens = estimateConfigTokens(tool);
+    const toolTokens = estimateConfigTokens(tool, divisor);
     let mcpTokens = 0;
     for (const func of funcs) {
       if (
@@ -121,13 +137,13 @@ function estimateSingleToolTokens(tool: unknown): {
         func.name &&
         isMcpToolName(func.name)
       ) {
-        mcpTokens += Math.floor(getObjectJsonLengthCached(func) / 4);
+        mcpTokens += Math.floor(getObjectJsonLengthCached(func) / divisor);
       }
     }
     return { toolTokens, mcpTokens };
   }
 
-  return { toolTokens: estimateConfigTokens(tool), mcpTokens: 0 };
+  return { toolTokens: estimateConfigTokens(tool, divisor), mcpTokens: 0 };
 }
 
 /**
@@ -146,7 +162,9 @@ function estimateSingleToolTokens(tool: unknown): {
 export function estimateContextBreakdown(
   contents: Content[],
   config?: GenerateContentConfig,
+  charsPerToken?: number,
 ): ContextBreakdown {
+  const divisor = resolveCharsPerToken(charsPerToken);
   let systemInstructions = 0;
   let toolDefinitions = 0;
   let history = 0;
@@ -156,13 +174,15 @@ export function estimateContextBreakdown(
   if (config?.systemInstruction) {
     systemInstructions +=
       typeof config.systemInstruction === 'object'
-        ? Math.floor(getObjectJsonLengthCached(config.systemInstruction) / 4)
-        : estimateConfigTokens(config.systemInstruction);
+        ? Math.floor(
+            getObjectJsonLengthCached(config.systemInstruction) / divisor,
+          )
+        : estimateConfigTokens(config.systemInstruction, divisor);
   }
 
   if (config?.tools) {
     for (const tool of config.tools) {
-      const { toolTokens, mcpTokens } = estimateSingleToolTokens(tool);
+      const { toolTokens, mcpTokens } = estimateSingleToolTokens(tool, divisor);
       mcpServers += mcpTokens;
       toolDefinitions += toolTokens - mcpTokens;
     }
@@ -175,7 +195,7 @@ export function estimateContextBreakdown(
     for (let j = 0; j < parts.length; j++) {
       const part = parts[j];
       singlePart[0] = part;
-      const tokens = estimateTokenCountSync(singlePart);
+      const tokens = estimateTokenCountSync(singlePart, 0, divisor);
       if (part.functionCall) {
         const name = part.functionCall.name || 'unknown';
         if (isMcpToolName(name)) {

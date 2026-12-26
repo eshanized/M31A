@@ -20,6 +20,7 @@ import {
 } from '../utils/historyHardening.js';
 import { checkContextInvariants } from './utils/invariantChecker.js';
 import type { AdvancedTokenCalculator } from './utils/contextTokenCalculator.js';
+import { MSG_OVERHEAD_TOKENS } from '../utils/tokenCalculation.js';
 
 export class ContextManager {
   // Master state containing the pristine graph and current active graph.
@@ -362,12 +363,21 @@ export class ContextManager {
       }
 
       let rollingTokens = 0;
+      const rollingSeenTurns = new Set<string>();
       for (let i = currentNodes.length - 1; i >= 0; i--) {
         const node = currentNodes[i];
         const priorTokens = rollingTokens;
-        rollingTokens += this.env.tokenCalculator.calculateConcreteListTokens([
+        const nodeCost = this.env.tokenCalculator.calculateConcreteListTokens([
           node,
         ]);
+        if (node.turnId && rollingSeenTurns.has(node.turnId)) {
+          // calculateConcreteListTokens([node]) adds per-turn overhead; only
+          // count it once per turn across the rolling scan.
+          rollingTokens += Math.max(0, nodeCost - MSG_OVERHEAD_TOKENS);
+        } else {
+          rollingTokens += nodeCost;
+          if (node.turnId) rollingSeenTurns.add(node.turnId);
+        }
 
         if (priorTokens > this.sidecar.config.budget.retainedTokens) {
           if (!protectedIds.has(node.id)) {

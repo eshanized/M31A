@@ -67,6 +67,9 @@ describe('NodeTruncationProcessor', () => {
     const squashedPrompt = result[0] as UserPrompt;
     expect(squashedPrompt.id).not.toBe(prompt.id);
     expect(squashedPrompt.payload.text).toContain('[... OMITTED');
+    // The announced omitted count accounts for the prefix overhead: with a
+    // 10-char target the retained content is 0 chars and all 50 are omitted.
+    expect(squashedPrompt.payload.text).toContain('OMITTED 50 chars');
 
     // 2. Agent Thought
     const squashedThought = result[1] as AgentThought;

@@ -42,15 +42,38 @@ export function formatCacheUri(sessionId: string, id: string): string {
 
 /** Produce a bounded UTF-8 safe preview of a cached result. */
 export function buildResultPreview(text: string, maxBytes: number): string {
+  const budget = Number.isFinite(maxBytes)
+    ? Math.max(0, Math.floor(maxBytes))
+    : 0;
   const buffer = Buffer.from(text, 'utf8');
-  if (buffer.byteLength <= maxBytes || maxBytes <= 0) {
+  if (buffer.byteLength <= budget) {
     return text;
   }
-  const headBytes = Math.floor(maxBytes * 0.6);
-  const tailBytes = Math.max(0, maxBytes - headBytes);
-  const head = buffer.subarray(0, headBytes).toString('utf8');
-  const tail = buffer.subarray(buffer.byteLength - tailBytes).toString('utf8');
-  const omitted = buffer.byteLength - headBytes - tailBytes;
+  const headBytes = Math.floor(budget * 0.6);
+  const tailBytes = Math.max(0, budget - headBytes);
+
+  // Avoid cutting through a multi-byte UTF-8 sequence.
+  let safeHeadBytes = headBytes;
+  while (
+    safeHeadBytes > 0 &&
+    safeHeadBytes < buffer.byteLength &&
+    (buffer[safeHeadBytes]! & 0xc0) === 0x80
+  ) {
+    safeHeadBytes--;
+  }
+  let tailStart = buffer.byteLength - tailBytes;
+  while (
+    tailStart > 0 &&
+    tailStart < buffer.byteLength &&
+    (buffer[tailStart]! & 0xc0) === 0x80
+  ) {
+    tailStart++;
+  }
+
+  const head = buffer.subarray(0, safeHeadBytes).toString('utf8');
+  const tail = buffer.subarray(tailStart).toString('utf8');
+  const omitted =
+    buffer.byteLength - safeHeadBytes - (buffer.byteLength - tailStart);
   return `${head}\n... [${omitted} bytes omitted; open the cache URI for the full result] ...\n${tail}`;
 }
 

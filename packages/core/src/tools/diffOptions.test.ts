@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getDiffStat } from './diffOptions.js';
+import { getDiffStat, getDiffStatFromPatch } from './diffOptions.js';
 
 describe('getDiffStat', () => {
   const fileName = 'test.txt';
@@ -172,5 +172,26 @@ describe('getDiffStat', () => {
       user_added_chars: 0,
       user_removed_chars: 0,
     });
+  });
+});
+
+describe('getDiffStatFromPatch', () => {
+  it('counts hunk content lines beginning with ++ or -- without misreading them as file headers', () => {
+    const patch = [
+      '--- a/f.txt',
+      '+++ b/f.txt',
+      '@@ -1,2 +1,3 @@',
+      ' context',
+      '-removed',
+      '+added',
+      '+++added-content',
+      '---removed-content',
+    ].join('\n');
+
+    const stat = getDiffStatFromPatch(patch);
+    expect(stat.model_added_lines).toBe(2);
+    expect(stat.model_removed_lines).toBe(2);
+    expect(stat.model_added_chars).toBe(5 + 15);
+    expect(stat.model_removed_chars).toBe(7 + 17);
   });
 });

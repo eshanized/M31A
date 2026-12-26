@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import * as fs from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { execa } from 'execa';
 import { debugLogger } from '../utils/debugLogger.js';
 import { getSafeGitEnv } from '../utils/gitUtils.js';
@@ -31,7 +32,7 @@ export class WorktreeService {
         .replace(/[:.]/g, '-')
         .replace('T', '-')
         .replace('Z', '');
-      const randomSuffix = Math.random().toString(36).substring(2, 6);
+      const randomSuffix = randomUUID().slice(0, 8);
       worktreeName = `${timestamp}-${randomSuffix}`;
     }
 

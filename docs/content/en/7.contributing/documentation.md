@@ -76,7 +76,7 @@ The generators write only between required marker comments. Missing target files
 
 ## Root documentation files
 
-The repository root keeps `README.md`, `CONTRIBUTING.md`, `ROADMAP.md`, `SECURITY.md`, and `M31A.md`. Keep those in sync when product behavior changes.
+The repository root keeps `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, and `M31A.md`. Keep those in sync when product behavior changes.
 
 ## Style guide
 

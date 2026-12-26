@@ -79,4 +79,40 @@ describe('SidecarLoader (Real FS)', () => {
       loadContextManagementConfig(sidecarPath, registry),
     ).rejects.toThrow('Unexpected end of JSON input');
   });
+
+  it('rejects budgets that violate 0 < retainedTokens <= [normalizedTokens <=] maxTokens', async () => {
+    await fs.writeFile(
+      sidecarPath,
+      JSON.stringify({
+        budget: { retainedTokens: 3000, maxTokens: 2000 },
+      }),
+    );
+    await expect(
+      loadContextManagementConfig(sidecarPath, registry),
+    ).rejects.toThrow('budget requires finite positive');
+
+    await fs.writeFile(
+      sidecarPath,
+      JSON.stringify({
+        budget: {
+          retainedTokens: 1000,
+          normalizedTokens: 500,
+          maxTokens: 2000,
+        },
+      }),
+    );
+    await expect(
+      loadContextManagementConfig(sidecarPath, registry),
+    ).rejects.toThrow('budget requires finite positive');
+
+    await fs.writeFile(
+      sidecarPath,
+      JSON.stringify({
+        budget: { retainedTokens: 0, maxTokens: 2000 },
+      }),
+    );
+    await expect(
+      loadContextManagementConfig(sidecarPath, registry),
+    ).rejects.toThrow('Validation error');
+  });
 });

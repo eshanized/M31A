@@ -16,16 +16,10 @@ const IMAGE_TOKEN_ESTIMATE = 3000;
 // Fixed token estimate for PDFs (~100 pages at 258 tokens/page)
 const PDF_TOKEN_ESTIMATE = 25800;
 
-// Maximum number of characters to process with the full character-by-character heuristic.
-// Above this, we use a faster approximation to avoid performance bottlenecks.
-const MAX_CHARS_FOR_FULL_HEURISTIC = 100_000;
-
-// Maximum depth for recursive token estimation to prevent stack overflow from
-// malicious or buggy nested structures. A depth of 3 is sufficient given
-// standard multimodal responses are typically depth 1.
+// Maximum recursion depth for nested multimodal responses.
 const MAX_RECURSION_DEPTH = 3;
 
-const DEFAULT_CHARS_PER_TOKEN = 4;
+export const DEFAULT_CHARS_PER_TOKEN = 4;
 
 /**
  * Heuristic estimation of tokens for a text string.
@@ -34,9 +28,6 @@ function estimateTextTokens(text: string, charsPerToken: number): number {
   const len = text.length;
   if (len === 0) {
     return 0;
-  }
-  if (len > MAX_CHARS_FOR_FULL_HEURISTIC) {
-    return len / charsPerToken;
   }
 
   // Pure ASCII fast-path: Buffer.byteLength runs in native C++ SIMD.
@@ -53,7 +44,9 @@ function estimateTextTokens(text: string, charsPerToken: number): number {
   let tokens = 0;
   const asciiTokensPerChar = 1 / charsPerToken;
 
-  // Optimized loop: charCodeAt is faster than for...of on large strings
+  // Optimized loop: charCodeAt is faster than for...of on large strings.
+  // Always run for mixed/non-ASCII text regardless of length so large CJK
+  // payloads are not re-priced as if they were ASCII.
   for (let i = 0; i < len; i++) {
     if (text.charCodeAt(i) <= 127) {
       tokens += asciiTokensPerChar;

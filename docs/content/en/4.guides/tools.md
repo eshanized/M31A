@@ -67,7 +67,11 @@ optional Lightpanda rendering, treats retrieved content as untrusted evidence,
 and does not provide arbitrary keyword-based web discovery. Set
 `M31A_WEB_FETCH_MAX_BYTES` to control the maximum decoded response body size
 (default 10 MiB; accepted range 1 KiB–50 MiB; non-numeric or out-of-range values
-are ignored and the 10 MiB default is used).
+are ignored and the 10 MiB default is used). By default
+(`web.summarize` unset/false), WebFetch returns the bounded retrieved content
+directly to the requesting agent; enabling `web.summarize` runs a separate
+summarizer model request over the retrieved content in standard `prompt`
+mode.
 
 For JavaScript-rendered HTML pages, `web_fetch` supports
 [Lightpanda](https://github.com/lightpanda-io/browser) as an optional

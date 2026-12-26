@@ -101,7 +101,7 @@ describe('summarizers', () => {
     });
 
     it('should call generateContent if text is longer than maxLength', async () => {
-      const longText = 'This is a very long text.'.repeat(200);
+      const longText = 'This is a very long text.'.repeat(1000);
       const summary = 'This is a summary.';
       (mockM31aClient.generateContent as Mock).mockResolvedValue({
         candidates: [{ content: { parts: [{ text: summary }] } }],
@@ -119,7 +119,7 @@ describe('summarizers', () => {
     });
 
     it('should return original text if generateContent throws an error', async () => {
-      const longText = 'This is a very long text.'.repeat(200);
+      const longText = 'This is a very long text.'.repeat(1000);
       const error = new Error('API Error');
       (mockM31aClient.generateContent as Mock).mockRejectedValue(error);
 
@@ -136,7 +136,7 @@ describe('summarizers', () => {
     });
 
     it('should construct the correct prompt for summarization', async () => {
-      const longText = 'This is a very long text.'.repeat(200);
+      const longText = 'This is a very long text.'.repeat(1000);
       const summary = 'This is a summary.';
       (mockM31aClient.generateContent as Mock).mockResolvedValue({
         candidates: [{ content: { parts: [{ text: summary }] } }],
@@ -173,7 +173,7 @@ describe('summarizers', () => {
     it('should preserve $ replacement patterns literally in textToSummarize', async () => {
       const dollarPayload =
         "echo $'\\n' && price=$$100 && match=$& && prefix=$`suffix ";
-      const longText = dollarPayload + 'x'.repeat(2000);
+      const longText = dollarPayload + 'x'.repeat(10000);
       (mockM31aClient.generateContent as Mock).mockResolvedValue({
         candidates: [{ content: { parts: [{ text: 'Summary.' }] } }],
       });
@@ -197,7 +197,7 @@ describe('summarizers', () => {
   describe('llmSummarizer', () => {
     it('should summarize tool output using summarizeToolOutput', async () => {
       const toolResult: ToolResult = {
-        llmContent: 'This is a very long text.'.repeat(200),
+        llmContent: 'This is a very long text.'.repeat(1000),
         returnDisplay: '',
       };
       const summary = 'This is a summary.';
@@ -217,7 +217,7 @@ describe('summarizers', () => {
     });
 
     it('should handle different llmContent types', async () => {
-      const longText = 'This is a very long text.'.repeat(200);
+      const longText = 'This is a very long text.'.repeat(1000);
       const toolResult: ToolResult = {
         llmContent: [{ text: longText }],
         returnDisplay: '',

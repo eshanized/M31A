@@ -1,6 +1,6 @@
 import type { Content, Part } from '@m31a/genai';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import * as fsPromises from 'node:fs/promises';
 import { measureFunctionResponsePart } from '../utils/tokenCalculation.js';
 import { debugLogger } from '../utils/debugLogger.js';
@@ -376,9 +376,7 @@ export class ToolOutputMaskingService {
       const callId = part.functionResponse.id || Date.now().toString();
       const safeToolName = sanitizeFilenamePart(toolName).toLowerCase();
       const safeCallId = sanitizeFilenamePart(callId).toLowerCase();
-      const fileName = `${safeToolName}_${safeCallId}_${Math.random()
-        .toString(36)
-        .substring(7)}.txt`;
+      const fileName = `${safeToolName}_${safeCallId}_${randomUUID().slice(0, 8)}.txt`;
       const filePath = path.join(toolOutputsDir, fileName);
       const archiveSha256 = createHash('sha256').update(content).digest('hex');
 

@@ -964,6 +964,21 @@ class WebFetchToolInvocation extends BaseToolInvocation<
             .join('\n') +
           '\n\n';
 
+    // Keep the complete returned payload (warnings + content + truncation
+    // marker + optional sources block) within MAX_CONTENT_LENGTH characters.
+    const boundedContent = (content: string, extra = ''): string => {
+      const available =
+        MAX_CONTENT_LENGTH -
+        failuresWarning.length -
+        TRUNCATION_WARNING.length -
+        extra.length;
+      return (
+        failuresWarning +
+        truncateString(content, Math.max(0, available), TRUNCATION_WARNING) +
+        extra
+      );
+    };
+
     const usedLightpanda = successes.some(
       (success) => success.page.retrievalMethod === 'lightpanda',
     );
@@ -973,13 +988,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
         throw signal.reason ?? new Error('Web fetch was cancelled.');
       }
       return {
-        llmContent: wrapUntrusted(
-          truncateString(
-            failuresWarning + aggregatedContent,
-            MAX_CONTENT_LENGTH,
-            TRUNCATION_WARNING,
-          ),
-        ),
+        llmContent: wrapUntrusted(boundedContent(aggregatedContent)),
         returnDisplay: `Retrieved content from ${successes.length} URL(s); the total WebFetch time budget expired before summarization.`,
       };
     }
@@ -991,14 +1000,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
       this.summaryPhaseMs = 0;
       return {
         llmContent: wrapUntrusted(
-          failuresWarning +
-            truncateString(
-              aggregatedContent,
-              MAX_CONTENT_LENGTH,
-              TRUNCATION_WARNING,
-            ) +
-            '\n\nSources:\n' +
-            sourceList,
+          boundedContent(aggregatedContent, '\n\nSources:\n' + sourceList),
         ),
         returnDisplay: usedLightpanda
           ? `Retrieved content from ${successes.length} URL(s) (with Lightpanda browser rendering).`
@@ -1052,14 +1054,7 @@ ${wrapUntrusted(aggregatedContent)}
       const resultText = getResponseText(result) || '';
       if (!resultText.trim()) {
         return {
-          llmContent: wrapUntrusted(
-            failuresWarning +
-              truncateString(
-                aggregatedContent,
-                MAX_CONTENT_LENGTH,
-                TRUNCATION_WARNING,
-              ),
-          ),
+          llmContent: wrapUntrusted(boundedContent(aggregatedContent)),
           returnDisplay: `Retrieved content from ${successes.length} URL(s); no summary was returned.`,
         };
       }
@@ -1092,14 +1087,7 @@ ${wrapUntrusted(aggregatedContent)}
           : `Page content was retrieved, but summarization failed: ${getErrorMessage(e)}`;
       debugLogger.warn(`[WebFetchTool] ${errorMessage}`);
       return {
-        llmContent: wrapUntrusted(
-          failuresWarning +
-            truncateString(
-              aggregatedContent,
-              MAX_CONTENT_LENGTH,
-              TRUNCATION_WARNING,
-            ),
-        ),
+        llmContent: wrapUntrusted(boundedContent(aggregatedContent)),
         returnDisplay: totalBudgetExpired
           ? `Retrieved content from ${successes.length} URL(s); the total time budget expired during summarization.`
           : summaryTimedOut

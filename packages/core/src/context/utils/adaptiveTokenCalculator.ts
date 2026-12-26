@@ -35,8 +35,21 @@ export class AdaptiveTokenCalculator implements AdvancedTokenCalculator {
     private readonly getOverheadTokens?: () => number,
     config?: AdaptiveLearningConfig,
   ) {
-    this.learningRate = config?.learningRate ?? 0.2;
-    this.maxStep = config?.maxStep ?? 0.15;
+    const requestedLearningRate = config?.learningRate;
+    this.learningRate =
+      typeof requestedLearningRate === 'number' &&
+      Number.isFinite(requestedLearningRate) &&
+      requestedLearningRate >= 0 &&
+      requestedLearningRate <= 1
+        ? requestedLearningRate
+        : 0.2;
+    const requestedMaxStep = config?.maxStep;
+    this.maxStep =
+      typeof requestedMaxStep === 'number' &&
+      Number.isFinite(requestedMaxStep) &&
+      requestedMaxStep >= 0
+        ? requestedMaxStep
+        : 0.15;
     this.baseCalculator = new StaticTokenCalculator(charsPerToken);
     eventBus.onTokenGroundTruth((event: TokenGroundTruthEvent) => {
       this.handleGroundTruth(event.actualTokens, event.promptBaseUnits);
@@ -44,11 +57,16 @@ export class AdaptiveTokenCalculator implements AdvancedTokenCalculator {
   }
 
   private handleGroundTruth(actualTokens: number, promptBaseUnits: number) {
-    if (promptBaseUnits <= 0) return;
+    if (!Number.isFinite(promptBaseUnits) || promptBaseUnits <= 0) return;
+    if (!Number.isFinite(actualTokens) || actualTokens < 0) return;
 
-    const overheadTokens = this.getOverheadTokens
+    const rawOverheadTokens = this.getOverheadTokens
       ? this.getOverheadTokens()
       : 0;
+    const overheadTokens =
+      Number.isFinite(rawOverheadTokens) && rawOverheadTokens > 0
+        ? rawOverheadTokens
+        : 0;
 
     // The M31A API token count includes the static overhead (system instruction + tools)
     // and the dynamic chat history (which we measure as promptBaseUnits).
@@ -58,6 +76,7 @@ export class AdaptiveTokenCalculator implements AdvancedTokenCalculator {
 
     // Determine what ratio we should have used
     const rawTargetWeight = actualGraphTokens / promptBaseUnits;
+    if (!Number.isFinite(rawTargetWeight)) return;
     const oldWeight = this.learnedWeight;
 
     // Dampen extreme outliers *before* applying the EMA by capping the target weight
@@ -77,6 +96,8 @@ export class AdaptiveTokenCalculator implements AdvancedTokenCalculator {
       newWeight = oldWeight + this.maxStep;
     if (newWeight < oldWeight - this.maxStep)
       newWeight = oldWeight - this.maxStep;
+
+    if (!Number.isFinite(newWeight)) return;
 
     // Clamp to reasonable absolute safety bounds
     this.learnedWeight = Math.max(0.5, Math.min(newWeight, 2.0));
@@ -149,12 +170,17 @@ export class AdaptiveTokenCalculator implements AdvancedTokenCalculator {
     total: number;
   } {
     const raw = this.baseCalculator.calculateTokenBreakdown(nodes);
+    const text = Math.round(raw.text * this.learnedWeight);
+    const media = Math.round(raw.media * this.learnedWeight);
+    const tool = Math.round(raw.tool * this.learnedWeight);
+    const overhead = Math.round(raw.overhead * this.learnedWeight);
     return {
-      text: Math.round(raw.text * this.learnedWeight),
-      media: Math.round(raw.media * this.learnedWeight),
-      tool: Math.round(raw.tool * this.learnedWeight),
-      overhead: Math.round(raw.overhead * this.learnedWeight),
-      total: Math.round(raw.total * this.learnedWeight),
+      text,
+      media,
+      tool,
+      overhead,
+      // Keep the breakdown exactly additive after independent rounding.
+      total: text + media + tool + overhead,
     };
   }
 

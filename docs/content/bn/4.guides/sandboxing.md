@@ -52,6 +52,10 @@ export M31A_SANDBOX=podman     # Podman বাধ্য করুন
 
 প্রজেক্ট সেটিংস ডিরেক্টরিতে সম্পূর্ণরূপে কাস্টম স্যান্ডবক্সের জন্য `.m31a/sandbox.Dockerfile` এবং/অথবা `.m31a/sandbox.bashrc` তৈরি করুন।
 
+## Windows-native স্যান্ডবক্সিং
+
+Windows-এ কমান্ডগুলো native `M31aSandbox.exe` helper-এর মাধ্যমে চালাতে `M31A_SANDBOX=windows-native` সেট করুন। Packaged npm ও SEA build-গুলোতে prebuilt helper sandbox module-এর পাশে শিপ করা হয়; source build-গুলো উপলব্ধ C# compiler (`csc.exe`) দিয়ে bundled C# source থেকে এটি compile করে। Helper পাওয়া না গেলে ও compile করা না গেলে M31A fail-closed হয়ে কমান্ডটি unsandboxed চালাতে অস্বীকার করে, sandboxing নীরবে বাদ দেওয়ার বদলে।
+
 ## প্রোক্সিড নেটওয়ার্কিং
 
 `M31A_SANDBOX_PROXY_COMMAND`-কে একটি কমান্ডে সেট করুন যা `:::8877`-এ শোনা একটি প্রোক্সি শুরু করে। M31A প্রোক্সিকে স্যান্ডবক্সের সাথে শুরু ও বন্ধ করে। এটি কনটেইনার স্যান্ডবক্স এবং `*-proxied` Seatbelt প্রোফাইলসহ কাজ করে।

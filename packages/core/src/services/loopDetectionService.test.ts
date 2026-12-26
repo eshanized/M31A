@@ -1031,6 +1031,26 @@ describe('LoopDetectionService LLM Checks', () => {
     expect(mockBaseLlmClient.generateJson).toHaveBeenCalledTimes(2);
   });
 
+  it('should ignore non-finite confidence instead of declaring a loop or disabling checks', async () => {
+    mockBaseLlmClient.generateJson = vi.fn().mockResolvedValue({
+      unproductive_state_confidence: NaN,
+      unproductive_state_analysis: 'NaN confidence',
+    });
+    const availability = mockConfig.getModelAvailabilityService();
+    vi.mocked(availability.snapshot).mockReturnValue({
+      available: false,
+      reason: 'capacity',
+    });
+
+    let lastResult: { count: number } = { count: 0 };
+    for (let i = 0; i < 30; i++) {
+      lastResult = await service.turnStarted(abortController.signal);
+    }
+
+    expect(lastResult.count).toBe(0);
+    expect(loggers.logLoopDetected).not.toHaveBeenCalled();
+  });
+
   it('should handle errors from generateJson gracefully', async () => {
     mockBaseLlmClient.generateJson = vi
       .fn()

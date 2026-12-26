@@ -83,13 +83,21 @@ export function getDiffStatFromPatch(patch: string): DiffStat {
   let removedChars = 0;
 
   const lines = patch.split('\n');
+  let inHunk = false;
   for (const line of lines) {
-    // Only count lines that are additions or removals,
-    // excluding the diff headers (--- and +++) and metadata (\)
-    if (line.startsWith('+') && !line.startsWith('+++')) {
+    if (line.startsWith('@@')) {
+      inHunk = true;
+      continue;
+    }
+    if (!inHunk) {
+      // File headers (--- / +++) and other pre-hunk metadata are not content.
+      continue;
+    }
+    // Inside a hunk every line carries a one-character prefix: ' ', '+', '-', or '\'.
+    if (line.startsWith('+')) {
       addedLines++;
       addedChars += line.length - 1;
-    } else if (line.startsWith('-') && !line.startsWith('---')) {
+    } else if (line.startsWith('-')) {
       removedLines++;
       removedChars += line.length - 1;
     }

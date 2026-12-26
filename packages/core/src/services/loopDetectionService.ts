@@ -62,6 +62,14 @@ const DOUBLE_CHECK_MODEL_ALIAS = 'loop-detection-double-check';
 
 const LOOP_DETECTION_SYSTEM_PROMPT = renderLoopDetectionPrompt();
 
+/** Clamp model-reported confidence into the documented [0, 1] domain. */
+function sanitizeConfidence(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.min(1, Math.max(0, value));
+}
+
 const LOOP_DETECTION_SCHEMA: Record<string, unknown> = {
   type: 'object',
   properties: {
@@ -597,11 +605,9 @@ export class LoopDetectionService {
       return { isLoop: false };
     }
 
-    const flashConfidence =
-      // eslint-disable-next-line no-restricted-syntax
-      typeof flashResult['unproductive_state_confidence'] === 'number'
-        ? flashResult['unproductive_state_confidence']
-        : 0;
+    const flashConfidence = sanitizeConfidence(
+      flashResult['unproductive_state_confidence'],
+    );
     const flashAnalysis =
       // eslint-disable-next-line no-restricted-syntax
       typeof flashResult['unproductive_state_analysis'] === 'string'
@@ -648,12 +654,9 @@ export class LoopDetectionService {
       signal,
     );
 
-    const mainModelConfidence =
-      mainModelResult &&
-      // eslint-disable-next-line no-restricted-syntax
-      typeof mainModelResult['unproductive_state_confidence'] === 'number'
-        ? mainModelResult['unproductive_state_confidence']
-        : 0;
+    const mainModelConfidence = sanitizeConfidence(
+      mainModelResult?.['unproductive_state_confidence'],
+    );
     const mainModelAnalysis =
       mainModelResult &&
       // eslint-disable-next-line no-restricted-syntax
@@ -706,7 +709,8 @@ export class LoopDetectionService {
       if (
         result &&
         // eslint-disable-next-line no-restricted-syntax
-        typeof result['unproductive_state_confidence'] === 'number'
+        typeof result['unproductive_state_confidence'] === 'number' &&
+        Number.isFinite(result['unproductive_state_confidence'])
       ) {
         return result;
       }
@@ -722,10 +726,14 @@ export class LoopDetectionService {
   }
 
   private updateCheckInterval(unproductive_state_confidence: number): void {
-    this.llmCheckInterval = Math.round(
+    const confidence = sanitizeConfidence(unproductive_state_confidence);
+    const interval = Math.round(
       MIN_LLM_CHECK_INTERVAL +
-        (MAX_LLM_CHECK_INTERVAL - MIN_LLM_CHECK_INTERVAL) *
-          (1 - unproductive_state_confidence),
+        (MAX_LLM_CHECK_INTERVAL - MIN_LLM_CHECK_INTERVAL) * (1 - confidence),
+    );
+    this.llmCheckInterval = Math.min(
+      MAX_LLM_CHECK_INTERVAL,
+      Math.max(MIN_LLM_CHECK_INTERVAL, interval),
     );
   }
 

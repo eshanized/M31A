@@ -790,13 +790,36 @@ export function formatTruncatedToolOutput(
   outputFile: string,
   maxChars: number,
 ): string {
-  if (maxChars <= 0 || contentStr.length <= maxChars) return contentStr;
+  const budget = Number.isFinite(maxChars)
+    ? Math.max(0, Math.floor(maxChars))
+    : 0;
+  if (contentStr.length <= budget) return contentStr;
+  if (budget <= 0) {
+    // Never fail open: a zero/negative/NaN budget must not return full content.
+    return `Output too large (${contentStr.length.toLocaleString()} characters omitted). For full output see: ${outputFile}`;
+  }
 
-  const headChars = Math.floor(maxChars * 0.2);
-  const tailChars = maxChars - headChars;
+  const plannedHeadChars = Math.floor(budget * 0.2);
+  let headChars = plannedHeadChars;
+  if (headChars > 0 && headChars < contentStr.length) {
+    const lastCode = contentStr.charCodeAt(headChars - 1);
+    if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+      headChars -= 1;
+    }
+  }
+
+  const plannedTailChars = budget - plannedHeadChars;
+  let tailStart = contentStr.length - plannedTailChars;
+  if (tailStart > 0 && tailStart < contentStr.length) {
+    const firstCode = contentStr.charCodeAt(tailStart);
+    if (firstCode >= 0xdc00 && firstCode <= 0xdfff) {
+      tailStart += 1;
+    }
+  }
 
   const head = contentStr.slice(0, headChars);
-  const tail = contentStr.slice(-tailChars);
+  const tail = contentStr.slice(tailStart);
+  const tailChars = tail.length;
   const omittedChars = contentStr.length - headChars - tailChars;
 
   return `Output too large. Showing first ${headChars.toLocaleString()} and last ${tailChars.toLocaleString()} characters. For full output see: ${outputFile}

@@ -78,6 +78,15 @@ Additional customization:
 Create `.m31a/sandbox.Dockerfile` and/or `.m31a/sandbox.bashrc` in the project
 settings directory for a fully custom sandbox.
 
+## Windows-native sandboxing
+
+On Windows, set `M31A_SANDBOX=windows-native` to run commands through the
+native `M31aSandbox.exe` helper. Packaged npm and SEA builds ship the prebuilt
+helper next to the sandbox module; source builds compile it from the bundled
+C# source when a C# compiler (`csc.exe`) is available. If the helper is
+unavailable and cannot be compiled, M31A fails closed and refuses to run the
+command unsandboxed instead of silently dropping sandboxing.
+
 ## Proxied networking
 
 Set `M31A_SANDBOX_PROXY_COMMAND` to a command that starts a proxy listening on

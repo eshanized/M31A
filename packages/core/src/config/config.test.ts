@@ -544,6 +544,28 @@ describe('Server Config (config.ts)', () => {
         const config = new Config(baseParams);
         expect(await config.getCompressionThreshold()).toBeUndefined();
       });
+
+      it('should reject out-of-domain local and remote compression thresholds', async () => {
+        for (const value of [-0.2, 0, 1.5, NaN, Infinity]) {
+          const localConfig = new Config({
+            ...baseParams,
+            compressionThreshold: value,
+          });
+          expect(await localConfig.getCompressionThreshold()).toBeUndefined();
+
+          const remoteConfig = new Config({
+            ...baseParams,
+            experiments: {
+              flags: {
+                [ExperimentFlags.CONTEXT_COMPRESSION_THRESHOLD]: {
+                  floatValue: value,
+                },
+              },
+            },
+          } as unknown as ConfigParameters);
+          expect(await remoteConfig.getCompressionThreshold()).toBeUndefined();
+        }
+      });
     });
 
     describe('getUserCaching', () => {

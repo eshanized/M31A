@@ -646,6 +646,17 @@ export class PerfTestHarness {
     return report;
   }
 
+  /** Linear-interpolation percentile (R-7) over a sorted numeric array. */
+  private percentile(sorted: readonly number[], p: number): number {
+    if (sorted.length === 0) return 0;
+    const clamped = Math.min(1, Math.max(0, p));
+    const index = (sorted.length - 1) * clamped;
+    const lower = Math.floor(index);
+    const upper = Math.ceil(index);
+    const weight = index - lower;
+    return sorted[lower]! + (sorted[upper]! - sorted[lower]!) * weight;
+  }
+
   /**
    * Filter outliers using the Interquartile Range (IQR) method.
    * Removes samples where the given metric falls outside Q1 - 1.5*IQR or Q3 + 1.5*IQR.
@@ -659,14 +670,11 @@ export class PerfTestHarness {
       return [...snapshots];
     }
 
-    const sorted = [...snapshots].sort(
-      (a, b) => (a[metric] as number) - (b[metric] as number),
-    );
-    const q1Idx = Math.floor(sorted.length * 0.25);
-    const q3Idx = Math.floor(sorted.length * 0.75);
-
-    const q1 = sorted[q1Idx]![metric] as number;
-    const q3 = sorted[q3Idx]![metric] as number;
+    const values = snapshots
+      .map((s) => s[metric] as number)
+      .sort((a, b) => a - b);
+    const q1 = this.percentile(values, 0.25);
+    const q3 = this.percentile(values, 0.75);
     const iqr = q3 - q1;
     const lowerBound = q1 - 1.5 * iqr;
     const upperBound = q3 + 1.5 * iqr;
@@ -684,19 +692,17 @@ export class PerfTestHarness {
     const sorted = snapshots.map((s) => s.wallClockMs).sort((a, b) => a - b);
     const n = sorted.length;
     const sum = sorted.reduce((acc, v) => acc + v, 0);
-    const p50Idx = Math.floor(n * 0.5);
-    const p95Idx = Math.min(n - 1, Math.floor(n * 0.95));
     return {
       minMs: sorted[0]!,
-      p50Ms: sorted[p50Idx]!,
-      p95Ms: sorted[p95Idx]!,
+      p50Ms: this.percentile(sorted, 0.5),
+      p95Ms: this.percentile(sorted, 0.95),
       maxMs: sorted[n - 1]!,
       meanMs: Math.round((sum / n) * 10) / 10,
     };
   }
 
   /**
-   * Get the median snapshot by wall-clock time from a sorted list.
+   * Get snapshots nearest the wall-clock median for a list of snapshots.
    */
   private getMedianSnapshot(snapshots: PerfSnapshot[]): PerfSnapshot {
     if (snapshots.length === 0) {
@@ -704,7 +710,7 @@ export class PerfTestHarness {
     }
 
     const sorted = [...snapshots].sort((a, b) => a.wallClockMs - b.wallClockMs);
-    const medianIdx = Math.floor(sorted.length / 2);
+    const medianIdx = Math.floor((sorted.length - 1) / 2);
     return { ...sorted[medianIdx]! };
   }
 }

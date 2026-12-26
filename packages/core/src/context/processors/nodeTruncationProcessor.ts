@@ -35,11 +35,25 @@ export function createNodeTruncationProcessor(
     const originalLength = text.length;
     if (originalLength <= limitChars) return null;
 
-    const newText = truncateProportionally(
-      text,
-      limitChars,
-      `\n\n[... OMITTED ${originalLength - limitChars} chars ...]\n\n`,
-    );
+    // The announced omitted count must exclude the prefix overhead that
+    // truncateProportionally reserves inside the target budget.
+    const makePrefix = (omitted: number): string =>
+      `\n\n[... OMITTED ${omitted} chars ...]\n\n`;
+    let prefix = makePrefix(originalLength);
+    for (let iteration = 0; iteration < 3; iteration++) {
+      const ellipsisAndSeparator = '\n...\n'.length + 1;
+      const availableChars = Math.max(
+        0,
+        limitChars - prefix.length - ellipsisAndSeparator,
+      );
+      const keptChars = Math.min(availableChars, originalLength);
+      const omitted = Math.max(0, originalLength - keptChars);
+      const nextPrefix = makePrefix(omitted);
+      if (nextPrefix === prefix) break;
+      prefix = nextPrefix;
+    }
+
+    const newText = truncateProportionally(text, limitChars, prefix);
 
     if (newText !== text) {
       // Using accurate TokenCalculator instead of simple math

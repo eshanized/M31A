@@ -28,16 +28,25 @@ export function getContextManagementConfigSchema(
         properties: {
           retainedTokens: {
             type: 'number',
+            minimum: 1,
             description:
               'The ideal token count the pipeline tries to shrink down to.',
           },
           maxTokens: {
             type: 'number',
+            minimum: 1,
             description:
               'The absolute maximum token count allowed before synchronous truncation kicks in.',
           },
+          normalizedTokens: {
+            type: 'number',
+            minimum: 1,
+            description:
+              'Optional normalized tier ceiling between retainedTokens and maxTokens.',
+          },
           coalescingThresholdTokens: {
             type: 'number',
+            minimum: 0,
             description:
               'Only trigger background consolidation (snapshots) when at least this many tokens have aged out. Prevents "turn-by-turn" utility model churn.',
           },

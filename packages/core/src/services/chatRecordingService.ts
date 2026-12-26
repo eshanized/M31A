@@ -387,8 +387,12 @@ function computeContentDigest(value: PartListUnion | null | undefined): string {
   };
 
   const visit = (val: unknown): void => {
-    if (val === null || val === undefined) {
+    if (val === null) {
       mix(0);
+      return;
+    }
+    if (val === undefined) {
+      mix(6);
       return;
     }
     if (typeof val === 'string') {
@@ -406,6 +410,15 @@ function computeContentDigest(value: PartListUnion | null | undefined): string {
       for (let i = 0; i < val.length; i++) {
         visit(val[i]);
       }
+    } else if (typeof val === 'bigint') {
+      mix(8);
+      mixString(val.toString());
+    } else if (typeof val === 'function') {
+      mix(7);
+      mixString(Function.prototype.toString.call(val));
+    } else if (typeof val === 'symbol') {
+      mix(9);
+      mixString(val.toString());
     } else if (isRecordObject(val)) {
       mix(5);
       const keys = Object.keys(val).sort();
@@ -418,7 +431,7 @@ function computeContentDigest(value: PartListUnion | null | undefined): string {
     }
   };
 
-  visit(value ?? []);
+  visit(value);
 
   h1 =
     Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^

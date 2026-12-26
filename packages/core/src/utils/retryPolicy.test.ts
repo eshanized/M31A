@@ -13,6 +13,7 @@ import {
   redactSensitiveErrorText,
   resolveRetryPolicy,
   getConfigRetryContext,
+  computeScheduledDelayMs,
 } from './retry.js';
 import { debugLogger } from './debugLogger.js';
 
@@ -63,6 +64,16 @@ describe('Centralized Rate-Limit-Aware Retry Policy (Issue #133)', () => {
       10_000, 30_000, 60_000, 120_000, 240_000, 300_000, 300_000, 300_000,
       300_000, 300_000,
     ]);
+  });
+
+  it('never exceeds maxDelayMs after jitter on the initialDelayMs path', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999999);
+    const policy = resolveRetryPolicy('nvidia-nim', {
+      initialDelayMs: 1000,
+      maxDelayMs: 2000,
+      jitterRatio: 0.2,
+    });
+    expect(computeScheduledDelayMs(2, policy)).toBeLessThanOrEqual(2000);
   });
 
   it('waits 10s before attempt 2 and 30s before attempt 3 when jitter is neutral', async () => {

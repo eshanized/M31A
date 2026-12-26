@@ -211,6 +211,23 @@ describe('tokenCalculation', () => {
       expect(estimateTokenCountSync(parts)).toBe(50000);
     });
 
+    it('remains monotone for large non-ASCII strings across the old 100k cutoff', () => {
+      const atCutoff = estimateTokenCountSync([{ text: '漢'.repeat(100_000) }]);
+      const pastCutoff = estimateTokenCountSync([
+        { text: '漢'.repeat(100_001) },
+      ]);
+      expect(atCutoff).toBe(150_000);
+      expect(pastCutoff).toBeGreaterThan(atCutoff);
+      expect(pastCutoff).toBe(150_001);
+    });
+
+    it('keeps large mixed-script strings weighted by character class', () => {
+      const ascii = estimateTokenCountSync([{ text: 'a'.repeat(120_000) }]);
+      const cjk = estimateTokenCountSync([{ text: '漢'.repeat(120_000) }]);
+      expect(ascii).toBe(30_000);
+      expect(cjk).toBe(180_000);
+    });
+
     it('should estimate functionResponse without full stringification', () => {
       const toolResult = 'result'.repeat(1000); // 6000 chars
       const parts: Part[] = [

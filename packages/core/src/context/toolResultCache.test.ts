@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import {
   CACHE_URI_SCHEME,
   ToolResultCache,
+  buildResultPreview,
   encodeSessionIdForUri,
   formatCacheUri,
 } from './toolResultCache.js';
@@ -137,6 +138,22 @@ describe('ToolResultCache (AC-7)', () => {
     await expect(
       fs.stat(path.join(baseDir, 'session-expiry', 'idle1.result.txt')),
     ).rejects.toThrow();
+  });
+
+  it('builds UTF-8 safe bounded previews and fails closed for zero/non-finite budgets', () => {
+    const text = '漢'.repeat(100);
+    const preview = buildResultPreview(text, 100);
+    expect(preview).not.toContain('\uFFFD');
+    expect(preview).toContain('bytes omitted');
+    expect(preview).not.toContain(text);
+
+    const zero = buildResultPreview('abcdef', 0);
+    expect(zero).not.toBe('abcdef');
+    expect(zero).toContain('6 bytes omitted');
+
+    const nan = buildResultPreview('abcdef', NaN);
+    expect(nan).not.toBe('abcdef');
+    expect(nan).toContain('6 bytes omitted');
   });
 
   it('never serves a URI belonging to another session', async () => {

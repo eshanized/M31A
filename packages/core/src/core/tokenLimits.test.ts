@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   tokenLimit,
   outputTokenLimit,
+  registerRuntimeModelTokenLimits,
+  clearRuntimeModelTokenLimits,
   DEFAULT_TOKEN_LIMIT,
   DEFAULT_OUTPUT_TOKEN_LIMIT,
 } from './tokenLimits.js';
@@ -39,6 +41,28 @@ describe('tokenLimit', () => {
 
   it('should return the default token limit for an unknown model', () => {
     expect(tokenLimit('unknown-model')).toBe(DEFAULT_TOKEN_LIMIT);
+  });
+
+  it('ignores invalid runtime limit registrations and floors valid ones', () => {
+    clearRuntimeModelTokenLimits();
+    try {
+      registerRuntimeModelTokenLimits('test-provider', 'invalid-limit', {
+        context: -100,
+        output: NaN,
+      });
+      expect(tokenLimit('invalid-limit', undefined, 'test-provider')).toBe(
+        DEFAULT_TOKEN_LIMIT,
+      );
+
+      registerRuntimeModelTokenLimits('test-provider', 'valid-limit', {
+        context: 1234.7,
+        output: 500.9,
+      });
+      expect(tokenLimit('valid-limit', undefined, 'test-provider')).toBe(1234);
+      expect(outputTokenLimit('valid-limit', 'test-provider')).toBe(500);
+    } finally {
+      clearRuntimeModelTokenLimits();
+    }
   });
 
   it('should return the default token limit if no model is provided', () => {

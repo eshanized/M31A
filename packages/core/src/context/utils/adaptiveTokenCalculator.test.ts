@@ -93,6 +93,36 @@ describe('AdaptiveTokenCalculator', () => {
     expect(calculator.getLearnedWeight()).toBe(1.0);
   });
 
+  it('should ignore non-finite ground truth events and keep the weight finite', () => {
+    const eventBus = new ContextEventBus();
+    const calculator = new AdaptiveTokenCalculator(charsPerToken, eventBus);
+
+    eventBus.emitTokenGroundTruth({ actualTokens: NaN, promptBaseUnits: 100 });
+    eventBus.emitTokenGroundTruth({
+      actualTokens: 100,
+      promptBaseUnits: NaN,
+    });
+    eventBus.emitTokenGroundTruth({ actualTokens: -5, promptBaseUnits: 100 });
+
+    expect(calculator.getLearnedWeight()).toBe(1.0);
+    expect(calculator.estimateTokensForString('hello world')).not.toBeNaN();
+  });
+
+  it('sanitizes invalid learning config instead of producing NaN or anti-learning', () => {
+    const eventBus = new ContextEventBus();
+    const calculator = new AdaptiveTokenCalculator(
+      charsPerToken,
+      eventBus,
+      undefined,
+      { learningRate: NaN, maxStep: -5 },
+    );
+
+    eventBus.emitTokenGroundTruth({ actualTokens: 150, promptBaseUnits: 100 });
+
+    // Falls back to learningRate 0.2 and maxStep 0.15.
+    expect(calculator.getLearnedWeight()).toBeCloseTo(1.1, 5);
+  });
+
   it('should subtract overhead tokens from actual tokens when determining target weight', () => {
     const eventBus = new ContextEventBus();
     const getOverheadTokens = () => 40;

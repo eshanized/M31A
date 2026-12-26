@@ -75,7 +75,7 @@ npm run preview
 
 ## রুট ডকুমেন্টেশন ফাইল
 
-রিপোজিটরি রুট `README.md`, `CONTRIBUTING.md`, `ROADMAP.md`, `SECURITY.md`, এবং `M31A.md` রাখে। প্রোডাক্ট আচরণ পরিবর্তন হলে সেগুলো সিঙ্কে রাখুন।
+রিপোজিটরি রুট `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, এবং `M31A.md` রাখে। প্রোডাক্ট আচরণ পরিবর্তন হলে সেগুলো সিঙ্কে রাখুন।
 
 ## স্টাইল গাইড
 
