@@ -167,3 +167,12 @@ export const LSP_PARAM_INCLUDE_DECLARATION = 'include_declaration';
 export const LSP_PARAM_NEW_NAME = 'new_name';
 export const LSP_PARAM_MAX_RESULTS = 'max_results';
 export const LSP_PARAM_LANGUAGE = 'language';
+
+// -- verify --
+export const VERIFY_TOOL_NAME = 'verify';
+export const VERIFY_DISPLAY_NAME = 'Verify';
+export const VERIFY_PARAM_CATEGORY = 'category';
+export const VERIFY_PARAM_TARGETED = 'targeted';
+export const VERIFY_PARAM_FILES = 'files';
+export const VERIFY_PARAM_COMMAND_OVERRIDE = 'command_override';
+export const VERIFY_PARAM_DISCOVER_ONLY = 'discover_only';

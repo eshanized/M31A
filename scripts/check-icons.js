@@ -73,6 +73,11 @@ export const DOCUMENTED_EXCEPTIONS = [
     allowCodepoints: new Set([0x2713]),
   },
   {
+    pattern: /^packages\/core\/src\/verification\/outputParsers\.ts$/,
+    reason: 'Vitest failure location marker (\\u276F) parser regex.',
+    allowCodepoints: new Set([0x276f]),
+  },
+  {
     pattern: /^scripts\/sync_project_dry_run\.js$/,
     reason: 'Upstream GitHub issue label literal ("maintainer only").',
     allowCodepoints: new Set([0x1f512]),

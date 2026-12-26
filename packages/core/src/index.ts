@@ -315,6 +315,8 @@ export * from './tools/session-search.js';
 export * from './tools/codemode-execute.js';
 export * from './impact/index.js';
 export * from './tools/impact-analysis.js';
+export * from './verification/index.js';
+export * from './tools/verify.js';
 export * from './lsp/index.js';
 export * from './tools/lsp.js';
 export * from './external/index.js';

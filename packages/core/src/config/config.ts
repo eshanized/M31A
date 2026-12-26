@@ -147,6 +147,7 @@ import { MemoryContextManager } from '../context/memoryContextManager.js';
 import { TrackerService } from '../services/trackerService.js';
 import { ImpactService } from '../impact/service.js';
 import { ImpactAnalysisTool } from '../tools/impact-analysis.js';
+import { VerifyTool } from '../tools/verify.js';
 import {
   OpenCodeDiscoveryService,
   type ExternalSessionConfig,
@@ -4098,6 +4099,9 @@ export class Config implements McpContext, AgentLoopContext {
     );
     maybeRegister(ImpactAnalysisTool, () =>
       registry.registerTool(new ImpactAnalysisTool(this, this.messageBus)),
+    );
+    maybeRegister(VerifyTool, () =>
+      registry.registerTool(new VerifyTool(this, this.messageBus)),
     );
     maybeRegister(LspTool, () =>
       registry.registerTool(new LspTool(this, this.messageBus)),

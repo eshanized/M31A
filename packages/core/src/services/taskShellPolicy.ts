@@ -45,6 +45,7 @@ import {
   TRACKER_UPDATE_TASK_TOOL_NAME,
   TRACKER_VISUALIZE_TOOL_NAME,
   UPDATE_TOPIC_TOOL_NAME,
+  VERIFY_TOOL_NAME,
   WEB_FETCH_TOOL_NAME,
   WRITE_TODOS_TOOL_NAME,
 } from '../tools/tool-names.js';
@@ -333,7 +334,7 @@ export function classifyToolCapability(
   if (TRACKER_TOOL_NAMES.has(toolName) || toolName === WRITE_TODOS_TOOL_NAME) {
     return 'tracker_state';
   }
-  if (toolName === SHELL_TOOL_NAME) {
+  if (toolName === SHELL_TOOL_NAME || toolName === VERIFY_TOOL_NAME) {
     return 'shell_execution';
   }
   if (toolName === KILL_BACKGROUND_PROCESS_TOOL_NAME) {
@@ -962,6 +963,18 @@ function classifyVerificationSegment(
     return classifyVerificationSegment({
       executable: tool,
       args: args.slice(1),
+      raw: segment.raw,
+    });
+  }
+
+  if (
+    (executable === 'uv' || executable === 'poetry') &&
+    args[0] === 'run' &&
+    args[1]
+  ) {
+    return classifyVerificationSegment({
+      executable: normalizeExecutableName(args[1]),
+      args: args.slice(2),
       raw: segment.raw,
     });
   }

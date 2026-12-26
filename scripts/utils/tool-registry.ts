@@ -43,6 +43,7 @@ const TOOL_CATEGORIES: Record<
   lsp: 'file-system',
   execute: 'shell',
   run_shell_command: 'shell',
+  verify: 'shell',
   list_background_processes: 'shell',
   read_background_output: 'shell',
   kill_background_process: 'shell',

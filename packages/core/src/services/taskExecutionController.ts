@@ -36,6 +36,7 @@ import {
   APPLY_PATCH_TOOL_NAME,
   SHELL_TOOL_NAME,
   EXECUTE_TOOL_NAME,
+  VERIFY_TOOL_NAME,
   WRITE_TODOS_TOOL_NAME,
   TRACKER_CREATE_TASK_TOOL_NAME,
   TRACKER_UPDATE_TASK_TOOL_NAME,
@@ -110,6 +111,10 @@ export interface VerificationResultRecord {
   cwd?: string;
   exitCode?: number | null;
   categories?: VerificationCategory[];
+  scope?: 'targeted' | 'full';
+  mutationEpoch?: number;
+  failureCount?: number;
+  failureFingerprint?: string;
   qualifiesAsVerification?: boolean;
   stale?: boolean;
   passed: boolean;
@@ -191,6 +196,8 @@ export interface TaskContract {
   delegatedInvestigations: DelegatedInvestigationRecord[];
   /** Timestamp of the most recent successful file mutation (invalidates earlier verification). */
   lastMutationAtMs?: number;
+  /** Monotonic counter incremented on every workspace/shell mutation to catch late background completions. */
+  mutationEpoch: number;
   /** Timestamp of the most recent passing verification run after the latest mutation. */
   lastSuccessfulVerificationAtMs?: number;
   lastMeaningfulProgressAtMs: number;
@@ -259,6 +266,11 @@ export type TaskExecutionEvent =
       promptId: string;
       command: string;
       passed: boolean;
+      categories?: VerificationCategory[];
+      scope?: 'targeted' | 'full';
+      mutationEpoch?: number;
+      failureCount?: number;
+      failureFingerprint?: string;
     };
 
 export interface ToolOutcomeInput {
@@ -270,6 +282,12 @@ export interface ToolOutcomeInput {
   cwd?: string;
   error?: string;
   resultText?: string;
+  verificationCommand?: string;
+  verificationCategories?: VerificationCategory[];
+  verificationScope?: 'targeted' | 'full';
+  verificationMutationEpoch?: number;
+  verificationFailureCount?: number;
+  verificationFailureFingerprint?: string;
   /** Explicit capability supplied by the dispatch layer (trusted tool metadata). */
   capability?: string;
   toolKind?: Kind;
@@ -1098,6 +1116,7 @@ export class TaskExecutionController {
       operationResults: [],
       unresolvedQuestions: [],
       delegatedInvestigations: [],
+      mutationEpoch: 0,
       lastMeaningfulProgressAtMs: now,
       lastMeaningfulProgressSummary: `Task classified as ${intent} (${complexity} complexity, scope=${authorizedWriteScope}).`,
       turnsSinceProgress: 0,
@@ -1412,12 +1431,15 @@ export class TaskExecutionController {
         : (['test'] as VerificationCategory[]);
     const missingCategories: VerificationCategory[] = [];
     const failedCategories: VerificationCategory[] = [];
+    const targetedOnlyCategories: VerificationCategory[] = [];
 
     for (const category of requiredCats) {
       const matchingPostMutation = task.verificationResults.filter(
         (v) =>
           v.qualifiesAsVerification !== false &&
           v.stale !== true &&
+          (v.mutationEpoch === undefined ||
+            v.mutationEpoch >= task.mutationEpoch) &&
           (v.categories?.includes(category) ?? false) &&
           (task.lastMutationAtMs === undefined ||
             v.atMs >= task.lastMutationAtMs),
@@ -1427,6 +1449,13 @@ export class TaskExecutionController {
         missingCategories.push(category);
       } else if (!latestForCat.passed) {
         failedCategories.push(category);
+      } else if (latestForCat.scope === 'targeted') {
+        const hasFreshFullPass = matchingPostMutation.some(
+          (v) => v.passed && v.scope !== 'targeted',
+        );
+        if (!hasFreshFullPass) {
+          targetedOnlyCategories.push(category);
+        }
       }
     }
 
@@ -1440,6 +1469,12 @@ export class TaskExecutionController {
       return {
         ok: false,
         reason: `Missing required post-mutation verification evidence for: ${missingCategories.join(', ')}.`,
+      };
+    }
+    if (targetedOnlyCategories.length > 0) {
+      return {
+        ok: false,
+        reason: `Only targeted verification passed after the final mutation for: ${targetedOnlyCategories.join(', ')}; run full verification before completing.`,
       };
     }
 
@@ -1835,8 +1870,9 @@ export class TaskExecutionController {
           }
         }
         // Any mutation invalidates earlier verification evidence (flag explicitly
-        // to avoid same-millisecond timestamp races).
+        // and advance monotonic mutationEpoch to block late-arriving pre-edit runs).
         task.lastMutationAtMs = now;
+        task.mutationEpoch = (task.mutationEpoch ?? 0) + 1;
         task.lastSuccessfulVerificationAtMs = undefined;
         for (const record of task.verificationResults) {
           record.stale = true;
@@ -1902,15 +1938,23 @@ export class TaskExecutionController {
       return;
     }
 
-    // 4. Shell / execution tools (evidence-based verification, automation
+    // 4. Shell / execution / verify tools (evidence-based verification, automation
     //    outcome tracking, and shell-mutation invalidation).
-    if (toolName === SHELL_TOOL_NAME || toolName === EXECUTE_TOOL_NAME) {
+    if (
+      toolName === SHELL_TOOL_NAME ||
+      toolName === EXECUTE_TOOL_NAME ||
+      toolName === VERIFY_TOOL_NAME
+    ) {
       const command =
-        typeof args?.['command'] === 'string'
-          ? args['command']
-          : typeof args?.['code'] === 'string'
-            ? args['code']
-            : toolName;
+        toolName === VERIFY_TOOL_NAME && input.verificationCommand
+          ? input.verificationCommand
+          : typeof args?.['command'] === 'string'
+            ? args['command']
+            : typeof args?.['command_override'] === 'string'
+              ? args['command_override']
+              : typeof args?.['code'] === 'string'
+                ? args['code']
+                : toolName;
       const exitCode = input.exitCode;
       const isBackground =
         args?.['is_background'] === true || input.status === 'pending';
@@ -1942,7 +1986,7 @@ export class TaskExecutionController {
         operationKey: opKey,
         toolName,
         capability:
-          toolName === SHELL_TOOL_NAME
+          toolName === SHELL_TOOL_NAME || toolName === VERIFY_TOOL_NAME
             ? 'shell_execution'
             : resolveOutcomeCapability(input),
         callId: input.callId,
@@ -1971,28 +2015,48 @@ export class TaskExecutionController {
       }
 
       const verification =
-        toolName === SHELL_TOOL_NAME
-          ? analyzeVerificationCommand(command)
-          : {
-              qualifiesAsVerification: false,
-              categories: [] as VerificationCategory[],
-            };
+        toolName === VERIFY_TOOL_NAME &&
+        input.verificationCategories &&
+        input.verificationCategories.length > 0
+          ? {
+              qualifiesAsVerification: true,
+              categories: input.verificationCategories,
+              executable: primaryExec,
+              args: parsedSegs?.[0]?.args,
+            }
+          : toolName === SHELL_TOOL_NAME || toolName === VERIFY_TOOL_NAME
+            ? analyzeVerificationCommand(command)
+            : {
+                qualifiesAsVerification: false,
+                categories: [] as VerificationCategory[],
+              };
 
       if (verification.qualifiesAsVerification && !isBackground) {
         const passed = succeeded;
+        const recordedEpoch =
+          input.verificationMutationEpoch ?? task.mutationEpoch ?? 0;
+        const isStaleFromPriorEpoch = recordedEpoch < (task.mutationEpoch ?? 0);
+        const scope = input.verificationScope;
+        const summaryLimit = toolName === VERIFY_TOOL_NAME ? 900 : 200;
+        const boundedCommand = truncateText(command, 200);
         task.verificationResults.push({
-          command: truncateText(command, 200),
+          command: boundedCommand,
           executable: verification.executable,
           args: verification.args,
           cwd: input.cwd,
           exitCode,
           categories: verification.categories,
+          scope,
+          mutationEpoch: recordedEpoch,
+          failureCount: input.verificationFailureCount,
+          failureFingerprint: input.verificationFailureFingerprint,
           qualifiesAsVerification: true,
+          stale: isStaleFromPriorEpoch ? true : undefined,
           passed,
           summary: input.error
-            ? truncateText(input.error, 200)
+            ? truncateText(input.error, summaryLimit)
             : input.resultText
-              ? truncateText(input.resultText, 200)
+              ? truncateText(input.resultText, summaryLimit)
               : undefined,
           atMs: now,
         });
@@ -2005,11 +2069,20 @@ export class TaskExecutionController {
           type: 'verification_outcome',
           taskId: task.taskId,
           promptId: task.promptId,
-          command: truncateText(command, 200),
+          command: boundedCommand,
           passed,
+          categories: verification.categories,
+          scope,
+          mutationEpoch: recordedEpoch,
+          failureCount: input.verificationFailureCount,
+          failureFingerprint: input.verificationFailureFingerprint,
         });
-        if (passed) {
-          task.lastSuccessfulVerificationAtMs = now;
+        if (!isStaleFromPriorEpoch) {
+          if (passed) {
+            task.lastSuccessfulVerificationAtMs = now;
+          } else {
+            task.lastSuccessfulVerificationAtMs = undefined;
+          }
         }
         if (
           (task.modifiedFiles.length > 0 ||
@@ -2024,7 +2097,7 @@ export class TaskExecutionController {
         }
         this.markProgress(
           task,
-          `Verification ${passed ? 'passed' : 'failed'} (${verification.categories.join(', ')}): ${truncateText(command, 80)}.`,
+          `Verification ${passed ? 'passed' : 'failed'} (${verification.categories.join(', ')}${scope ? `, ${scope}` : ''}${isStaleFromPriorEpoch ? ', stale' : ''}): ${truncateText(command, 80)}.`,
           now,
         );
         return;
@@ -2039,8 +2112,9 @@ export class TaskExecutionController {
       if (succeeded) {
         if (!readOnlyCheck.allowed && isMutatingIntent(task.intent)) {
           // Shell mutation invalidates any prior verification evidence (flag
-          // explicitly to avoid same-millisecond timestamp races).
+          // explicitly and advance monotonic mutationEpoch).
           task.lastMutationAtMs = now;
+          task.mutationEpoch = (task.mutationEpoch ?? 0) + 1;
           task.lastSuccessfulVerificationAtMs = undefined;
           for (const record of task.verificationResults) {
             record.stale = true;
@@ -2444,16 +2518,65 @@ export class TaskExecutionController {
     if (!task) return '';
 
     const budget = task.researchBudget;
-    const verificationStatus =
-      task.lastSuccessfulVerificationAtMs !== undefined &&
-      (task.lastMutationAtMs === undefined ||
-        task.lastSuccessfulVerificationAtMs >= task.lastMutationAtMs)
-        ? 'passed (current)'
-        : task.verificationResults.at(-1)?.passed === false
-          ? `failed (${task.verificationResults.at(-1)!.command})`
-          : task.modifiedFiles.length > 0
-            ? 'pending post-mutation verification'
+    let verificationStatus: string;
+    const latestRun = task.verificationResults.at(-1);
+    const freshRuns = task.verificationResults.filter(
+      (v) =>
+        v.qualifiesAsVerification !== false &&
+        v.stale !== true &&
+        (v.mutationEpoch === undefined ||
+          v.mutationEpoch >= (task.mutationEpoch ?? 0)) &&
+        (task.lastMutationAtMs === undefined ||
+          v.atMs >= task.lastMutationAtMs),
+    );
+    const requiredCats =
+      task.requiredVerificationCategories.length > 0
+        ? task.requiredVerificationCategories
+        : [];
+    if (requiredCats.length > 0 && isMutatingIntent(task.intent)) {
+      const failedCats: string[] = [];
+      const missingCats: string[] = [];
+      const targetedCats: string[] = [];
+      for (const cat of requiredCats) {
+        const matches = freshRuns.filter((v) => v.categories?.includes(cat));
+        const latest = matches.at(-1);
+        if (!latest) {
+          missingCats.push(cat);
+        } else if (!latest.passed) {
+          failedCats.push(cat);
+        } else if (
+          latest.scope === 'targeted' &&
+          !matches.some((v) => v.passed && v.scope !== 'targeted')
+        ) {
+          targetedCats.push(cat);
+        }
+      }
+      if (failedCats.length > 0) {
+        verificationStatus = `failed (${failedCats.join(', ')})`;
+      } else if (targetedCats.length > 0) {
+        verificationStatus = `targeted only (full required: ${targetedCats.join(', ')})`;
+      } else if (missingCats.length > 0) {
+        verificationStatus =
+          task.modifiedFiles.length > 0 || task.lastMutationAtMs !== undefined
+            ? `pending post-mutation verification (${missingCats.join(', ')})`
             : 'not yet run';
+      } else {
+        verificationStatus = 'passed (current)';
+      }
+    } else if (freshRuns.at(-1)?.passed === false) {
+      verificationStatus = `failed (${freshRuns.at(-1)!.command})`;
+    } else if (freshRuns.at(-1)?.passed === true) {
+      verificationStatus =
+        freshRuns.at(-1)!.scope === 'targeted'
+          ? 'passed (targeted)'
+          : 'passed (current)';
+    } else if (latestRun?.passed === false) {
+      verificationStatus = `failed (stale: ${latestRun.command})`;
+    } else if (task.modifiedFiles.length > 0) {
+      verificationStatus = 'pending post-mutation verification';
+    } else {
+      verificationStatus = 'not yet run';
+    }
 
     const lines = [
       `task_id: ${task.taskId}`,
@@ -2615,6 +2738,7 @@ export function serializeTaskContractBlock(contract: TaskContract): string {
     unresolvedQuestions: contract.unresolvedQuestions.slice(-10),
     delegatedInvestigations: contract.delegatedInvestigations.slice(-10),
     lastMutationAtMs: contract.lastMutationAtMs,
+    mutationEpoch: contract.mutationEpoch ?? 0,
     lastSuccessfulVerificationAtMs: contract.lastSuccessfulVerificationAtMs,
     lastMeaningfulProgressAtMs: contract.lastMeaningfulProgressAtMs,
     lastMeaningfulProgressSummary: contract.lastMeaningfulProgressSummary,
@@ -2758,6 +2882,9 @@ function parseVerificationResults(value: unknown): VerificationResultRecord[] {
       const rawArgs = entry['args'];
       const qualifies = entry['qualifiesAsVerification'];
       const stale = entry['stale'];
+      const rawScope = entry['scope'];
+      const rawEpoch = entry['mutationEpoch'];
+      const rawFailureCount = entry['failureCount'];
       items.push({
         command,
         executable: readOptionalString(entry, 'executable'),
@@ -2771,6 +2898,18 @@ function parseVerificationResults(value: unknown): VerificationResultRecord[] {
             ? exitCode
             : undefined,
         categories: categories.length > 0 ? categories : undefined,
+        scope:
+          rawScope === 'targeted' || rawScope === 'full' ? rawScope : undefined,
+        mutationEpoch:
+          typeof rawEpoch === 'number' && Number.isFinite(rawEpoch)
+            ? rawEpoch
+            : undefined,
+        failureCount:
+          typeof rawFailureCount === 'number' &&
+          Number.isFinite(rawFailureCount)
+            ? rawFailureCount
+            : undefined,
+        failureFingerprint: readOptionalString(entry, 'failureFingerprint'),
         qualifiesAsVerification:
           typeof qualifies === 'boolean' ? qualifies : undefined,
         stale: typeof stale === 'boolean' ? stale : undefined,
@@ -3176,6 +3315,7 @@ export function parseTaskContractBlock(text: string): TaskContract | undefined {
       raw['delegatedInvestigations'],
     ),
     lastMutationAtMs: readOptionalFiniteNumber(raw, 'lastMutationAtMs'),
+    mutationEpoch: readFiniteNumber(raw, 'mutationEpoch', 0),
     lastSuccessfulVerificationAtMs: readOptionalFiniteNumber(
       raw,
       'lastSuccessfulVerificationAtMs',
