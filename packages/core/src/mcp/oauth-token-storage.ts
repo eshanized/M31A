@@ -1,4 +1,5 @@
 import { coreEvents } from '../utils/events.js';
+import * as crypto from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { Storage } from '../config/storage.js';
@@ -24,6 +25,7 @@ export class MCPOAuthTokenStorage implements TokenStorage {
   private readonly useEncryptedFile =
     process.env[FORCE_ENCRYPTED_FILE_ENV_VAR] === 'true';
   private readonly customTokenFilePath?: string;
+  private writeQueue: Promise<void> = Promise.resolve();
 
   constructor(
     tokenFilePath?: string,
@@ -43,11 +45,56 @@ export class MCPOAuthTokenStorage implements TokenStorage {
   }
 
   /**
-   * Ensure the config directory exists.
+   * Ensure the config directory exists with owner-only permissions.
    */
   private async ensureConfigDir(): Promise<void> {
     const configDir = path.dirname(this.getTokenFilePath());
-    await fs.mkdir(configDir, { recursive: true });
+    await fs.mkdir(configDir, { recursive: true, mode: 0o700 });
+  }
+
+  private runSerialized<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.writeQueue.then(fn, fn);
+    this.writeQueue = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
+  private async writeTokensAtomic(
+    tokenFile: string,
+    tokenArray: OAuthCredentials[],
+  ): Promise<void> {
+    await this.ensureConfigDir();
+    const tmpPath = `${tokenFile}.tmp.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
+    await fs.writeFile(tmpPath, JSON.stringify(tokenArray, null, 2), {
+      encoding: 'utf-8',
+      mode: 0o600,
+    });
+    try {
+      if (typeof fs.chmod === 'function') {
+        try {
+          await fs.chmod(tmpPath, 0o600);
+        } catch {
+          // Best-effort permission tightening
+        }
+      }
+      await fs.rename(tmpPath, tokenFile);
+    } catch (error) {
+      try {
+        await fs.unlink(tmpPath);
+      } catch {
+        // Best-effort temp cleanup
+      }
+      throw error;
+    }
+    if (typeof fs.chmod === 'function') {
+      try {
+        await fs.chmod(tokenFile, 0o600);
+      } catch {
+        // Best-effort permission tightening
+      }
+    }
   }
 
   /**
@@ -97,27 +144,24 @@ export class MCPOAuthTokenStorage implements TokenStorage {
     if (this.useEncryptedFile) {
       return this.hybridTokenStorage.setCredentials(credentials);
     }
-    const tokens = await this.getAllCredentials();
-    tokens.set(credentials.serverName, credentials);
+    return this.runSerialized(async () => {
+      const tokens = await this.getAllCredentials();
+      tokens.set(credentials.serverName, credentials);
 
-    const tokenArray = Array.from(tokens.values());
-    const tokenFile = this.getTokenFilePath();
+      const tokenArray = Array.from(tokens.values());
+      const tokenFile = this.getTokenFilePath();
 
-    try {
-      await fs.mkdir(path.dirname(tokenFile), { recursive: true });
-      await fs.writeFile(
-        tokenFile,
-        JSON.stringify(tokenArray, null, 2),
-        { mode: 0o600 }, // Restrict file permissions
-      );
-    } catch (error) {
-      coreEvents.emitFeedback(
-        'error',
-        `Failed to save MCP OAuth token: ${getErrorMessage(error)}`,
-        error,
-      );
-      throw error;
-    }
+      try {
+        await this.writeTokensAtomic(tokenFile, tokenArray);
+      } catch (error) {
+        coreEvents.emitFeedback(
+          'error',
+          `Failed to save MCP OAuth token: ${getErrorMessage(error)}`,
+          error,
+        );
+        throw error;
+      }
+    });
   }
 
   /**
@@ -185,29 +229,29 @@ export class MCPOAuthTokenStorage implements TokenStorage {
     if (this.useEncryptedFile) {
       return this.hybridTokenStorage.deleteCredentials(serverName);
     }
-    const tokens = await this.getAllCredentials();
+    return this.runSerialized(async () => {
+      const tokens = await this.getAllCredentials();
 
-    if (tokens.delete(serverName)) {
-      const tokenArray = Array.from(tokens.values());
-      const tokenFile = this.getTokenFilePath();
+      if (tokens.delete(serverName)) {
+        const tokenArray = Array.from(tokens.values());
+        const tokenFile = this.getTokenFilePath();
 
-      try {
-        if (tokenArray.length === 0) {
-          // Remove file if no tokens left
-          await fs.unlink(tokenFile);
-        } else {
-          await fs.writeFile(tokenFile, JSON.stringify(tokenArray, null, 2), {
-            mode: 0o600,
-          });
+        try {
+          if (tokenArray.length === 0) {
+            // Remove file if no tokens left
+            await fs.unlink(tokenFile);
+          } else {
+            await this.writeTokensAtomic(tokenFile, tokenArray);
+          }
+        } catch (error) {
+          coreEvents.emitFeedback(
+            'error',
+            `Failed to remove MCP OAuth token: ${getErrorMessage(error)}`,
+            error,
+          );
         }
-      } catch (error) {
-        coreEvents.emitFeedback(
-          'error',
-          `Failed to remove MCP OAuth token: ${getErrorMessage(error)}`,
-          error,
-        );
       }
-    }
+    });
   }
 
   /**

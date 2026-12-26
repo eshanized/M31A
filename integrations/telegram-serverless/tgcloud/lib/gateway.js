@@ -1,15 +1,70 @@
 import { fetch } from 'sdk';
 import { GATEWAY_SECRET, GATEWAY_URL, REQUEST_TIMEOUT_MS } from './config.js';
 
+function isBlockedHostnameOrIp(hostname) {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !h ||
+    h === 'localhost' ||
+    h.endsWith('.localhost') ||
+    h.endsWith('.local') ||
+    h.endsWith('.internal')
+  ) {
+    return true;
+  }
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (ipv4Match) {
+    const a = Number(ipv4Match[1]);
+    const b = Number(ipv4Match[2]);
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      a >= 224
+    ) {
+      return true;
+    }
+  }
+  if (
+    h === '::1' ||
+    h === '::' ||
+    h.startsWith('fe80:') ||
+    h.startsWith('fc') ||
+    h.startsWith('fd') ||
+    h.startsWith('::ffff:') ||
+    h.startsWith('::127.') ||
+    h.startsWith('::7f') ||
+    h.startsWith('64:ff9b:')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function isValidGatewayConfig(gatewayUrl, gatewaySecret) {
-  return (
-    typeof gatewayUrl === 'string' &&
-    gatewayUrl.startsWith('https://') &&
-    !gatewayUrl.includes('replace-with-your-gateway') &&
-    typeof gatewaySecret === 'string' &&
-    gatewaySecret.length >= 16 &&
-    !gatewaySecret.startsWith('REPLACE_WITH_')
-  );
+  if (
+    typeof gatewayUrl !== 'string' ||
+    gatewayUrl.includes('replace-with-your-gateway') ||
+    typeof gatewaySecret !== 'string' ||
+    gatewaySecret.length < 16 ||
+    gatewaySecret.startsWith('REPLACE_WITH_')
+  ) {
+    return false;
+  }
+  try {
+    const parsed = new URL(gatewayUrl);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (isBlockedHostnameOrIp(parsed.hostname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function normalizeBaseUrl(url) {

@@ -69,7 +69,9 @@ export async function enforcePolicy(
     };
   }
 
-  const explicitPolicy = policy[toolName];
+  const explicitPolicy = Object.hasOwn(policy, toolName)
+    ? policy[toolName]
+    : undefined;
   if (!explicitPolicy) {
     return {
       decision: SafetyCheckDecision.ASK_USER,

@@ -227,6 +227,26 @@ describe('ExecuteTool (codemode VM sandbox)', () => {
     expect(String(result.llmContent)).toContain('before-throw');
   });
 
+  it('blocks VM sandbox escape via host function constructor chain (BLINDCHECK-0001)', async () => {
+    await expect(
+      runSandboxedInspection(
+        `return readFile.constructor.constructor("return process.version")();`,
+        mockConfig,
+      ),
+    ).rejects.toThrow(/Code generation from strings disallowed/i);
+
+    await expect(
+      runSandboxedInspection(
+        `return listDir.constructor.constructor("return process.env")();`,
+        mockConfig,
+      ),
+    ).rejects.toThrow(/Code generation from strings disallowed/i);
+
+    await expect(
+      runSandboxedInspection(`return typeof __m31aHostBridge;`, mockConfig),
+    ).resolves.toMatchObject({ result: 'undefined' });
+  });
+
   it('cancels promptly when abort fires during glob enumeration', async () => {
     const manyDir = path.join(tempDir, 'many');
     for (let d = 0; d < 200; d++) {

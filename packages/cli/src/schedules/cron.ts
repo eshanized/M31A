@@ -30,8 +30,12 @@ const DOM_BOUNDS: FieldBounds = { min: 1, max: 31, allowQuestion: true };
 const MONTH_BOUNDS: FieldBounds = { min: 1, max: 12, allowQuestion: false };
 const DOW_BOUNDS: FieldBounds = { min: 0, max: 7, allowQuestion: true };
 
-/** Guard against expressions that can never match (e.g. February 31st). */
-const MAX_MINUTES_TO_SCAN = 2 * 366 * 24 * 60;
+/**
+ * Guard against expressions that can never match (e.g. February 31st).
+ * Covers 8+ years so valid leap-day schedules (Feb 29 across a century
+ * non-leap year such as 2096 -> 2104) always resolve cleanly.
+ */
+const MAX_MINUTES_TO_SCAN = 9 * 366 * 24 * 60;
 
 function range(start: number, end: number, step: number): number[] {
   const values: number[] = [];
@@ -86,16 +90,39 @@ function parseField(
         if (start > end) {
           throw new Error(`invalid cron range "${token}"`);
         }
-        values.push(...range(start, end, step));
+        if (
+          !Number.isInteger(start) ||
+          !Number.isInteger(end) ||
+          start < bounds.min ||
+          end > bounds.max
+        ) {
+          throw new Error(
+            `cron range "${token}" outside ${bounds.min}-${bounds.max} in "${field}"`,
+          );
+        }
+        for (let value = start; value <= end; value += step) {
+          values.push(value);
+        }
         continue;
       }
       if (!/^\d+$/.test(token)) {
         throw new Error(`invalid cron value "${token}"`);
       }
       const value = Number.parseInt(token, 10);
+      if (
+        !Number.isInteger(value) ||
+        value < bounds.min ||
+        value > bounds.max
+      ) {
+        throw new Error(
+          `cron value ${value} outside ${bounds.min}-${bounds.max} in "${field}"`,
+        );
+      }
       if (stepText !== undefined) {
         // e.g. "3/5" means 3, 8, 13, ... up to the field maximum.
-        values.push(...range(value, bounds.max, step));
+        for (let v = value; v <= bounds.max; v += step) {
+          values.push(v);
+        }
       } else {
         values.push(value);
       }

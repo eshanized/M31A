@@ -32,9 +32,7 @@ on:
         default: false
 
 permissions:
-  contents: 'write'
-  id-token: 'write'
-  packages: 'write'
+  contents: 'read'
 
 defaults:
   run:
@@ -720,6 +718,10 @@ jobs:
       - 'package_arch'
       - 'package_windows'
       - 'build_package_macos'
+    permissions:
+      contents: 'write'
+      id-token: 'write'
+      packages: 'write'
     runs-on: 'ubuntu-latest'
     environment: 'prod'
     steps:

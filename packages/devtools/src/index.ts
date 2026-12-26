@@ -29,6 +29,31 @@ export interface SessionInfo {
   lastPing: number;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isStringValue(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+function isNumberValue(value: unknown): value is number {
+  return typeof value === 'number';
+}
+
+const CONSOLE_LOG_TYPES = new Set(['log', 'warn', 'error', 'debug', 'info']);
+
+function isConsoleLogPayload(value: unknown): value is ConsoleLogPayload {
+  if (!isRecord(value)) return false;
+  const logType = value['type'];
+  const content = value['content'];
+  return (
+    isStringValue(logType) &&
+    CONSOLE_LOG_TYPES.has(logType) &&
+    isStringValue(content)
+  );
+}
+
 /**
  * DevTools Viewer
  *
@@ -45,6 +70,7 @@ export class DevTools extends EventEmitter {
   private port = 25417;
   private static readonly DEFAULT_PORT = 25417;
   private static readonly MAX_PORT_RETRIES = 10;
+  private static readonly MAX_BODY_BYTES = 64 * 1024;
 
   private constructor() {
     super();
@@ -159,24 +185,65 @@ export class DevTools extends EventEmitter {
         return;
       }
       this.server = http.createServer((req, res) => {
-        // Only allow same-origin requests — the client is served from this
-        // server so cross-origin access is unnecessary and would let arbitrary
-        // websites exfiltrate logs (which may contain API keys/headers).
+        // Validate Host header to prevent DNS rebinding against localhost.
+        const hostHeader = (req.headers.host ?? '').toLowerCase();
+        const allowedHosts = new Set([
+          `127.0.0.1:${this.port}`,
+          `localhost:${this.port}`,
+          `[::1]:${this.port}`,
+        ]);
+        if (hostHeader && !allowedHosts.has(hostHeader)) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Forbidden host' }));
+          return;
+        }
+
+        // Only allow same-origin requests — reject disallowed Origin headers
+        // outright so cross-origin websites cannot exfiltrate logs or trigger
+        // the debugger via simple CORS POSTs.
         const origin = req.headers.origin;
+        const allowedOrigin = `http://127.0.0.1:${this.port}`;
         if (origin) {
-          const allowed = `http://127.0.0.1:${this.port}`;
-          if (origin === allowed) {
-            res.setHeader('Access-Control-Allow-Origin', allowed);
+          if (origin !== allowedOrigin) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Forbidden origin' }));
+            return;
           }
+          res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
         }
 
         // API routes
         if (req.url === '/api/trigger-debugger' && req.method === 'POST') {
+          const contentType = (req.headers['content-type'] ?? '').toLowerCase();
+          if (!contentType.includes('application/json')) {
+            res.writeHead(415, { 'Content-Type': 'application/json' });
+            res.end(
+              JSON.stringify({
+                error: 'Content-Type must be application/json',
+              }),
+            );
+            return;
+          }
           let body = '';
-          req.on('data', (chunk) => {
-            body += chunk;
+          let bytes = 0;
+          let aborted = false;
+          req.on('data', (chunk: Buffer | string) => {
+            if (aborted) return;
+            const len = Buffer.isBuffer(chunk)
+              ? chunk.length
+              : Buffer.byteLength(chunk);
+            bytes += len;
+            if (bytes > DevTools.MAX_BODY_BYTES) {
+              aborted = true;
+              res.writeHead(413, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'Payload too large' }));
+              req.destroy();
+              return;
+            }
+            body += chunk.toString();
           });
           req.on('end', () => {
+            if (aborted) return;
             try {
               const parsed: unknown = JSON.parse(body);
               if (
@@ -221,15 +288,23 @@ export class DevTools extends EventEmitter {
           res.write(`event: snapshot\ndata: ${snapshot}\n\n`);
 
           // Incremental updates
+          const safeWrite = (chunk: string) => {
+            if (res.writableEnded || res.destroyed) return;
+            try {
+              res.write(chunk);
+            } catch {
+              // Ignore broken SSE client pipes
+            }
+          };
           const onNetwork = (log: NetworkLog) => {
-            res.write(`event: network\ndata: ${JSON.stringify(log)}\n\n`);
+            safeWrite(`event: network\ndata: ${JSON.stringify(log)}\n\n`);
           };
           const onConsole = (log: InspectorConsoleLog) => {
-            res.write(`event: console\ndata: ${JSON.stringify(log)}\n\n`);
+            safeWrite(`event: console\ndata: ${JSON.stringify(log)}\n\n`);
           };
           const onSession = () => {
             const sessions = Array.from(this.sessions.keys());
-            res.write(`event: session\ndata: ${JSON.stringify(sessions)}\n\n`);
+            safeWrite(`event: session\ndata: ${JSON.stringify(sessions)}\n\n`);
           };
           this.on('update', onNetwork);
           this.on('console-update', onConsole);
@@ -281,20 +356,52 @@ export class DevTools extends EventEmitter {
   private setupWebSocketServer() {
     if (!this.server) return;
 
-    this.wss = new WebSocketServer({ server: this.server, path: '/ws' });
+    this.wss = new WebSocketServer({
+      server: this.server,
+      path: '/ws',
+      maxPayload: 2 * 1024 * 1024,
+      verifyClient: ({ origin, req }, done) => {
+        const hostHeader = (req.headers.host ?? '').toLowerCase();
+        const allowedHosts = new Set([
+          `127.0.0.1:${this.port}`,
+          `localhost:${this.port}`,
+          `[::1]:${this.port}`,
+        ]);
+        if (hostHeader && !allowedHosts.has(hostHeader)) {
+          done(false, 403, 'Forbidden Host');
+          return;
+        }
+        if (origin && origin !== `http://127.0.0.1:${this.port}`) {
+          done(false, 403, 'Forbidden Origin');
+          return;
+        }
+        done(true);
+      },
+    });
 
     this.wss.on('connection', (ws: WebSocket) => {
       let sessionId: string | null = null;
 
       ws.on('message', (data: Buffer) => {
         try {
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          const message = JSON.parse(data.toString());
+          const parsed: unknown = JSON.parse(data.toString());
+          if (!isRecord(parsed)) {
+            return;
+          }
+          const message = parsed;
 
           // Handle registration first
-          if (message.type === 'register') {
-            sessionId = String(message.sessionId);
-            if (!sessionId) return;
+          if (message['type'] === 'register') {
+            const rawSessionId = message['sessionId'];
+            if (!isStringValue(rawSessionId)) return;
+            const candidate = rawSessionId.trim();
+            if (!candidate || candidate.length > 256) return;
+            const existing = this.sessions.get(candidate);
+            if (existing && existing.ws !== ws) {
+              // Prevent hijacking an active session ID.
+              return;
+            }
+            sessionId = candidate;
 
             this.sessions.set(sessionId, {
               sessionId,
@@ -361,25 +468,31 @@ export class DevTools extends EventEmitter {
         session.lastPing = Date.now();
         break;
 
-      case 'console':
-        this.addInternalConsoleLog(
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-          message['payload'] as ConsoleLogPayload,
-          sessionId,
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-          message['timestamp'] as number,
-        );
+      case 'console': {
+        const consolePayload = message['payload'];
+        const consoleTimestamp = message['timestamp'];
+        if (isConsoleLogPayload(consolePayload)) {
+          this.addInternalConsoleLog(
+            consolePayload,
+            sessionId,
+            isNumberValue(consoleTimestamp) ? consoleTimestamp : undefined,
+          );
+        }
         break;
+      }
 
-      case 'network':
-        this.addInternalNetworkLog(
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-          message['payload'] as IncomingNetworkPayload,
-          sessionId,
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-          message['timestamp'] as number,
-        );
+      case 'network': {
+        const networkPayload = message['payload'];
+        const networkTimestamp = message['timestamp'];
+        if (isRecord(networkPayload)) {
+          this.addInternalNetworkLog(
+            networkPayload as IncomingNetworkPayload,
+            sessionId,
+            isNumberValue(networkTimestamp) ? networkTimestamp : undefined,
+          );
+        }
         break;
+      }
 
       default:
         break;

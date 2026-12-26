@@ -37,12 +37,13 @@ describe('AES-GCM Tag Length Verification', () => {
     );
     const rawEncryptedData = await fs.readFile(credentialsFilePath, 'utf-8');
 
-    // 3. Parse the encrypted data format (iv:authTag:encrypted)
+    // 3. Parse the encrypted data format (v2:iv:authTag:encrypted)
+    expect(rawEncryptedData.startsWith('v2:')).toBe(true);
     const parts = rawEncryptedData.split(':');
-    expect(parts).toHaveLength(3);
+    expect(parts).toHaveLength(4);
 
-    const ivHex = parts[0];
-    const authTagHex = parts[1];
+    const ivHex = parts[1];
+    const authTagHex = parts[2];
 
     // 4. Verify the lengths of the components
     const ivBuffer = Buffer.from(ivHex, 'hex');
@@ -85,8 +86,9 @@ describe('AES-GCM Tag Length Verification', () => {
       'm31a-credentials.json',
     );
     const legacyIv = crypto.randomBytes(16);
-    const encryptionKey = (keychain as unknown as { encryptionKey: Buffer })
-      .encryptionKey;
+    const encryptionKey = (
+      keychain as unknown as { legacyEncryptionKey: Buffer }
+    ).legacyEncryptionKey;
     const cipher = crypto.createCipheriv(
       'aes-256-gcm',
       encryptionKey,
@@ -134,17 +136,18 @@ describe('AES-GCM Tag Length Verification', () => {
     );
     const rawEncryptedData = await fs.readFile(credentialsFilePath, 'utf-8');
 
-    // 3. Parse the encrypted data format (iv:authTag:encrypted)
+    // 3. Parse the encrypted data format (v2:iv:authTag:encrypted)
+    expect(rawEncryptedData.startsWith('v2:')).toBe(true);
     const parts = rawEncryptedData.split(':');
-    expect(parts).toHaveLength(3);
+    expect(parts).toHaveLength(4);
 
-    const ivHex = parts[0];
-    const authTagHex = parts[1];
-    const encryptedHex = parts[2];
+    const ivHex = parts[1];
+    const authTagHex = parts[2];
+    const encryptedHex = parts[3];
 
     // 4. Create a truncated 4-byte tag (8 hex characters)
     const truncatedTagHex = authTagHex.substring(0, 8);
-    const truncatedEncryptedData = `${ivHex}:${truncatedTagHex}:${encryptedHex}`;
+    const truncatedEncryptedData = `v2:${ivHex}:${truncatedTagHex}:${encryptedHex}`;
 
     // 5. Overwrite the credentials file with the truncated-tag payload
     await fs.writeFile(credentialsFilePath, truncatedEncryptedData, 'utf-8');
@@ -172,17 +175,18 @@ describe('AES-GCM Tag Length Verification', () => {
     );
     const rawEncryptedData = await fs.readFile(credentialsFilePath, 'utf-8');
 
-    // 3. Parse the encrypted data format (iv:authTag:encrypted)
+    // 3. Parse the encrypted data format (v2:iv:authTag:encrypted)
+    expect(rawEncryptedData.startsWith('v2:')).toBe(true);
     const parts = rawEncryptedData.split(':');
-    expect(parts).toHaveLength(3);
+    expect(parts).toHaveLength(4);
 
-    const ivHex = parts[0];
-    const authTagHex = parts[1];
-    const encryptedHex = parts[2];
+    const ivHex = parts[1];
+    const authTagHex = parts[2];
+    const encryptedHex = parts[3];
 
     // 4. Create a truncated 4-byte IV (8 hex characters)
     const truncatedIvHex = ivHex.substring(0, 8);
-    const truncatedEncryptedData = `${truncatedIvHex}:${authTagHex}:${encryptedHex}`;
+    const truncatedEncryptedData = `v2:${truncatedIvHex}:${authTagHex}:${encryptedHex}`;
 
     // 5. Overwrite the credentials file with the truncated-IV payload
     await fs.writeFile(credentialsFilePath, truncatedEncryptedData, 'utf-8');

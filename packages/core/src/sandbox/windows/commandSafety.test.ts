@@ -115,6 +115,103 @@ describe('Windows commandSafety', () => {
         ),
       ).toBe(true);
     });
+
+    it('should reject virtual __write for empty or escaping paths', () => {
+      const workspace = 'C:\\workspace';
+
+      expect(isKnownSafeCommand(['__write'], workspace, workspace)).toBe(false);
+      expect(isKnownSafeCommand(['__write', ''], workspace, workspace)).toBe(
+        false,
+      );
+      expect(
+        isKnownSafeCommand(
+          ['__write', 'C:\\Windows\\System32\\evil'],
+          workspace,
+          workspace,
+        ),
+      ).toBe(false);
+      expect(
+        isKnownSafeCommand(['__write', '..\\escape.txt'], workspace, workspace),
+      ).toBe(false);
+      expect(
+        isKnownSafeCommand(['__write', '../escape.txt'], workspace, workspace),
+      ).toBe(false);
+      expect(
+        isKnownSafeCommand(
+          ['__write', 'C:\\workspace\\write-virtual.txt', '..\\escape.txt'],
+          workspace,
+          workspace,
+        ),
+      ).toBe(false);
+    });
+
+    it.runIf(process.platform === 'win32')(
+      'should allow virtual __write for paths inside workspace on Windows',
+      () => {
+        const workspace = 'C:\\workspace';
+        expect(
+          isKnownSafeCommand(
+            ['__write', 'C:\\workspace\\write-virtual.txt'],
+            workspace,
+            workspace,
+          ),
+        ).toBe(true);
+        expect(
+          isKnownSafeCommand(
+            ['__write', 'write-virtual.txt'],
+            workspace,
+            workspace,
+          ),
+        ).toBe(true);
+      },
+    );
+  });
+
+  describe('isStrictlyApproved virtual __write', () => {
+    it('rejects empty or escaping args', async () => {
+      const workspace = 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\ws';
+
+      expect(
+        await isStrictlyApproved('__write', [], [], workspace, workspace),
+      ).toBe(false);
+      expect(
+        await isStrictlyApproved(
+          '__write',
+          ['C:\\Windows\\System32\\evil'],
+          [],
+          workspace,
+          workspace,
+        ),
+      ).toBe(false);
+      expect(
+        await isStrictlyApproved(
+          '__write',
+          ['../escape.txt'],
+          [],
+          workspace,
+          workspace,
+        ),
+      ).toBe(false);
+    });
+
+    it.runIf(process.platform === 'win32')(
+      'approves literal in-workspace paths on Windows',
+      async () => {
+        const workspace = 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\ws';
+        const insideFile =
+          'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\ws\\write virtual & file.txt';
+
+        expect(
+          await isStrictlyApproved(
+            '__write',
+            [insideFile],
+            [],
+            workspace,
+            workspace,
+          ),
+        ).toBe(true);
+      },
+    );
   });
 
   describe('isDangerousCommand', () => {

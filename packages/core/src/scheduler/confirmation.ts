@@ -257,9 +257,13 @@ async function handleExternalModification(
     return { error: NO_EDITOR_AVAILABLE_ERROR };
   }
 
+  const targetCall = state.getToolCall(toolCall.request.callId);
+  if (!targetCall) {
+    return {};
+  }
   const result = await handleModifyWithEditor(
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-    state.firstActiveCall as WaitingToolCall,
+    targetCall as WaitingToolCall,
     editor,
     signal,
   );
@@ -284,9 +288,13 @@ async function handleInlineModification(
   signal: AbortSignal,
 ): Promise<void> {
   const { state } = deps;
+  const targetCall = state.getToolCall(toolCall.request.callId);
+  if (!targetCall) {
+    return;
+  }
   const result = await applyInlineModify(
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-    state.firstActiveCall as WaitingToolCall,
+    targetCall as WaitingToolCall,
     payload,
     signal,
   );

@@ -464,6 +464,15 @@ jobs:
           npm run validate
           npm run test:ci
 
+      - name: 'Validate & test m31a-qa-bot'
+        working-directory: 'integrations/m31a-qa-bot'
+        env:
+          NO_COLOR: 'true'
+        run: |
+          npm ci
+          npm run validate
+          npm run test:ci
+
   # REQUIRED gate: every job listed here must succeed. Informational jobs
   # (root-integration, memory-suite, behavioral-evals, perf-suite,
   # test_macos) are intentionally absent — they run visibly but do not block.

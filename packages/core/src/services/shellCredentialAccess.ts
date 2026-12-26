@@ -125,7 +125,10 @@ export function resolveShellCredentialAccess(
       isGranted(sshConfigPath) ||
       (!!input.sshAuthSocket && isGranted(input.sshAuthSocket)));
   const hasAbsoluteSshSocket =
-    !!input.sshAuthSocket && path.isAbsolute(input.sshAuthSocket);
+    !!input.sshAuthSocket &&
+    getPathApi(input.homeDirectory, input.sshAuthSocket).isAbsolute(
+      input.sshAuthSocket,
+    );
   const allowSshAgent =
     allowSshCredentials &&
     hasAbsoluteSshSocket &&

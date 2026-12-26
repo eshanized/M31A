@@ -79,7 +79,7 @@ export class WebhookConnector implements ChatConnector {
   ): boolean {
     const secret = this.options.secret;
     if (!secret) {
-      return true;
+      return false;
     }
     const sigHeader =
       headers['x-m31a-signature'] ?? headers['x-hub-signature-256'];
@@ -172,6 +172,7 @@ export class WebhookConnector implements ChatConnector {
         ...(this.options.headers ?? {}),
       },
       body: JSON.stringify({ channel: message.channel, text: message.text }),
+      signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) {
       throw new Error(`webhook delivery failed with status ${response.status}`);

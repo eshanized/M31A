@@ -14,6 +14,8 @@ vi.mock('node:fs', () => ({
     writeFile: vi.fn(),
     mkdir: vi.fn(),
     unlink: vi.fn(),
+    rename: vi.fn(),
+    chmod: vi.fn(),
   },
 }));
 
@@ -151,12 +153,16 @@ describe('MCPOAuthTokenStorage', () => {
 
         expect(fs.mkdir).toHaveBeenCalledWith(
           path.join('/mock/home', M31A_DIR),
-          { recursive: true },
+          { recursive: true, mode: 0o700 },
         );
         expect(fs.writeFile).toHaveBeenCalledWith(
-          path.join('/mock/home', M31A_DIR, 'mcp-oauth-tokens.json'),
+          expect.stringContaining('.tmp.'),
           expect.stringContaining('test-server'),
-          { mode: 0o600 },
+          { encoding: 'utf-8', mode: 0o600 },
+        );
+        expect(fs.rename).toHaveBeenCalledWith(
+          expect.stringContaining('.tmp.'),
+          path.join('/mock/home', M31A_DIR, 'mcp-oauth-tokens.json'),
         );
       });
 

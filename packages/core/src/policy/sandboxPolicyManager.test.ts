@@ -63,4 +63,17 @@ describe('SandboxPolicyManager', () => {
     const perms = manager.getCommandPermissions('npm');
     expect(perms.fileSystem?.read).toContain('/node_modules');
   });
+
+  it('should not promote persistent read-only approvals into write access (BLINDCHECK-0007)', () => {
+    const manager = new SandboxPolicyManager(configPath);
+    const roPath = path.join(tempDir, 'readonly.txt');
+    manager.addPersistentApproval('cat', {
+      fileSystem: { read: [roPath], write: [] },
+      network: false,
+    });
+
+    const perms = manager.getCommandPermissions('cat');
+    expect(perms.fileSystem?.read).toContain(roPath);
+    expect(perms.fileSystem?.write).not.toContain(roPath);
+  });
 });

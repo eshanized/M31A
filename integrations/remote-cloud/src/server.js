@@ -316,14 +316,18 @@ export function createRemoteCloudServer(options) {
     }
 
     if (method === 'POST' && url.pathname === '/telegram/webhook') {
-      if (webhookSecret) {
-        const incomingSecret = String(
-          req.headers['x-telegram-bot-api-secret-token'] ?? '',
-        );
-        if (!constantTimeStringEqual(incomingSecret, webhookSecret)) {
-          writeJson(res, 403, { error: 'Invalid webhook secret token.' });
-          return;
-        }
+      if (!webhookSecret) {
+        writeJson(res, 503, {
+          error: 'Webhook authentication secret is not configured.',
+        });
+        return;
+      }
+      const incomingSecret = String(
+        req.headers['x-telegram-bot-api-secret-token'] ?? '',
+      );
+      if (!constantTimeStringEqual(incomingSecret, webhookSecret)) {
+        writeJson(res, 403, { error: 'Invalid webhook secret token.' });
+        return;
       }
       try {
         const update = await readJsonBody(req);

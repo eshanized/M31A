@@ -10,6 +10,7 @@ export enum IntegrityStatus {
   MATCH = 'MATCH',
   MISMATCH = 'MISMATCH',
   NEW = 'NEW',
+  CORRUPT = 'CORRUPT',
 }
 
 export interface IntegrityResult {
@@ -38,9 +39,20 @@ export class PolicyIntegrityManager {
   ): Promise<IntegrityResult> {
     const { hash: currentHash, fileCount } =
       await PolicyIntegrityManager.calculateIntegrityHash(policyDir);
-    const storedData = await this.loadIntegrityData();
+    let storedData: StoredIntegrityData;
+    try {
+      storedData = await this.loadIntegrityData();
+    } catch (error) {
+      debugLogger.error(
+        'Policy integrity store is corrupt or unreadable',
+        error,
+      );
+      return { status: IntegrityStatus.CORRUPT, hash: currentHash, fileCount };
+    }
     const key = this.getIntegrityKey(scope, identifier);
-    const storedHash = storedData[key];
+    const storedHash = Object.hasOwn(storedData, key)
+      ? storedData[key]
+      : undefined;
 
     if (!storedHash) {
       return { status: IntegrityStatus.NEW, hash: currentHash, fileCount };
@@ -125,13 +137,13 @@ export class PolicyIntegrityManager {
         return parsed as StoredIntegrityData;
       }
       debugLogger.warn('Invalid policy integrity data format');
-      return {};
+      throw new Error(`Invalid policy integrity data format in ${storagePath}`);
     } catch (error) {
       if (isNodeError(error) && error.code === 'ENOENT') {
         return {};
       }
       debugLogger.error('Failed to load policy integrity data', error);
-      return {};
+      throw error;
     }
   }
 

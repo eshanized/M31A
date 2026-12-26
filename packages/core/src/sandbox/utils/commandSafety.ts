@@ -304,7 +304,6 @@ function isSafeToCallWithExec(
 
   const safeCommands = new Set([
     '__read',
-    '__write',
     'cat',
     'cd',
     'cut',
@@ -668,25 +667,33 @@ function findGitSubcommand(
 
     if (
       arg.startsWith('--config-env=') ||
-      arg.startsWith('--exec-path=') ||
-      arg.startsWith('--git-dir=') ||
       arg.startsWith('--namespace=') ||
       arg.startsWith('--super-prefix=') ||
-      arg.startsWith('--work-tree=') ||
-      ((arg.startsWith('-C') || arg.startsWith('-c')) && arg.length > 2)
+      (arg.startsWith('-c') && arg.length > 2)
     ) {
       continue;
     }
 
+    // Reject global options that execute arbitrary binaries or redirect the
+    // repository outside the validated workspace.
     if (
+      arg === '--exec-path' ||
+      arg.startsWith('--exec-path=') ||
+      arg === '--git-dir' ||
+      arg.startsWith('--git-dir=') ||
+      arg === '--work-tree' ||
+      arg.startsWith('--work-tree=') ||
       arg === '-C' ||
+      (arg.startsWith('-C') && arg.length > 2)
+    ) {
+      return { idx: -1, subcommand: null };
+    }
+
+    if (
       arg === '-c' ||
       arg === '--config-env' ||
-      arg === '--exec-path' ||
-      arg === '--git-dir' ||
       arg === '--namespace' ||
-      arg === '--super-prefix' ||
-      arg === '--work-tree'
+      arg === '--super-prefix'
     ) {
       skipNext = true;
       continue;
@@ -844,7 +851,21 @@ export function isDangerousCommand(
   }
 
   if (cmd === 'rm') {
-    return args[1] === '-f' || args[1] === '-rf' || args[1] === '-fr';
+    for (let i = 1; i < args.length; i++) {
+      const arg = args[i];
+      if (arg === '--') {
+        break;
+      }
+      if (arg === '--recursive' || arg === '--force') {
+        return true;
+      }
+      if (arg.startsWith('-') && !arg.startsWith('--') && arg.length > 1) {
+        if (arg.includes('r') || arg.includes('R') || arg.includes('f')) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   if (cmd === 'sudo') {
@@ -884,6 +905,19 @@ export function isDangerousCommand(
       return true;
     }
 
+    const dangerousGitFlags = ['--exec-path', '--git-dir', '--work-tree', '-C'];
+    for (const arg of args.slice(1)) {
+      if (arg === '--') break;
+      if (
+        dangerousGitFlags.some(
+          (flag) => arg === flag || arg.startsWith(`${flag}=`),
+        ) ||
+        (arg.startsWith('-C') && arg.length > 2)
+      ) {
+        return true;
+      }
+    }
+
     const { idx, subcommand } = findGitSubcommand(args, [
       'status',
       'log',
@@ -892,7 +926,34 @@ export function isDangerousCommand(
       'branch',
     ]);
     if (!subcommand) {
-      // It's a git command we don't recognize as explicitly safe.
+      // Treat destructive git subcommands as dangerous explicitly.
+      const destructiveSubcommand = args
+        .slice(1)
+        .find((a) => !a.startsWith('-'));
+      if (
+        destructiveSubcommand === 'reset' &&
+        args.some((a) => a === '--hard' || a === '--merge')
+      ) {
+        return true;
+      }
+      if (
+        destructiveSubcommand === 'clean' &&
+        args.some(
+          (a) =>
+            a.startsWith('-') &&
+            (a.includes('f') || a.includes('d') || a.includes('x')),
+        )
+      ) {
+        return true;
+      }
+      if (
+        destructiveSubcommand === 'push' &&
+        args.some(
+          (a) => a === '--force' || a === '-f' || a === '--force-with-lease',
+        )
+      ) {
+        return true;
+      }
       return false;
     }
 

@@ -8,7 +8,7 @@
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
   DEFAULT_HUB_HOST,
@@ -113,12 +113,15 @@ export class HubServer {
   private readonly lockPath: string;
   private readonly host: string;
   private readonly port: number;
-  private readonly authToken?: string;
+  private readonly authToken: string;
 
   constructor(private readonly options: HubServerOptions = {}) {
     this.host = options.host ?? DEFAULT_HUB_HOST;
     this.port = options.port ?? DEFAULT_HUB_PORT;
-    this.authToken = options.authToken;
+    this.authToken =
+      options.authToken && options.authToken.length > 0
+        ? options.authToken
+        : randomBytes(32).toString('hex');
     this.lockPath =
       options.lockPath ?? hubLockPath(resolveHubDataDir(options.dataDir));
     this.sessions = new SessionRegistry({ clock: options.clock });
@@ -161,7 +164,7 @@ export class HubServer {
     const lockInfo = createHubLockInfo({
       host: this.host,
       port: address.port,
-      ...(this.authToken ? { token: this.authToken } : {}),
+      token: this.authToken,
     });
     const claim = tryAcquireHubLock(this.lockPath, lockInfo);
     if (!claim.acquired) {
@@ -252,13 +255,13 @@ export class HubServer {
   }
 
   private isAuthorizedRequest(req: IncomingMessage): boolean {
-    if (!this.authToken) return true;
+    if (!this.authToken) return false;
     const bearer = extractBearerToken(req.headers['authorization']);
     return Boolean(bearer && timingSafeTokenEquals(bearer, this.authToken));
   }
 
   private isAuthorizedWsUpgrade(req: IncomingMessage): boolean {
-    if (!this.authToken) return true;
+    if (!this.authToken) return false;
     if (this.isAuthorizedRequest(req)) return true;
     try {
       const parsed = new URL(req.url ?? '/', `http://${this.host}`);

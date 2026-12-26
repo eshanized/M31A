@@ -51,7 +51,12 @@ export interface AdvancedTokenCalculator extends ContextTokenCalculator {
 export class StaticTokenCalculator implements AdvancedTokenCalculator {
   private readonly tokenCache = new Map<string, number>();
 
-  constructor(private readonly charsPerToken: number) {}
+  private readonly charsPerToken: number;
+
+  constructor(charsPerToken: number) {
+    this.charsPerToken =
+      Number.isFinite(charsPerToken) && charsPerToken > 0 ? charsPerToken : 4;
+  }
 
   /**
    * Estimates tokens for a simple string based on character count.

@@ -282,6 +282,14 @@ export function isLoopbackHost(hostname: string): boolean {
 const IANA_BENCHMARK_RANGE = ipaddr.parseCIDR('198.18.0.0/15');
 
 /**
+ * Deprecated IPv4-compatible IPv6 range (::/96, RFC 4291) and local-use
+ * NAT64 translation prefix (64:ff9b:1::/48, RFC 8215). Classified as
+ * 'unicast' by ipaddr.js, yet can embed loopback/private IPv4 addresses.
+ */
+const IPV4_COMPATIBLE_IPV6_RANGE = ipaddr.parseCIDR('::/96');
+const NAT64_LOCAL_USE_RANGE = ipaddr.parseCIDR('64:ff9b:1::/48');
+
+/**
  * Checks if an address falls within the IANA benchmark testing range.
  */
 function isBenchmarkAddress(addr: ipaddr.IPv4 | ipaddr.IPv6): boolean {
@@ -291,6 +299,23 @@ function isBenchmarkAddress(addr: ipaddr.IPv4 | ipaddr.IPv6): boolean {
     rangeAddr instanceof ipaddr.IPv4 &&
     addr.match(rangeAddr, rangeMask)
   );
+}
+
+function isReservedIpv6TransitionAddress(
+  addr: ipaddr.IPv4 | ipaddr.IPv6,
+): boolean {
+  if (!(addr instanceof ipaddr.IPv6)) {
+    return false;
+  }
+  const [compatAddr, compatMask] = IPV4_COMPATIBLE_IPV6_RANGE;
+  if (compatAddr instanceof ipaddr.IPv6 && addr.match(compatAddr, compatMask)) {
+    return true;
+  }
+  const [nat64Addr, nat64Mask] = NAT64_LOCAL_USE_RANGE;
+  if (nat64Addr instanceof ipaddr.IPv6 && addr.match(nat64Addr, nat64Mask)) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -310,7 +335,9 @@ export function isAddressPrivate(address: string): boolean {
 
   try {
     if (!ipaddr.isValid(sanitized)) {
-      return false;
+      // Fail closed if Node recognizes the literal as an IP (e.g., ::127.0.0.1)
+      // but ipaddr.js cannot parse it.
+      return net.isIP(sanitized) !== 0;
     }
 
     const addr = ipaddr.parse(sanitized);
@@ -321,8 +348,9 @@ export function isAddressPrivate(address: string): boolean {
       return isAddressPrivate(addr.toIPv4Address().toString());
     }
 
-    // Explicitly block IANA benchmark testing range.
-    if (isBenchmarkAddress(addr)) {
+    // Explicitly block IANA benchmark testing range and IPv4-compatible /
+    // local-use NAT64 IPv6 transition prefixes.
+    if (isBenchmarkAddress(addr) || isReservedIpv6TransitionAddress(addr)) {
       return true;
     }
 

@@ -52,4 +52,17 @@ describe('cron parsing and deterministic next-run', () => {
       nextRunAfterPattern('0 0 31 2 *', new Date('2026-01-01T00:00:00Z')),
     ).toThrow(/no upcoming run/);
   });
+
+  it('rejects out-of-bounds huge ranges without stack overflow (BLINDCHECK-0012)', () => {
+    expect(() => parseCron('0-2000000 * * * *')).toThrow(/outside/);
+  });
+
+  it('computes upcoming leap-day schedules (BLINDCHECK-0012)', () => {
+    expect(
+      nextRunAfterPattern(
+        '0 0 29 2 *',
+        new Date('2024-03-01T00:00:00Z'),
+      ).toISOString(),
+    ).toBe('2028-02-29T00:00:00.000Z');
+  });
 });

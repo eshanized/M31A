@@ -297,6 +297,10 @@ export class Scheduler {
       return;
     }
 
+    const validProgress =
+      Number.isFinite(payload.progress) && payload.progress >= 0
+        ? payload.progress
+        : 0;
     const validTotal =
       payload.total !== undefined &&
       Number.isFinite(payload.total) &&
@@ -307,9 +311,9 @@ export class Scheduler {
     this.state.updateStatus(callId, CoreToolCallStatus.Executing, {
       progressMessage: payload.message,
       progressPercent: validTotal
-        ? Math.min(100, (payload.progress / validTotal) * 100)
+        ? Math.min(100, Math.max(0, (validProgress / validTotal) * 100))
         : undefined,
-      progress: payload.progress,
+      progress: validProgress,
       progressTotal: validTotal,
     });
   };
@@ -1156,7 +1160,13 @@ export class Scheduler {
           } as ScheduledToolCall,
           signal,
         );
-      } catch {
+      } catch (err) {
+        if (
+          signal.aborted ||
+          (err instanceof Error && err.name === 'AbortError')
+        ) {
+          throw err;
+        }
         // Fallback to normal error handling if parsing/looping fails
       }
     }

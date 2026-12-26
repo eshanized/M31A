@@ -892,15 +892,54 @@ export class PolicyEngine {
       }
     }
 
-    let stringifiedArgs: string | undefined;
     const toolName = toolCall.name;
-    // Compute stringified args only if a rule or checker with argsPattern could apply to this tool
+    // Build all candidate tool names (legacy aliases + virtual subagent alias)
+    // before checking whether any argsPattern rule could match this call.
+    const toolNamesToTry = toolCall.name ? getToolAliases(toolCall.name) : [];
+
+    if (toolCall.name === AGENT_TOOL_NAME) {
+      if (isRecord(toolCall.args)) {
+        const subagentName = toolCall.args['agent_name'];
+        if (typeof subagentName === 'string') {
+          // Inject the subagent name as a virtual tool alias for transparent rule matching
+          toolNamesToTry.push(subagentName);
+        }
+      }
+    }
+
+    // Include MCP FQN/short-name variants when checking argsPattern eligibility
+    const candidateNames = new Set(toolNamesToTry);
+    if (serverName && toolName) {
+      const mcpPrefix = `${MCP_TOOL_PREFIX}${serverName}_`;
+      if (toolName.startsWith(mcpPrefix)) {
+        candidateNames.add(toolName.slice(mcpPrefix.length));
+      } else {
+        candidateNames.add(`${mcpPrefix}${toolName}`);
+      }
+    }
+
+    let stringifiedArgs: string | undefined;
+    // Compute stringified args if any rule or checker with argsPattern could apply
+    // to any candidate tool name, alias, or MCP short/FQN form.
     const isMcp = serverName !== undefined;
-    const ruleCouldMatchTool = (ruleToolName: string | undefined): boolean =>
-      !ruleToolName ||
-      ruleToolName === toolName ||
-      (isMcp && ruleToolName.endsWith('__*')) ||
-      ruleToolName.includes('*');
+    const ruleCouldMatchTool = (ruleToolName: string | undefined): boolean => {
+      if (!ruleToolName) return true;
+      if (candidateNames.has(ruleToolName)) return true;
+      if (isMcp && ruleToolName.endsWith('__*')) return true;
+      if (ruleToolName.includes('*')) return true;
+      // Also match MCP server wildcard rules or FQN rules whose server/tool suffix aligns
+      if (isMcp && serverName) {
+        for (const name of candidateNames) {
+          if (
+            ruleToolName === `${MCP_TOOL_PREFIX}${serverName}_${name}` ||
+            ruleToolName === `${serverName}__${name}`
+          ) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
     if (
       toolCall.args &&
       (this.rules.some(
@@ -941,19 +980,6 @@ export class PolicyEngine {
     // Find the first matching rule (already sorted by priority)
     let matchedRule: PolicyRule | undefined;
     let decision: PolicyDecision | undefined;
-
-    // We also want to check legacy aliases for the tool name.
-    const toolNamesToTry = toolCall.name ? getToolAliases(toolCall.name) : [];
-
-    if (toolCall.name === AGENT_TOOL_NAME) {
-      if (isRecord(toolCall.args)) {
-        const subagentName = toolCall.args['agent_name'];
-        if (typeof subagentName === 'string') {
-          // Inject the subagent name as a virtual tool alias for transparent rule matching
-          toolNamesToTry.push(subagentName);
-        }
-      }
-    }
 
     const toolCallsToTry: FunctionCall[] = [];
     for (const name of toolNamesToTry) {

@@ -85,6 +85,26 @@ export interface OAuthClientRegistrationResponse {
 /**
  * Provider for handling OAuth authentication for MCP servers.
  */
+function isTransientRefreshError(error: unknown): boolean {
+  if (error instanceof Error) {
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+      return true;
+    }
+    const msg = error.message;
+    if (
+      /fetch failed|network error|network request failed|timed out|timeout|econnreset|econnrefused|etimedout|eai_again|enotfound|und_err_/i.test(
+        msg,
+      )
+    ) {
+      return true;
+    }
+    if (/failed:\s*(429|5\d\d)\b/i.test(msg)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export class MCPOAuthProvider {
   private readonly tokenStorage: MCPOAuthTokenStorage;
 
@@ -810,8 +830,11 @@ WARNING: Make sure to copy the COMPLETE URL - it may wrap across multiple lines.
           'Failed to refresh auth token.',
           error,
         );
-        // Remove invalid token
-        await this.tokenStorage.deleteCredentials(serverName);
+        // Only remove credentials on permanent refresh rejection (or origin/URL
+        // validation failures), not on transient network/timeout/5xx errors.
+        if (!isTransientRefreshError(error)) {
+          await this.tokenStorage.deleteCredentials(serverName);
+        }
       }
     }
 
@@ -871,7 +894,9 @@ WARNING: Make sure to copy the COMPLETE URL - it may wrap across multiple lines.
             'Failed to refresh auth token.',
             error,
           );
-          await this.tokenStorage.deleteCredentials(serverName);
+          if (!isTransientRefreshError(error)) {
+            await this.tokenStorage.deleteCredentials(serverName);
+          }
           return null;
         }
       } else {

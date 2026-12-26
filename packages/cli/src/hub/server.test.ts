@@ -112,8 +112,12 @@ describe('local hub server', () => {
     server = new HubServer({ dataDir, port: 0 });
     const runtime = await server.start();
 
-    const clientA = await openSocket(runtime.endpoint);
-    const clientB = await openSocket(runtime.endpoint);
+    const clientA = await openSocket(
+      `${runtime.endpoint}?token=${runtime.lockInfo.token}`,
+    );
+    const clientB = await openSocket(
+      `${runtime.endpoint}?token=${runtime.lockInfo.token}`,
+    );
     sockets.push(clientA, clientB);
 
     clientA.send(
@@ -189,7 +193,9 @@ describe('local hub server', () => {
     expect(event['source']).toBe('cli-a');
     expect(server.sessions.get('s1')?.events).toHaveLength(1);
 
-    const sessionsResponse = await fetch(`${runtime.httpEndpoint}/sessions`);
+    const sessionsResponse = await fetch(`${runtime.httpEndpoint}/sessions`, {
+      headers: { authorization: `Bearer ${runtime.lockInfo.token}` },
+    });
     const sessionsBody = (await sessionsResponse.json()) as {
       sessions: Json[];
     };

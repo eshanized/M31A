@@ -196,7 +196,7 @@ export function startCallbackServer(
 
             if (state !== expectedState) {
               debugLogger.error(
-                `OAuth callback state mismatch: received state "${state}", expected "${expectedState}". Possible CSRF attack.`,
+                'OAuth callback state mismatch. Possible CSRF attack.',
               );
               res.writeHead(400);
               res.end('Invalid state parameter');
@@ -225,6 +225,7 @@ export function startCallbackServer(
                   </body>
                 </html>
               `);
+                clearCallbackTimeout();
                 server.close();
                 reject(
                   new Error(
@@ -248,6 +249,7 @@ export function startCallbackServer(
                   </body>
                 </html>
               `);
+                clearCallbackTimeout();
                 server.close();
                 reject(
                   new Error(
@@ -315,7 +317,7 @@ export function startCallbackServer(
         listenPort = port;
       }
 
-      server.listen(listenPort, () => {
+      server.listen(listenPort, '127.0.0.1', () => {
         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
         const address = server.address() as net.AddressInfo;
         serverPort = address.port;
@@ -529,10 +531,16 @@ async function parseTokenEndpointResponse(
     );
   }
 
+  const parsedExpiresIn = expiresIn ? parseInt(expiresIn, 10) : undefined;
   return {
     access_token: accessToken,
     token_type: tokenType,
-    expires_in: expiresIn ? parseInt(expiresIn, 10) : undefined,
+    expires_in:
+      parsedExpiresIn !== undefined &&
+      Number.isFinite(parsedExpiresIn) &&
+      parsedExpiresIn > 0
+        ? parsedExpiresIn
+        : undefined,
     refresh_token: refreshToken || undefined,
     scope: scope || undefined,
   } as OAuthTokenResponse;

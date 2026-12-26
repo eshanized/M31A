@@ -48,7 +48,8 @@ export function estimateCharsFromTokens(
   if (!Number.isFinite(avgTokensPerChar) || avgTokensPerChar <= 0) return 0;
 
   // Characters = Tokens / (Tokens per Character)
-  return Math.floor(targetTokens / avgTokensPerChar);
+  const chars = Math.floor(targetTokens / avgTokensPerChar);
+  return Number.isFinite(chars) && chars > 0 ? chars : 0;
 }
 
 function safeHeadEnd(str: string, end: number): number {
@@ -90,8 +91,12 @@ export function truncateProportionally(
     return prefix; // Safe fallback if target is extremely small
   }
 
-  const headChars = safeHeadEnd(str, Math.floor(availableChars * headRatio));
-  const tailChars = availableChars - Math.floor(availableChars * headRatio);
+  const safeHeadRatio = Number.isFinite(headRatio)
+    ? Math.min(1, Math.max(0, headRatio))
+    : 0.2;
+  const rawHead = Math.floor(availableChars * safeHeadRatio);
+  const headChars = safeHeadEnd(str, rawHead);
+  const tailChars = Math.max(0, availableChars - rawHead);
   const tailStart = safeTailStart(str, str.length - tailChars);
   const head = str.substring(0, headChars);
   const tail = str.substring(tailStart);
@@ -119,6 +124,13 @@ export function normalizeFunctionResponse(
   let hasChanges = false;
   const newResponse: Record<string, unknown> = {};
 
+  const safeRatio = Number.isFinite(ratio)
+    ? Math.min(1, Math.max(0, ratio))
+    : 0;
+  if (safeRatio <= 0) {
+    return part;
+  }
+
   const suffix = `${savedPath ? `\n\nFull output saved to: ${savedPath}` : ''}${intentSummary ?? ''}`;
   const suffixTokens =
     suffix.length > 0 ? estimateTokenCountSync([{ text: suffix }]) : 0;
@@ -130,7 +142,7 @@ export function normalizeFunctionResponse(
       const valueTokens = estimateTokenCountSync([{ text: value }]);
       const targetValueTokens = Math.max(
         MIN_TARGET_TOKENS,
-        Math.floor(valueTokens * ratio) - suffixTokens,
+        Math.floor(valueTokens * safeRatio) - suffixTokens,
       );
       const targetChars = estimateCharsFromTokens(value, targetValueTokens);
 
