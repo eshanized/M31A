@@ -169,19 +169,23 @@ class ReadBackgroundOutputInvocation extends BaseToolInvocation<
 
       let content = '';
       let position = 0;
+      let totalBytes = 0;
+      let bytesRead = 0;
       try {
         const stats = await fileHandle.stat();
+        totalBytes = stats.size;
         const readSize = Math.min(stats.size, MAX_BUFFER_LOAD_CAP_BYTES);
         position = Math.max(0, stats.size - readSize);
 
         const buffer = Buffer.alloc(readSize);
-        await fileHandle.read(buffer, 0, readSize, position);
-        content = buffer.toString('utf-8');
+        const readResult = await fileHandle.read(buffer, 0, readSize, position);
+        bytesRead = readResult.bytesRead;
+        content = buffer.subarray(0, bytesRead).toString('utf-8');
       } finally {
         await fileHandle.close();
       }
 
-      if (!content) {
+      if (!content && totalBytes === 0) {
         return {
           llmContent: 'Log is empty.',
           returnDisplay: 'Log is empty.',
@@ -201,11 +205,31 @@ class ReadBackgroundOutputInvocation extends BaseToolInvocation<
       const requestedLinesCount = this.params.lines ?? DEFAULT_TAIL_LINES_COUNT;
       const tailLines = logLines.slice(-requestedLinesCount);
       const output = tailLines.join('\n');
+      const isTruncated = position > 0 || bytesRead < totalBytes;
 
-      const header =
-        requestedLinesCount < logLines.length
-          ? `Showing last ${requestedLinesCount} of ${logLines.length} lines:\n`
-          : 'Full Log Output:\n';
+      let header: string;
+      if (isTruncated) {
+        const isSuffixRead = position > 0;
+        const truncationNotice = `truncated: read ${
+          isSuffixRead ? 'last ' : ''
+        }${bytesRead} of ${totalBytes} bytes; total lines unknown`;
+        if (logLines.length === 0) {
+          header = `Partial Log Output (${truncationNotice}; no complete lines in loaded ${
+            isSuffixRead ? 'suffix' : 'chunk'
+          }):\n`;
+        } else if (requestedLinesCount < logLines.length) {
+          header = `Showing last ${tailLines.length} lines (${truncationNotice}):\n`;
+        } else if (isSuffixRead) {
+          header = `Partial Log Output (showing last ${tailLines.length} complete lines; ${truncationNotice}):\n`;
+        } else {
+          header = `Partial Log Output (${truncationNotice}):\n`;
+        }
+      } else {
+        header =
+          requestedLinesCount < logLines.length
+            ? `Showing last ${requestedLinesCount} of ${logLines.length} lines:\n`
+            : 'Full Log Output:\n';
+      }
 
       const responseContent = header + output;
 
