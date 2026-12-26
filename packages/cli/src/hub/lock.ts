@@ -173,6 +173,15 @@ export type AcquireHubLockResult =
   | { acquired: true; info: HubLockInfo; reclaimed?: HubLockInfo }
   | { acquired: false; holder: HubLockInfo };
 
+function tryAcquireReclaimMutex(mutexPath: string): boolean {
+  try {
+    mkdirSync(mutexPath, { mode: 0o700 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function tryAcquireHubLock(
   lockPath: string,
   info: HubLockInfo,
@@ -181,10 +190,30 @@ export function tryAcquireHubLock(
   if (existing && isProcessAlive(existing.pid)) {
     return { acquired: false, holder: existing };
   }
+  const mutexPath = `${lockPath}.reclaim`;
+  let reclaimed: HubLockInfo | undefined;
   if (existing || existsSync(lockPath)) {
-    // Stale or corrupt owner: remove it before claiming. A concurrent writer
-    // can still win the race; in that case report whoever holds the file.
-    unlinkHubLock(lockPath);
+    // Serialize stale-lock reclamation so two racing processes cannot delete
+    // a newly claimed lock written by the winner.
+    if (tryAcquireReclaimMutex(mutexPath)) {
+      try {
+        const current = readHubLock(lockPath);
+        if (current && isProcessAlive(current.pid)) {
+          return { acquired: false, holder: current };
+        }
+        reclaimed = current;
+        if (current || existsSync(lockPath)) {
+          unlinkHubLock(lockPath);
+        }
+        if (writeHubLock(lockPath, info)) {
+          return reclaimed
+            ? { acquired: true, info, reclaimed }
+            : { acquired: true, info };
+        }
+      } finally {
+        rmSync(mutexPath, { recursive: true, force: true });
+      }
+    }
   }
   if (writeHubLock(lockPath, info)) {
     return existing

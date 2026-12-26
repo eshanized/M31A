@@ -34,9 +34,19 @@ export default async function handler(req, res) {
     return;
   }
 
+  const MAX_WEBHOOK_BODY_BYTES = 5 * 1024 * 1024;
   const chunks = [];
+  let totalBytes = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buf.length;
+    if (totalBytes > MAX_WEBHOOK_BODY_BYTES) {
+      res.statusCode = 413;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ error: 'payload_too_large' }));
+      return;
+    }
+    chunks.push(buf);
   }
   const rawBody = Buffer.concat(chunks);
 

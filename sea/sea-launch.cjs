@@ -157,7 +157,14 @@ function prepareRuntime(manifest, getAssetFn, deps = {}) {
       return false;
     }
   };
-  if (fsMod.existsSync(finalRuntimeDir)) {
+  const isDanglingSymlink = (target) => {
+    try {
+      return fsMod.lstatSync(target).isSymbolicLink();
+    } catch {
+      return false;
+    }
+  };
+  if (fsMod.existsSync(finalRuntimeDir) || isDanglingSymlink(finalRuntimeDir)) {
     if (isSecure(finalRuntimeDir)) {
       if (
         verifyIntegrity(finalRuntimeDir, manifest, fsMod, deps.crypto || crypto)
@@ -177,13 +184,20 @@ function prepareRuntime(manifest, getAssetFn, deps = {}) {
   }
 
   if (!useExisting) {
+    const cryptoMod = deps.crypto || crypto;
+    const randSuffix =
+      typeof cryptoMod.randomBytes === 'function'
+        ? cryptoMod.randomBytes(16).toString('hex')
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const setupDir = pathMod.join(
       tempBase,
-      `m31a-setup-${processPid}-${Date.now()}`,
+      `m31a-setup-${processPid}-${randSuffix}`,
     );
 
     try {
-      fsMod.mkdirSync(setupDir, { recursive: true, mode: 0o700 });
+      // Exclusive creation (recursive: false) ensures a pre-created directory
+      // in shared tmpdir cannot be silently hijacked.
+      fsMod.mkdirSync(setupDir, { recursive: false, mode: 0o700 });
       const writeToSetup = (assetKey, relPath) => {
         const content = getAssetFn(assetKey);
         if (!content) return;
@@ -192,7 +206,7 @@ function prepareRuntime(manifest, getAssetFn, deps = {}) {
         if (!fsMod.existsSync(destDir))
           fsMod.mkdirSync(destDir, { recursive: true, mode: 0o700 });
         fsMod.writeFileSync(destPath, new Uint8Array(content), {
-          mode: 0o755,
+          mode: 0o700,
         });
       };
       writeToSetup('m31a.mjs', 'm31a.mjs');
