@@ -56,7 +56,11 @@ export function handleError(
 
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
   const errorWithCode = error as ErrorWithCode;
-  const exitCode = customErrorCode ?? errorWithCode?.exitCode;
+  const exitCode =
+    customErrorCode ??
+    (typeof errorWithCode?.exitCode === 'number'
+      ? errorWithCode.exitCode
+      : undefined);
 
   if (format === OutputFormat.STREAM_JSON) {
     const streamFormatter = new StreamJsonFormatter();
