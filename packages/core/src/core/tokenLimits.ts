@@ -42,14 +42,14 @@ export function registerRuntimeModelTokenLimits(
   if (
     typeof limits.context === 'number' &&
     Number.isFinite(limits.context) &&
-    limits.context > 0
+    limits.context >= 1
   ) {
     sanitized.context = Math.floor(limits.context);
   }
   if (
     typeof limits.output === 'number' &&
     Number.isFinite(limits.output) &&
-    limits.output > 0
+    limits.output >= 1
   ) {
     sanitized.output = Math.floor(limits.output);
   }
@@ -89,7 +89,7 @@ export function tokenLimit(
   if (
     typeof overrideContextWindow === 'number' &&
     Number.isFinite(overrideContextWindow) &&
-    overrideContextWindow > 0
+    overrideContextWindow >= 1
   ) {
     return Math.floor(overrideContextWindow);
   }

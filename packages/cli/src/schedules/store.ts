@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -92,6 +93,7 @@ function cloneExecution(record: ExecutionRecord): ExecutionRecord {
 export class ScheduleStore {
   readonly filePath: string;
   private state: PersistedState = { version: 1, schedules: [], executions: [] };
+  private corrupt = false;
   private readonly clock: () => Date;
 
   constructor(dataDir: string, options: ScheduleStoreOptions = {}) {
@@ -145,24 +147,41 @@ export class ScheduleStore {
             isNumber(value['triggeredAt']),
         ),
       };
+      this.corrupt = false;
     } catch {
-      // A corrupt file must not crash the CLI; treat it as empty state.
+      // A corrupt file must not crash read paths OR be silently overwritten
+      // on the next mutation.
+      this.corrupt = true;
       this.state = { version: 1, schedules: [], executions: [] };
     }
   }
 
   private persist(): void {
+    if (this.corrupt) {
+      throw new Error(
+        `Refusing to overwrite corrupt schedule store at ${this.filePath}; inspect or restore it first.`,
+      );
+    }
     const MAX_EXECUTIONS = 500;
     if (this.state.executions.length > MAX_EXECUTIONS) {
       this.state.executions = this.state.executions.slice(-MAX_EXECUTIONS);
     }
     mkdirSync(dirname(this.filePath), { recursive: true, mode: 0o700 });
     const tempPath = `${this.filePath}.${process.pid}.${randomUUID()}.tmp`;
-    writeFileSync(tempPath, `${JSON.stringify(this.state, null, 2)}\n`, {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-    renameSync(tempPath, this.filePath);
+    try {
+      writeFileSync(tempPath, `${JSON.stringify(this.state, null, 2)}\n`, {
+        encoding: 'utf8',
+        mode: 0o600,
+      });
+      renameSync(tempPath, this.filePath);
+    } catch (error) {
+      try {
+        rmSync(tempPath, { force: true });
+      } catch {
+        // Best-effort cleanup
+      }
+      throw error;
+    }
   }
 
   private find(id: string): ScheduleRecord | undefined {
@@ -302,12 +321,18 @@ export class ScheduleStore {
       )
       .sort((a, b) => b.triggeredAt - a.triggeredAt);
     const limit = options.limit;
+    if (limit !== undefined && (!Number.isFinite(limit) || limit <= 0)) {
+      return [];
+    }
     return (limit === undefined ? records : records.slice(0, limit)).map(
       cloneExecution,
     );
   }
 
   upcoming(limit = 10): ScheduleRecord[] {
+    if (!Number.isFinite(limit) || limit <= 0) {
+      return [];
+    }
     this.reload();
     return this.state.schedules
       .filter((record) => record.enabled)

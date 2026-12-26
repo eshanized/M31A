@@ -168,20 +168,27 @@ export function resolveRetryPolicy(
 
   for (const layer of layers) {
     if (layer.maxAttempts !== undefined) {
-      maxAttempts = layer.maxAttempts;
+      if (Number.isFinite(layer.maxAttempts)) {
+        maxAttempts = Math.max(1, Math.floor(layer.maxAttempts));
+      }
     } else if (layer.maxRetries !== undefined) {
-      maxAttempts = Math.max(1, Math.floor(layer.maxRetries) + 1);
+      if (Number.isFinite(layer.maxRetries)) {
+        maxAttempts = Math.max(1, Math.floor(layer.maxRetries) + 1);
+      }
     }
     if (layer.backoffScheduleMs !== undefined) {
       backoffScheduleMs = layer.backoffScheduleMs;
     }
-    if (layer.initialDelayMs !== undefined) {
-      initialDelayMs = layer.initialDelayMs;
+    if (
+      layer.initialDelayMs !== undefined &&
+      Number.isFinite(layer.initialDelayMs)
+    ) {
+      initialDelayMs = Math.max(0, layer.initialDelayMs);
     }
-    if (layer.maxDelayMs !== undefined) {
+    if (layer.maxDelayMs !== undefined && Number.isFinite(layer.maxDelayMs)) {
       maxDelayMs = Math.max(0, layer.maxDelayMs);
     }
-    if (layer.jitterRatio !== undefined) {
+    if (layer.jitterRatio !== undefined && Number.isFinite(layer.jitterRatio)) {
       jitterRatio = Math.min(1, Math.max(0, layer.jitterRatio));
     }
     if (layer.respectRetryAfter !== undefined) {

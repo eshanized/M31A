@@ -160,6 +160,9 @@ export class ScheduleRunner {
       execution: ExecutionRecord;
     }> = [];
     for (const schedule of this.due(now)) {
+      if (this.activeSchedules.has(schedule.id)) {
+        continue;
+      }
       const execution = this.store.trigger(schedule.id);
       if (execution) {
         pairs.push({ schedule, execution });

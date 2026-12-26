@@ -62,6 +62,19 @@ describe('truncateProportionally', () => {
     expect(truncateProportionally(str, NaN, 'P')).toBe('P');
     expect(truncateProportionally(str, 0, 'P')).toBe('P');
   });
+
+  it('clamps NaN and out-of-range headRatio within [0, 1] (BLINDCHECK-0011)', () => {
+    const str = 'A'.repeat(200);
+    expect(
+      truncateProportionally(str, 60, '[P]', NaN).length,
+    ).toBeLessThanOrEqual(60);
+    expect(
+      truncateProportionally(str, 60, '[P]', 2).length,
+    ).toBeLessThanOrEqual(60);
+    expect(
+      truncateProportionally(str, 60, '[P]', -1).length,
+    ).toBeLessThanOrEqual(60);
+  });
 });
 
 describe('normalizeFunctionResponse', () => {
@@ -90,5 +103,18 @@ describe('normalizeFunctionResponse', () => {
     expect(
       estimateTokenCountSync([{ text: output.output }]),
     ).toBeLessThanOrEqual(budgetTokens);
+  });
+
+  it('does not wipe tool output when ratio is NaN (BLINDCHECK-0011)', () => {
+    const value = 'X'.repeat(5000);
+    const part: Part = {
+      functionResponse: {
+        name: 'tool',
+        response: { output: value },
+      },
+    };
+    const result = normalizeFunctionResponse(part, NaN);
+    const output = result.functionResponse?.response as { output: string };
+    expect(output.output).toBe(value);
   });
 });
