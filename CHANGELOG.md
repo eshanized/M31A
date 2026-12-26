@@ -8,6 +8,102 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [v2.7.0] - 2026-12-26
+
+### Added
+
+- **Configurable AI contribution attribution (`@m31a/core`, `@m31a/cli`,
+  `schemas/`):** Added `git.attribution` settings (`enabled`, `name`, `email`)
+  with shared normalization, email validation, commit-message formatting, and
+  prompt policy rendering while preserving user Git identity, commit
+  authorization rules, and shadow Git checkpointing (`#320`, `#322`).
+- **Sidebar display toggles (`@m31a/cli`, `schemas/`):** Added
+  `ui.sidebar.showProviderBadge`, `ui.sidebar.showApiKeys`, and
+  `ui.sidebar.showFooter` toggles (default `true`), updated reset behavior to
+  clear display toggles, and aligned the live sidebar preview with the real
+  sidebar (`#321`).
+- **Dependency transparency & SBOM pipeline (`scripts/`, `Dockerfile`, CI &
+  release workflows):** Emitted esbuild metafiles for CLI, Ink worker, DevTools
+  client, and `chrome-devtools-mcp`; added automated dependency inventory,
+  CycloneDX 1.6 SBOM, and `THIRD_PARTY_NOTICES.md` generation with vendored
+  Apache-2.0 CycloneDX 1.6 schemas for offline AJV validation; added SBOM and
+  npm tarball verifiers; and updated the Docker builder to copy schemas and
+  generate transparency artifacts.
+
+### Changed
+
+- **Structured task execution lifecycle (`@m31a/core`, `@m31a/cli`):** Added
+  `TaskExecutionController`, semantic watchdog (`SEMANTIC_STALL` telemetry),
+  authoritative user request extraction with unforgeable `WeakMap` part
+  provenance, bounded `codebase_investigator` turns/time/report schema,
+  capability-aware tool/shell/verification policy (`taskShellPolicy`), task
+  write-scope authorization, and `task_execution_state` preservation across
+  history truncation and compression (`#318`).
+- **Brand logo lockup (`assets/`, `docs/public/img/`, `@m31a/devtools`):**
+  Updated logo artwork to the full `M+31+A` lockup in the M31A brand gradient
+  (`viewBox="-10 121 470 294"`, diagonal axis `(30,161)->(421,375)`), switched
+  to direct `userSpaceOnUse` presentation attributes, fattened the `M` ribbon
+  stroke below 32 px for `favicon.svg` and `M31aLogo`, and updated
+  `social-card.svg` and `assets/M31A_brand.md`.
+- **Bundle, startup, core, tool, and UI performance:** Minified the bundle,
+  lazy-loaded TypeScript and OpenTelemetry, skipped non-TTY relaunch, fixed
+  tree-sitter WASM leaks and skipped unnecessary hook/policy work, eliminated
+  O(n^2) history sync / SHA-256 loop hashing / SSE slicing, batched glob
+  realpaths and cached grep checks, optimized `edit`/`ls`/MCP/LSP/caches, and
+  optimized markdown, highlighting, memoization, and streaming throttle.
+- **Dependencies & runtime documentation:** Updated compatible same-major
+  dependencies and security fixes across root, core, docs, and
+  `integrations/remote-cloud`. Refreshed Node.js `>=22` requirement, policy, and
+  sandbox documentation across `README*.md`, `CONTRIBUTING.md`, `M31A.md`, and
+  EN/BN/HI docs, and synced EN/BN/HI docs with task execution, security, and
+  SBOM updates.
+- **Release CI workflows (`.github/workflows/release.yml`):** Moved
+  `darwin-arm64` jobs from `macos-15` to `macos-26` (`#319`) and consolidated
+  macOS build and packaging onto one runner (`#323`).
+
+### Fixed
+
+- **Security, reliability, and math audit remediation (`@m31a/core`,
+  `@m31a/cli`, `@m31a/devtools`, `sea/`):** Isolated the CodeMode VM realm and
+  enabled worker `--permission` sandboxing; enforced CodeMode deadlines across
+  async continuations and helpers (`#330`); hardened SSRF checks, policy engine,
+  integrity, and sandbox guards; included env in hook trust keys and blocked
+  loader overrides; hardened `FileKeychain`, MCP OAuth, and ACP key scoping;
+  failed closed on webhook/hub auth and hardened DevTools & SEA launcher; and
+  remediated mathematical invariant findings across token estimation,
+  truncation/preview budgets, adaptive weights, compression splitting, diff
+  hunks, percentiles, impact scores, digest/ID separation, and cron handling
+  (`#331`, `#332`).
+- **Strict shell parse validation (`@m31a/core`):** Failed closed on shell parse
+  failures or incomplete parses, gated PowerShell-to-Bash fallback in strict
+  approval paths, and added parser-level completeness validation (`#224`,
+  `#310`, `#326`).
+- **Windows sandbox helper packaging (`scripts/`, `packages/core`, CI):** Added
+  canonical `compile-windows-sandbox.js` compilation, bundled `M31aSandbox.exe`
+  and its `.cs` source in `dist`/`bundle` and Windows SEA builds with hash
+  verification, and asserted helper presence and launch in Windows CI (`#226`,
+  `#329`).
+- **Web fetch DNS bounding & rebinding protection (`@m31a/core`, `@m31a/cli`):**
+  Added `skipCache` for fresh re-resolution gates, threaded `AbortSignal` into
+  `isPrivateIp`, failed closed on unparseable URLs, distinguished summary-budget
+  vs. total-budget timeouts, and sanitized warning URLs (`#315`, `#328`).
+- **Process exit codes, title, and background log headers (`@m31a/cli`,
+  `@m31a/core`):** Restricted CLI `process.exit()` codes to finite integers in
+  `1..255` so HTTP statuses stay in JSON `error.code` instead of wrapping modulo
+  256 (`#265`, `#334`), set `process.title` to `m31a` on startup (`#327`), and
+  stopped labeling truncated 64 KiB background log suffixes or short reads as
+  `"Full Log Output"` (`#216`, `#333`).
+- **UI, scheduler, and Windows MSI reliability:** Fixed `CommandPaletteDialog`
+  one-frame stale query race, let `ASK_USER` external operations reach user
+  confirmation in `Scheduler`, isolated `msiexec` stdio and bounded Windows MSI
+  test helpers (`#324`), and stabilized flaky CLI/core tests (`#325`).
+
+### Removed
+
+- **`m31a-qa-bot` integration (`integrations/m31a-qa-bot`):** Removed the
+  `m31a-qa-bot` webhook service, its ESLint config block, and its CI workflow
+  entry (`#335`).
+
 ## [v2.6.4] - 2026-12-24
 
 ### Added

@@ -1,6 +1,6 @@
 {
   "name": "m31a",
-  "version": "2.6.4",
+  "version": "2.7.0",
   "author": "Eshan Roy",
   "license": "MIT",
   "engines": {
@@ -120,7 +120,7 @@
     "m31a": "bundle/m31a.js"
   },
   "config": {
-    "sandboxImageUri": "ghcr.io/eshanized/m31a-sandbox:2.6.4"
+    "sandboxImageUri": "ghcr.io/eshanized/m31a-sandbox:2.7.0"
   },
   "files": [
     "bundle/",

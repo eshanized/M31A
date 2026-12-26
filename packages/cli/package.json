@@ -1,6 +1,6 @@
 {
   "name": "@m31a/cli",
-  "version": "2.6.4",
+  "version": "2.7.0",
   "description": "M31A",
   "author": "Eshan Roy",
   "license": "MIT",
@@ -14,7 +14,7 @@
     "m31a": "dist/index.js"
   },
   "config": {
-    "sandboxImageUri": "ghcr.io/eshanized/m31a-sandbox:2.6.4"
+    "sandboxImageUri": "ghcr.io/eshanized/m31a-sandbox:2.7.0"
   },
   "scripts": {
     "build": "node ../../scripts/build_package.js",

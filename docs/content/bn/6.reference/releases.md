@@ -9,7 +9,8 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) এর মা
 
 | ভার্সন | পাবলিশড | রিলিজ নোটস |
 | --- | --- | --- |
-| `v2.6.4` | ২০২৬-১২-২৪ | [Changelog](https://github.com/eshanized/M31A/blob/master/CHANGELOG.md) |
+| `v2.7.0` | ২০২৬-১২-২৬ | [Changelog](https://github.com/eshanized/M31A/blob/master/CHANGELOG.md) |
+| `v2.6.4` | ২০২৬-১২-২৪ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v2.6.4) |
 | `v2.6.3` | ২০২৬-১২-২২ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v2.6.3) |
 | `v2.6.2` | ২০২৬-১২-২২ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v2.6.2) |
 | `v2.6.1` | ২০২৬-১২-২১ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v2.6.1) |
@@ -31,7 +32,7 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) এর মা
 | `v0.1.8` | ২০২৬-১০-১৩ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.1.8) |
 | `v0.1.7` | ২০২৬-১০-১১ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.1.7) |
 
-এখানে ডকুমেন্টেড npm প্যাকেজ ভার্সন `2.6.4`। কোনো নির্দিষ্ট ট্যাগের ডিফিনিটিভ চেঞ্জ লিস্টের জন্য সবসময় অফিশিয়াল রিলিজ নোটস দেখুন।
+এখানে ডকুমেন্টেড npm প্যাকেজ ভার্সন `2.7.0`। কোনো নির্দিষ্ট ট্যাগের ডিফিনিটিভ চেঞ্জ লিস্টের জন্য সবসময় অফিশিয়াল রিলিজ নোটস দেখুন।
 
 ## আর্টিফ্যাক্ট টাইপ
 
@@ -40,13 +41,13 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) এর মা
 - **সোর্স টারবল** — রিপোজিটরি ট্যাগ থেকে জেনারেটেড।
 - **বান্ডেল আর্কাইভ** — esbuild-বান্ডেলড CLI প্লাস অ্যাসেট।
 - **SEA বাইনারি** — Linux (x64/arm64), macOS (arm64/x64), এবং Windows (x64)-এর জন্য সিঙ্গল-এক্সিকিউটেবল অ্যাপ্লিকেশন।
-- **স্যান্ডবক্স ইমেজ** — `ghcr.io/eshanized/m31a-sandbox:2.6.4`।
+- **স্যান্ডবক্স ইমেজ** — `ghcr.io/eshanized/m31a-sandbox:2.7.0`।
 
 ## ডাউনলোড ভেরিফাই করা
 
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing
-sudo apt install ./m31a_2.6.4_amd64.deb
+sudo apt install ./m31a_2.7.0_amd64.deb
 m31a --version
 ```
 
