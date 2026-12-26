@@ -83,4 +83,109 @@ describe('ExecuteTool (codemode VM sandbox)', () => {
       runSandboxedInspection('while (true) {}', mockConfig, 100),
     ).rejects.toThrow(/timed out/i);
   });
+
+  it('enforces the deadline on async continuations after an await', async () => {
+    const startedAt = Date.now();
+    await expect(
+      runSandboxedInspection(
+        'await Promise.resolve(); while (true) {}',
+        mockConfig,
+        100,
+      ),
+    ).rejects.toThrow(/timed out/i);
+    expect(Date.now() - startedAt).toBeLessThan(4000);
+  }, 10000);
+
+  it('terminates grep regex work at the deadline instead of hanging', async () => {
+    await fs.writeFile(
+      path.join(tempDir, 'src', 'evil.txt'),
+      `${'a'.repeat(40)}b\n`,
+      'utf-8',
+    );
+    const startedAt = Date.now();
+    await expect(
+      runSandboxedInspection(
+        `return await grep('(a+)+$', 'src/evil.txt');`,
+        mockConfig,
+        150,
+      ),
+    ).rejects.toThrow(/timed out/i);
+    expect(Date.now() - startedAt).toBeLessThan(4000);
+  }, 10000);
+
+  it('does not leave helper operations running after a timeout', async () => {
+    await Promise.all(
+      Array.from({ length: 4000 }, (_, i) =>
+        fs.writeFile(
+          path.join(tempDir, 'src', `f${i}.ts`),
+          `const x${i} = ${i};\n`,
+          'utf-8',
+        ),
+      ),
+    );
+    let validateCalls = 0;
+    const countingConfig = {
+      getTargetDir: () => tempDir,
+      validatePathAccess: (absPath: string) => {
+        validateCalls++;
+        return absPath.startsWith(tempDir)
+          ? null
+          : `Access denied outside workspace: ${absPath}`;
+      },
+    } as unknown as Config;
+
+    const startedAt = Date.now();
+    await expect(
+      runSandboxedInspection(
+        `return await grep('needle', 'src');`,
+        countingConfig,
+        300,
+      ),
+    ).rejects.toThrow(/timed out/i);
+    expect(Date.now() - startedAt).toBeLessThan(4000);
+
+    const callsAtReturn = validateCalls;
+    expect(callsAtReturn).toBeGreaterThan(0);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(validateCalls).toBe(callsAtReturn);
+  }, 30000);
+
+  it("cancels promptly when the caller's AbortSignal fires", async () => {
+    const tool = new ExecuteTool(mockConfig, createMockMessageBus());
+    const controller = new AbortController();
+    const invocation = tool.build({
+      code: 'await Promise.resolve(); while (true) {}',
+    });
+    const startedAt = Date.now();
+    const pending = invocation.execute({ abortSignal: controller.signal });
+    setTimeout(() => controller.abort(), 50);
+    const result = await pending;
+    expect(Date.now() - startedAt).toBeLessThan(4000);
+    expect(result.error).toBeDefined();
+    expect(String(result.error?.message)).toMatch(/abort/i);
+  }, 10000);
+
+  it('rejects immediately on an already-aborted signal', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      runSandboxedInspection('return 1;', mockConfig, 5000, controller.signal),
+    ).rejects.toThrow(/abort/i);
+  });
+
+  it('preserves an undefined result', async () => {
+    const { result } = await runSandboxedInspection(
+      'console.log("hi");',
+      mockConfig,
+    );
+    expect(result).toBeUndefined();
+  });
+
+  it('caps console output accumulated during execution', async () => {
+    const { logs } = await runSandboxedInspection(
+      `for (let i = 0; i < 200; i++) console.log('x'.repeat(1000)); return 1;`,
+      mockConfig,
+    );
+    expect(logs.join('\n').length).toBeLessThanOrEqual(32_000 + 64);
+  });
 });
