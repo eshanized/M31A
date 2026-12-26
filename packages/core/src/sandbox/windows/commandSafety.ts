@@ -48,6 +48,13 @@ export async function isStrictlyApproved(
   // PowerShell failed to parse must not be approved via a Bash
   // interpretation (#224).
   try {
+    // M31aSandbox.exe handles virtual __write directly without spawning a
+    // shell, so validate literal path arguments directly instead of passing
+    // Windows backslashes or spaces through POSIX shell parsing.
+    if (command === '__write') {
+      return isKnownSafeCommand([command, ...args], cwd, workspaceRoot);
+    }
+
     await initializeShellParsers();
 
     const fullCmd = [command, ...args].join(' ');
@@ -223,6 +230,7 @@ export function isKnownSafeCommand(
   // Native Windows/PowerShell safe commands
   const safeCommands = new Set([
     '__read',
+    '__write',
     'dir',
     'type',
     'echo',
@@ -249,6 +257,19 @@ export function isKnownSafeCommand(
   ]);
 
   if (safeCommands.has(cmd)) {
+    if (cmd === '__write') {
+      if (args.length < 2) {
+        return false;
+      }
+      return args
+        .slice(1)
+        .every(
+          (arg) =>
+            arg.length > 0 &&
+            !isPathEscapingWorkspace(arg, effectiveWorkspace, effectiveCwd),
+        );
+    }
+
     if (cmd === 'cd') {
       let hasPath = false;
       for (let i = 1; i < args.length; i++) {
