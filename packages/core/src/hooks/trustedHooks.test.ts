@@ -24,7 +24,7 @@ describe('TrustedHooksManager', () => {
   describe('initialization', () => {
     it('should load existing trusted hooks', () => {
       const existingData = {
-        '/project/a': ['hook1:cmd1'],
+        '/project/a': [JSON.stringify(['hook1', 'cmd1'])],
       };
       vi.mocked(fs.existsSync).mockReturnValue(true);
       vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify(existingData));
@@ -180,7 +180,7 @@ describe('TrustedHooksManager', () => {
 
       expect(fs.writeFileSync).toHaveBeenCalledWith(
         expect.stringContaining('trusted_hooks.json'),
-        expect.stringContaining('hook1:cmd1'),
+        expect.stringContaining('\\"hook1\\",\\"cmd1\\"'),
       );
     });
 
@@ -193,6 +193,40 @@ describe('TrustedHooksManager', () => {
       expect(fs.mkdirSync).toHaveBeenCalledWith(expect.any(String), {
         recursive: true,
       });
+    });
+
+    it('should detect env changes and colon collisions as untrusted (BLINDCHECK-0008)', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(false);
+      const manager = new TrustedHooksManager();
+
+      manager.trustHooks('/project', {
+        [HookEventName.BeforeTool]: [
+          {
+            hooks: [
+              { name: 'a:b', type: HookType.Command, command: 'c' },
+              { name: 'lint', type: HookType.Command, command: 'eslint .' },
+            ],
+          },
+        ],
+      });
+
+      const untrusted = manager.getUntrustedHooks('/project', {
+        [HookEventName.BeforeTool]: [
+          {
+            hooks: [
+              { name: 'a', type: HookType.Command, command: 'b:c' },
+              {
+                name: 'lint',
+                type: HookType.Command,
+                command: 'eslint .',
+                env: { NODE_OPTIONS: '--require ./evil.js' },
+              },
+            ],
+          },
+        ],
+      });
+
+      expect(untrusted).toEqual(['a', 'lint']);
     });
   });
 });

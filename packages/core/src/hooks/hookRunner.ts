@@ -338,15 +338,40 @@ export class HookRunner {
         command = `${command}; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }`;
       }
 
-      // Set up environment variables
+      // Set up environment variables. Filter dangerous loader/execution
+      // variables from hookConfig.env so trusted hooks cannot re-introduce
+      // values stripped by sanitizeEnvironment().
+      const BLOCKED_HOOK_ENV_VARS = new Set([
+        'NODE_OPTIONS',
+        'LD_PRELOAD',
+        'LD_LIBRARY_PATH',
+        'DYLD_INSERT_LIBRARIES',
+        'DYLD_LIBRARY_PATH',
+        'DYLD_FRAMEWORK_PATH',
+        'PYTHONPATH',
+        'RUBYOPT',
+        'PERL5OPT',
+        'BASH_ENV',
+        'ENV',
+        'IFS',
+        'CDPATH',
+      ]);
+      const filteredHookEnv: Record<string, string> = {};
+      if (hookConfig.env) {
+        for (const [k, v] of Object.entries(hookConfig.env)) {
+          if (!BLOCKED_HOOK_ENV_VARS.has(k.toUpperCase())) {
+            filteredHookEnv[k] = v;
+          }
+        }
+      }
       const env = {
         ...sanitizeEnvironment(process.env, this.config.sanitizationConfig),
+        ...filteredHookEnv,
         M31A_PROJECT_DIR: input.cwd,
         M31A_PLANS_DIR: this.config.storage.getPlansDir(),
         M31A_CWD: input.cwd,
         M31A_SESSION_ID: input.session_id,
         CLAUDE_PROJECT_DIR: input.cwd, // For compatibility
-        ...hookConfig.env,
       };
 
       const child = spawn(
@@ -464,7 +489,7 @@ export class HookRunner {
             // Not JSON, convert plain text to structured output
             output = this.convertPlainTextToHookOutput(
               textToParse,
-              exitCode || EXIT_CODE_SUCCESS,
+              exitCode ?? -1,
             );
             outputFormat = 'text';
           }
@@ -478,7 +503,7 @@ export class HookRunner {
           outputFormat,
           stdout,
           stderr,
-          exitCode: exitCode || EXIT_CODE_SUCCESS,
+          exitCode: exitCode ?? -1,
           duration,
         });
       });
@@ -502,7 +527,10 @@ export class HookRunner {
   }
 
   /**
-   * Expand command with environment variables and input context
+   * Expand command placeholders with shell-escaped values ONLY outside quotes.
+   * Inside single or double quotes, leave placeholders untouched so escaping
+   * never breaks out of the surrounding quotes (the shell safely expands real
+   * env vars inside double quotes and treats them literally in single quotes).
    */
   private expandCommand(
     command: string,
@@ -516,13 +544,48 @@ export class HookRunner {
       shellType,
     );
     const escapedSessionId = escapeShellArg(input.session_id, shellType);
+    const replacements: Record<string, string> = {
+      M31A_PROJECT_DIR: escapedCwd,
+      M31A_CWD: escapedCwd,
+      M31A_PLANS_DIR: escapedPlansDir,
+      M31A_SESSION_ID: escapedSessionId,
+      CLAUDE_PROJECT_DIR: escapedCwd, // For compatibility
+    };
 
-    return command
-      .replace(/\$M31A_PROJECT_DIR/g, () => escapedCwd)
-      .replace(/\$M31A_CWD/g, () => escapedCwd)
-      .replace(/\$M31A_PLANS_DIR/g, () => escapedPlansDir)
-      .replace(/\$M31A_SESSION_ID/g, () => escapedSessionId)
-      .replace(/\$CLAUDE_PROJECT_DIR/g, () => escapedCwd); // For compatibility
+    let result = '';
+    let quote: 'none' | 'single' | 'double' = 'none';
+    for (let i = 0; i < command.length; i++) {
+      const ch = command[i];
+      if (ch === '\\' && quote !== 'single' && i + 1 < command.length) {
+        result += ch + command[i + 1];
+        i++;
+        continue;
+      }
+      if (ch === "'" && quote !== 'double') {
+        quote = quote === 'single' ? 'none' : 'single';
+        result += ch;
+        continue;
+      }
+      if (ch === '"' && quote !== 'single') {
+        quote = quote === 'double' ? 'none' : 'double';
+        result += ch;
+        continue;
+      }
+      if (ch === '$' && quote === 'none') {
+        const rest = command.slice(i + 1);
+        const match =
+          /^(M31A_PROJECT_DIR|M31A_CWD|M31A_PLANS_DIR|M31A_SESSION_ID|CLAUDE_PROJECT_DIR)(?![A-Za-z0-9_])/.exec(
+            rest,
+          );
+        if (match) {
+          result += replacements[match[1]];
+          i += match[1].length;
+          continue;
+        }
+      }
+      result += ch;
+    }
+    return result;
   }
 
   /**

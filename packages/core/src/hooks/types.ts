@@ -109,12 +109,21 @@ export interface HookDefinition {
 }
 
 /**
- * Generate a unique key for a hook configuration
+ * Generate a unique, collision-free key for a hook configuration.
+ * Includes the hook's name, command (for command hooks), and canonicalized
+ * env entries so changing env or colliding on ':' re-triggers trust review.
  */
 export function getHookKey(hook: HookConfig): string {
   const name = hook.name || '';
   const command = hook.type === HookType.Command ? hook.command : '';
-  return `${name}:${command}`;
+  const envEntries =
+    hook.type === HookType.Command && hook.env
+      ? Object.entries(hook.env).sort(([a], [b]) => a.localeCompare(b))
+      : [];
+  if (envEntries.length > 0) {
+    return JSON.stringify([name, command, envEntries]);
+  }
+  return JSON.stringify([name, command]);
 }
 
 /**
