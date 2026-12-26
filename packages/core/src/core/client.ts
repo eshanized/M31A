@@ -156,6 +156,78 @@ function extractShellExitCode(
   return undefined;
 }
 
+interface ParsedVerifyMeta {
+  command?: string;
+  categories?: Array<'test' | 'build' | 'typecheck' | 'lint' | 'check'>;
+  scope?: 'targeted' | 'full';
+  mutationEpoch?: number;
+  failureCount?: number;
+  failureFingerprint?: string;
+  exitCode?: number | null;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asOptionalString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+function asOptionalFiniteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : undefined;
+}
+
+function extractVerificationMeta(
+  resultText: string | undefined,
+): ParsedVerifyMeta | undefined {
+  if (!resultText) return undefined;
+  const match = /<!-- verification_meta: (\{[^\n]+\}) -->/.exec(resultText);
+  if (!match) return undefined;
+  try {
+    const raw: unknown = JSON.parse(match[1]);
+    if (!isPlainObject(raw)) {
+      return undefined;
+    }
+    const validCats = new Map<
+      string,
+      'test' | 'build' | 'typecheck' | 'lint' | 'check'
+    >([
+      ['test', 'test'],
+      ['build', 'build'],
+      ['typecheck', 'typecheck'],
+      ['lint', 'lint'],
+      ['check', 'check'],
+    ]);
+    const rawCats = raw['categories'];
+    const categories = Array.isArray(rawCats)
+      ? rawCats
+          .map((c) => (typeof c === 'string' ? validCats.get(c) : undefined))
+          .filter(
+            (c): c is 'test' | 'build' | 'typecheck' | 'lint' | 'check' =>
+              c !== undefined,
+          )
+      : undefined;
+    const rawScope = raw['scope'];
+    const rawExitCode = raw['exitCode'];
+    return {
+      command: asOptionalString(raw['command']),
+      categories: categories && categories.length > 0 ? categories : undefined,
+      scope:
+        rawScope === 'targeted' || rawScope === 'full' ? rawScope : undefined,
+      mutationEpoch: asOptionalFiniteNumber(raw['mutationEpoch']),
+      failureCount: asOptionalFiniteNumber(raw['failureCount']),
+      failureFingerprint: asOptionalString(raw['failureFingerprint']),
+      exitCode:
+        rawExitCode === null ? null : asOptionalFiniteNumber(rawExitCode),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Extracts skill names from the `<available_skills>` section rendered into a
  * system instruction by `renderAgentSkills`. Recording availability from the
@@ -1867,7 +1939,11 @@ export class M31aClient {
           resultText = nestedTexts.join('\n');
         }
       }
-      const exitCode = extractShellExitCode(respObj, resultText);
+      const verifyMeta = extractVerificationMeta(resultText);
+      const exitCode =
+        verifyMeta?.exitCode !== undefined && verifyMeta.exitCode !== null
+          ? verifyMeta.exitCode
+          : extractShellExitCode(respObj, resultText);
       const pendingDirPath = pending?.args?.['dir_path'];
       this.taskController.recordToolOutcome(
         {
@@ -1884,6 +1960,12 @@ export class M31aClient {
               : this.config.getTargetDir?.(),
           error: errorText,
           resultText,
+          verificationCommand: verifyMeta?.command,
+          verificationCategories: verifyMeta?.categories,
+          verificationScope: verifyMeta?.scope,
+          verificationMutationEpoch: verifyMeta?.mutationEpoch,
+          verificationFailureCount: verifyMeta?.failureCount,
+          verificationFailureFingerprint: verifyMeta?.failureFingerprint,
           capability: pending?.capability,
           toolKind: pending?.toolKind,
           toolAnnotations: pending?.toolAnnotations,
