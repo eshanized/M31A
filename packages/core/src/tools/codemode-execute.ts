@@ -1,3 +1,6 @@
+import { createReadStream } from 'node:fs';
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
 import * as util from 'node:util';
 import { Worker, type WorkerOptions } from 'node:worker_threads';
 import { globIterate } from 'glob';
@@ -36,8 +39,101 @@ type ResultPayload =
 type WorkerToHostMessage =
   | { type: 'validate-request'; id: number; path: string }
   | { type: 'glob-request'; id: number; pattern: string; cwd: string }
+  | {
+      type: 'read-request';
+      id: number;
+      path: string;
+      startLine?: number;
+      endLine?: number;
+      skipIfTooLarge?: boolean;
+    }
+  | { type: 'readdir-request'; id: number; path: string }
+  | { type: 'stat-request'; id: number; path: string }
   | { type: 'done'; logs: string[]; payload: ResultPayload }
   | { type: 'error'; message: string; logs: string[] };
+
+function getWorkerPermissionExecArgv(): string[] {
+  if (process.allowedNodeEnvironmentFlags.has('--permission')) {
+    return ['--permission'];
+  }
+  if (process.allowedNodeEnvironmentFlags.has('--experimental-permission')) {
+    return ['--experimental-permission'];
+  }
+  return [];
+}
+
+async function readLineSliceHost(
+  absPath: string,
+  startLine: number | undefined,
+  endLine: number | undefined,
+  signal: AbortSignal,
+): Promise<string> {
+  const start =
+    startLine !== undefined && Number.isFinite(startLine)
+      ? Math.max(1, Math.floor(startLine)) - 1
+      : 0;
+  const end =
+    endLine !== undefined && Number.isFinite(endLine)
+      ? Math.floor(endLine)
+      : Number.POSITIVE_INFINITY;
+  const lines: string[] = [];
+  let collectedChars = 0;
+  let partial = '';
+  let lineIndex = 0;
+  const stream = createReadStream(absPath, {
+    encoding: 'utf-8',
+    highWaterMark: 64 * 1024,
+  });
+  const onAbort = () => {
+    stream.destroy();
+  };
+  signal.addEventListener('abort', onAbort, { once: true });
+  try {
+    for await (const chunk of stream) {
+      if (signal.aborted) break;
+      let data = partial + String(chunk);
+      let nl = data.indexOf('\n');
+      while (nl >= 0) {
+        const line = data.slice(0, nl);
+        data = data.slice(nl + 1);
+        if (lineIndex >= start && lineIndex < end) {
+          lines.push(line);
+          collectedChars += line.length;
+        }
+        lineIndex++;
+        if (collectedChars > MAX_FILE_READ_BYTES) {
+          stream.destroy();
+          return lines
+            .concat(
+              `... [readFile slice truncated at ${MAX_FILE_READ_BYTES} bytes]`,
+            )
+            .join('\n');
+        }
+        if (lineIndex >= end) {
+          stream.destroy();
+          return lines.join('\n');
+        }
+        nl = data.indexOf('\n');
+      }
+      partial = data;
+      if (partial.length > MAX_FILE_READ_BYTES) {
+        stream.destroy();
+        return lines
+          .concat(
+            `... [readFile slice truncated at ${MAX_FILE_READ_BYTES} bytes]`,
+          )
+          .join('\n');
+      }
+    }
+    if (lineIndex >= start && lineIndex < end) {
+      lines.push(partial);
+    }
+    return lines.join('\n');
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+    stream.destroy();
+  }
+}
 
 function formatOutputValue(value: unknown): string {
   if (typeof value === 'string') {
@@ -104,16 +200,24 @@ export async function runSandboxedInspection(
   if (abortSignal?.aborted) {
     throw toAbortError(abortSignal);
   }
+  const effectiveTimeoutMs =
+    Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? Math.min(timeoutMs, 2_147_483_647)
+      : DEFAULT_TIMEOUT_MS;
 
   // `type: 'module'` is supported by the runtime but missing from the
   // installed @types/node WorkerOptions, hence the local intersection.
+  // Scrub environment and enable Node's permission model with zero grants
+  // as defense-in-depth beneath the VM-realm membrane in codemode-worker-source.
   const workerOptions: WorkerOptions & { type: 'module' } = {
     eval: true,
     type: 'module',
+    env: {},
+    execArgv: getWorkerPermissionExecArgv(),
     workerData: {
       code,
       targetDir: config.getTargetDir(),
-      timeoutMs,
+      timeoutMs: effectiveTimeoutMs,
       limits: {
         maxFileReadBytes: MAX_FILE_READ_BYTES,
         maxGlobResults: MAX_GLOB_RESULTS,
@@ -165,14 +269,15 @@ export async function runSandboxedInspection(
       if (settled) return;
       runController.abort();
       void finish(
-        failure ?? new Error(`Execution timed out after ${timeoutMs}ms.`),
+        failure ??
+          new Error(`Execution timed out after ${effectiveTimeoutMs}ms.`),
       );
     };
 
     const timer = setTimeout(() => {
-      failure = new Error(`Execution timed out after ${timeoutMs}ms.`);
+      failure = new Error(`Execution timed out after ${effectiveTimeoutMs}ms.`);
       shutdown();
-    }, timeoutMs);
+    }, effectiveTimeoutMs);
 
     const onAbort = (): void => {
       if (abortSignal) {
@@ -182,12 +287,15 @@ export async function runSandboxedInspection(
     };
     abortSignal?.addEventListener('abort', onAbort, { once: true });
 
-    const handleValidate = (id: number, requestedPath: string): void => {
-      let realTarget = requestedPath;
+    const resolveValidatedPath = (
+      requestedPath: string,
+    ): { realPath: string; error: string | null } => {
+      const resolved = path.resolve(config.getTargetDir(), requestedPath);
+      let realTarget = resolved;
       try {
-        realTarget = resolveToRealPath(requestedPath);
+        realTarget = resolveToRealPath(resolved);
       } catch {
-        realTarget = requestedPath;
+        realTarget = resolved;
       }
       let error: string | null = null;
       try {
@@ -195,14 +303,162 @@ export async function runSandboxedInspection(
       } catch (e) {
         error = getErrorMessage(e);
       }
+      return { realPath: realTarget, error };
+    };
+
+    const handleValidate = (id: number, requestedPath: string): void => {
+      const { realPath, error } = resolveValidatedPath(requestedPath);
       if (!settled) {
         worker.postMessage({
           type: 'validate-response',
           id,
           error,
-          realPath: realTarget,
+          realPath,
         });
       }
+    };
+
+    const trackHostTask = (task: Promise<void>): void => {
+      hostTasks.add(task);
+      const forget = (): void => {
+        hostTasks.delete(task);
+      };
+      void task.then(forget, forget);
+    };
+
+    const handleRead = (
+      msg: Extract<WorkerToHostMessage, { type: 'read-request' }>,
+    ): void => {
+      trackHostTask(
+        (async () => {
+          try {
+            if (runController.signal.aborted) return;
+            const { realPath, error } = resolveValidatedPath(msg.path);
+            if (error) {
+              if (!settled) {
+                worker.postMessage({
+                  type: 'read-response',
+                  id: msg.id,
+                  error,
+                });
+              }
+              return;
+            }
+            const stat = await fs.stat(realPath);
+            if (runController.signal.aborted) return;
+            const hasSlice =
+              msg.startLine !== undefined || msg.endLine !== undefined;
+            if (stat.size > MAX_FILE_READ_BYTES && !hasSlice) {
+              if (msg.skipIfTooLarge) {
+                if (!settled) {
+                  worker.postMessage({
+                    type: 'read-response',
+                    id: msg.id,
+                    content: null,
+                  });
+                }
+                return;
+              }
+              throw new Error(
+                `File "${msg.path}" exceeds ${MAX_FILE_READ_BYTES} bytes without startLine/endLine slice.`,
+              );
+            }
+            const content = hasSlice
+              ? await readLineSliceHost(
+                  realPath,
+                  msg.startLine,
+                  msg.endLine,
+                  runController.signal,
+                )
+              : await fs.readFile(realPath, 'utf-8');
+            if (!settled && !runController.signal.aborted) {
+              worker.postMessage({
+                type: 'read-response',
+                id: msg.id,
+                content,
+              });
+            }
+          } catch (e) {
+            if (!settled) {
+              worker.postMessage({
+                type: 'read-response',
+                id: msg.id,
+                error: getErrorMessage(e),
+              });
+            }
+          }
+        })(),
+      );
+    };
+
+    const handleReaddir = (id: number, requestedPath: string): void => {
+      trackHostTask(
+        (async () => {
+          try {
+            if (runController.signal.aborted) return;
+            const { realPath, error } = resolveValidatedPath(requestedPath);
+            if (error) {
+              if (!settled) {
+                worker.postMessage({ type: 'readdir-response', id, error });
+              }
+              return;
+            }
+            const entries = await fs.readdir(realPath, { withFileTypes: true });
+            const names = entries
+              .map((e) => (e.isDirectory() ? `${e.name}/` : e.name))
+              .sort();
+            if (!settled && !runController.signal.aborted) {
+              worker.postMessage({
+                type: 'readdir-response',
+                id,
+                entries: names,
+              });
+            }
+          } catch (e) {
+            if (!settled) {
+              worker.postMessage({
+                type: 'readdir-response',
+                id,
+                error: getErrorMessage(e),
+              });
+            }
+          }
+        })(),
+      );
+    };
+
+    const handleStat = (id: number, requestedPath: string): void => {
+      trackHostTask(
+        (async () => {
+          try {
+            if (runController.signal.aborted) return;
+            const { realPath, error } = resolveValidatedPath(requestedPath);
+            if (error) {
+              if (!settled) {
+                worker.postMessage({ type: 'stat-response', id, error });
+              }
+              return;
+            }
+            const stat = await fs.stat(realPath);
+            if (!settled && !runController.signal.aborted) {
+              worker.postMessage({
+                type: 'stat-response',
+                id,
+                realPath,
+                isFile: stat.isFile(),
+              });
+            }
+          } catch (e) {
+            if (!settled) {
+              worker.postMessage({
+                type: 'stat-response',
+                id,
+                error: getErrorMessage(e),
+              });
+            }
+          }
+        })(),
+      );
     };
 
     const runHostGlob = async (
@@ -260,6 +516,15 @@ export async function runSandboxedInspection(
           break;
         case 'glob-request':
           handleGlob(msg.id, msg.pattern, msg.cwd);
+          break;
+        case 'read-request':
+          handleRead(msg);
+          break;
+        case 'readdir-request':
+          handleReaddir(msg.id, msg.path);
+          break;
+        case 'stat-request':
+          handleStat(msg.id, msg.path);
           break;
         case 'done':
           void finish(null, {
