@@ -229,7 +229,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         // Simulate OAuth callback
         setTimeout(() => {
@@ -336,7 +336,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -431,7 +431,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -467,7 +467,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -505,7 +505,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -579,7 +579,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -667,7 +667,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -777,7 +777,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -831,7 +831,7 @@ describe('MCPOAuthProvider', () => {
         audiences: mockConfig.audiences,
       };
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
       });
 
@@ -849,7 +849,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -879,7 +879,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -909,7 +909,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -977,7 +977,7 @@ describe('MCPOAuthProvider', () => {
       );
 
       // Prevent callback server from hanging the test
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
       });
 
@@ -996,7 +996,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -1029,7 +1029,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -1068,7 +1068,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -1145,7 +1145,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -1240,7 +1240,7 @@ describe('MCPOAuthProvider', () => {
           () => mockHttpServer as unknown as http.Server,
         );
 
-        mockHttpServer.listen.mockImplementation((port, callback) => {
+        mockHttpServer.listen.mockImplementation((port, _host, callback) => {
           callback?.();
           // Don't trigger callback - simulate timeout
         });
@@ -1277,7 +1277,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -1313,6 +1313,7 @@ describe('MCPOAuthProvider', () => {
 
       expect(mockHttpServer.listen).toHaveBeenCalledWith(
         12345,
+        '127.0.0.1',
         expect.any(Function),
       );
     });
@@ -1329,7 +1330,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -1361,6 +1362,7 @@ describe('MCPOAuthProvider', () => {
       // Should be called with 0 (OS assigned) because the port was invalid
       expect(mockHttpServer.listen).toHaveBeenCalledWith(
         0,
+        '127.0.0.1',
         expect.any(Function),
       );
     });
@@ -1377,7 +1379,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -1409,6 +1411,7 @@ describe('MCPOAuthProvider', () => {
       // Should be called with 0 (OS assigned), not 80
       expect(mockHttpServer.listen).toHaveBeenCalledWith(
         0,
+        '127.0.0.1',
         expect.any(Function),
       );
     });
@@ -1420,7 +1423,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         // Simulate OAuth callback
         setTimeout(() => {
@@ -1477,7 +1480,7 @@ describe('MCPOAuthProvider', () => {
         }, 0);
         return mockHttpServer as unknown as http.Server;
       });
-      mockHttpServer.listen.mockImplementation((_port, callback) =>
+      mockHttpServer.listen.mockImplementation((_port, _host, callback) =>
         callback?.(),
       );
       mockFetch.mockResolvedValue(
@@ -1497,7 +1500,7 @@ describe('MCPOAuthProvider', () => {
 
     it('should throw FatalCancellationError when consent is denied', async () => {
       vi.mocked(getConsentForOauth).mockResolvedValue(false);
-      mockHttpServer.listen.mockImplementation((_port, callback) =>
+      mockHttpServer.listen.mockImplementation((_port, _host, callback) =>
         callback?.(),
       );
 
@@ -1520,7 +1523,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((_port, callback) => {
+      mockHttpServer.listen.mockImplementation((_port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -1571,7 +1574,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((_port, callback) => {
+      mockHttpServer.listen.mockImplementation((_port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -1751,7 +1754,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((_port, callback) => {
+      mockHttpServer.listen.mockImplementation((_port, _host, callback) => {
         callOrder.push('listen');
         callback?.();
         setTimeout(() => {
@@ -2248,7 +2251,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -2298,7 +2301,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -2355,7 +2358,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -2409,7 +2412,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -2504,7 +2507,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
@@ -2595,7 +2598,7 @@ describe('MCPOAuthProvider', () => {
         return mockHttpServer as unknown as http.Server;
       });
 
-      mockHttpServer.listen.mockImplementation((port, callback) => {
+      mockHttpServer.listen.mockImplementation((port, _host, callback) => {
         callback?.();
         setTimeout(() => {
           const mockReq = {

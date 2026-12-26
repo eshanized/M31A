@@ -131,10 +131,6 @@ export class M31aAgent {
         );
       }
 
-      if (apiKey) {
-        this.apiKey = apiKey;
-      }
-
       // Extract gateway details if present
       const gatewaySchema = z.object({
         baseUrl: z.string().optional(),
@@ -157,6 +153,16 @@ export class M31aAgent {
         }
       }
 
+      // Only reuse a cached API key for the exact same provider and baseUrl.
+      const sameTarget =
+        this.providerId === providerId && this.baseUrl === baseUrl;
+      if (apiKey) {
+        this.apiKey = apiKey;
+      } else if (!sameTarget) {
+        this.apiKey = undefined;
+      }
+
+      this.providerId = providerId;
       this.baseUrl = baseUrl;
       this.customHeaders = headers;
 
