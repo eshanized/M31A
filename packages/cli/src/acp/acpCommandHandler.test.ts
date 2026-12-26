@@ -23,6 +23,9 @@ describe('CommandHandler', () => {
     const about = parse('/about');
     expect(about.commandToExecute?.name).toBe('about');
 
+    const check = parse('/check');
+    expect(check.commandToExecute?.name).toBe('check');
+
     const help = parse('/help');
     expect(help.commandToExecute?.name).toBe('help');
   });

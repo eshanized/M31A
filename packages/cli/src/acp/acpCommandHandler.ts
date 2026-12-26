@@ -4,6 +4,7 @@ import { MemoryCommand } from './commands/memory.js';
 import { InitCommand } from './commands/init.js';
 import { RestoreCommand } from './commands/restore.js';
 import { AboutCommand } from './commands/about.js';
+import { CheckCommand } from './commands/check.js';
 import { HelpCommand } from './commands/help.js';
 
 function tokenizeCommandArgs(rawArgs: string): string[] {
@@ -62,6 +63,7 @@ export class CommandHandler {
     registry.register(new InitCommand());
     registry.register(new RestoreCommand());
     registry.register(new AboutCommand());
+    registry.register(new CheckCommand());
     registry.register(new HelpCommand(registry));
     return registry;
   }
