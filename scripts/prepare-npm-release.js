@@ -73,14 +73,7 @@ const GITHUB_RAW_BASE =
 function transformReadmeForNpm(readmeText) {
   return (
     readmeText
-      .replaceAll(
-        'src="./assets/M31A_logo.svg',
-        `src="${GITHUB_RAW_BASE}/assets/M31A_logo.svg`,
-      )
-      .replaceAll(
-        'src="./assets/M31A_logo_light.svg',
-        `src="${GITHUB_RAW_BASE}/assets/M31A_logo_light.svg`,
-      )
+      .replaceAll('src="./assets/', `src="${GITHUB_RAW_BASE}/assets/`)
       // npmjs always renders on a light background: keep only the light logo.
       .replace(/<img[^>]*#gh-dark-mode-only[^>]*>\n?/g, '')
       .replaceAll('#gh-light-mode-only', '')

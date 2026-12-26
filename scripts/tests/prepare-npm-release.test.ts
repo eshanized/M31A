@@ -182,6 +182,8 @@ describe('prepare-npm-release', () => {
         '<p align="center">',
         '  <img src="./assets/M31A_logo_light.svg#gh-light-mode-only" alt="M31A logo" width="360" />',
         '  <img src="./assets/M31A_logo.svg#gh-dark-mode-only" alt="M31A logo" width="360" />',
+        '  <img src="./assets/contributor-upoma-light.svg#gh-light-mode-only" width="64" height="64" alt="Upoma" />',
+        '  <img src="./assets/contributor-upoma.svg#gh-dark-mode-only" width="64" height="64" alt="Upoma" /><br />',
         '</p>',
       ].join('\n'),
     );
@@ -199,8 +201,13 @@ describe('prepare-npm-release', () => {
     expect(readme).toContain(
       'src="https://raw.githubusercontent.com/eshanized/M31A/master/assets/M31A_logo_light.svg"',
     );
+    expect(readme).toContain(
+      'src="https://raw.githubusercontent.com/eshanized/M31A/master/assets/contributor-upoma-light.svg"',
+    );
+    expect(readme).toContain('<br />');
     expect(readme).not.toContain('#gh-light-mode-only');
     expect(readme).not.toContain('#gh-dark-mode-only');
     expect(readme).not.toContain('M31A_logo.svg');
+    expect(readme).not.toContain('contributor-upoma.svg');
   });
 });

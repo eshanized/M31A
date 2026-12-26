@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Upoma">
+  <defs>
+    <linearGradient id="m31a-grad" x1="20" y1="20" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6458" />
+      <stop offset="55%" stop-color="#ED174C" />
+      <stop offset="100%" stop-color="#A20F38" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="#14161A" />
+  <rect x="2" y="2" width="124" height="124" fill="none" stroke="#2A2E37" stroke-width="2" />
+  <path
+    d="M 40 36 L 40 68 A 24 24 0 0 0 88 68 L 88 36"
+    fill="none"
+    stroke="url(#m31a-grad)"
+    stroke-width="14"
+    stroke-linecap="square"
+  />
+</svg>
