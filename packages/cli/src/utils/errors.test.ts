@@ -257,15 +257,29 @@ describe('errors', () => {
         expect(debugLoggerErrorSpy).not.toHaveBeenCalled();
       });
 
-      it('should handle error with code property', () => {
-        const errorWithCode = new Error('Error with code') as Error & {
-          code: number;
-        };
-        errorWithCode.code = 404;
+      it.each([
+        [{ code: 404 }, 404],
+        [{ status: 512 }, 512],
+        [{ status: 200 }, 200],
+        [{ exitCode: 'bad', code: 'TIMEOUT', status: 429 }, 'TIMEOUT'],
+        [{ exitCode: 'bad', status: 429 }, 429],
+      ] as const)('maps %j to code %s and exits with 1', (fields, code) => {
+        const error = Object.assign(new Error('API error'), fields);
 
-        expect(() => {
-          handleError(errorWithCode, mockConfig);
-        }).toThrow('process.exit called with code: 404');
+        expect(() => handleError(error, mockConfig)).toThrow(
+          /^process\.exit called with code: 1$/,
+        );
+        expect(coreEventsEmitFeedbackSpy).toHaveBeenCalledWith(
+          'error',
+          JSON.stringify(
+            {
+              session_id: TEST_SESSION_ID,
+              error: { type: 'Error', message: error.message, code },
+            },
+            null,
+            2,
+          ),
+        );
       });
 
       it('should handle error with status property', () => {
@@ -313,6 +327,13 @@ describe('errors', () => {
         expect(runSyncCleanupSpy).toHaveBeenCalled();
       });
 
+      it('exits with 1 for an HTTP status that would wrap to success', () => {
+        const error = Object.assign(new Error('API error'), { status: 512 });
+        expect(() => handleError(error, mockConfig)).toThrow(
+          /^process\.exit called with code: 1$/,
+        );
+      });
+
       it('should extract exitCode from FatalError instances', () => {
         const fatalError = new FatalInputError('Fatal error');
 
@@ -321,6 +342,37 @@ describe('errors', () => {
         }).toThrow('process.exit called with code: 42');
       });
     });
+
+    describe.each([OutputFormat.JSON, OutputFormat.STREAM_JSON])(
+      '%s exit statuses',
+      (format) => {
+        beforeEach(() => {
+          vi.mocked(mockConfig.getOutputFormat).mockReturnValue(format);
+        });
+
+        it.each([
+          [-1, 1],
+          [0, 1],
+          [1.5, 1],
+          [255, 255],
+          [256, 1],
+          [NaN, 1],
+          [Infinity, 1],
+          [-Infinity, 1],
+        ])('maps exitCode %s to %i', (exitCode, expected) => {
+          const error = Object.assign(new Error('Failure'), { exitCode });
+          expect(() => handleError(error, mockConfig)).toThrow();
+          expect(processExitSpy).toHaveBeenCalledWith(expected);
+        });
+
+        it.each([512, '42'])('exits with 1 for custom code %s', (code) => {
+          const error = new FatalInputError('Failed');
+          expect(() => handleError(error, mockConfig, code)).toThrow(
+            /^process\.exit called with code: 1$/,
+          );
+        });
+      },
+    );
   });
 
   describe('handleToolError', () => {

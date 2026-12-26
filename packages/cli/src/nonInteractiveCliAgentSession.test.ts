@@ -1153,7 +1153,7 @@ describe('runNonInteractive', () => {
       thrownError = error as Error;
     }
 
-    expect(thrownError?.message).toBe('process.exit(404) called');
+    expect(thrownError?.message).toBe('process.exit(1) called');
     expect(mockCoreEvents.emitFeedback).toHaveBeenCalledWith(
       'error',
       JSON.stringify(

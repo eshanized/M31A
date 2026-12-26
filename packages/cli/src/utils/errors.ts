@@ -23,32 +23,14 @@ interface ErrorWithCode extends Error {
   status?: string | number;
 }
 
-/**
- * Extracts the appropriate error code from an error object.
- */
-function extractErrorCode(error: unknown): string | number {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-  const errorWithCode = error as ErrorWithCode;
-
-  // Prioritize exitCode for FatalError types, fall back to other codes
-  if (typeof errorWithCode.exitCode === 'number') {
-    return errorWithCode.exitCode;
-  }
-  if (errorWithCode.code !== undefined) {
-    return errorWithCode.code;
-  }
-  if (errorWithCode.status !== undefined) {
-    return errorWithCode.status;
-  }
-
-  return 1; // Default exit code
-}
-
-/**
- * Converts an error code to a numeric exit code.
- */
-function getNumericExitCode(errorCode: string | number): number {
-  return typeof errorCode === 'number' ? errorCode : 1;
+function getNumericExitCode(code?: string | number): number {
+  // A larger value can wrap to success on POSIX (e.g. 512 becomes 0).
+  return typeof code === 'number' &&
+    Number.isInteger(code) &&
+    code >= 1 &&
+    code <= 255
+    ? code
+    : 1;
 }
 
 /**
@@ -67,9 +49,21 @@ export function handleError(
     config.getContentGeneratorConfig()?.authType,
   );
 
-  if (config.getOutputFormat() === OutputFormat.STREAM_JSON) {
+  const format = config.getOutputFormat();
+  if (format !== OutputFormat.STREAM_JSON && format !== OutputFormat.JSON) {
+    throw error;
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+  const errorWithCode = error as ErrorWithCode;
+  const exitCode =
+    customErrorCode ??
+    (typeof errorWithCode?.exitCode === 'number'
+      ? errorWithCode.exitCode
+      : undefined);
+
+  if (format === OutputFormat.STREAM_JSON) {
     const streamFormatter = new StreamJsonFormatter();
-    const errorCode = customErrorCode ?? extractErrorCode(error);
     const metrics = uiTelemetryService.getMetrics();
 
     streamFormatter.emitEvent({
@@ -82,12 +76,10 @@ export function handleError(
       },
       stats: streamFormatter.convertToStreamStats(metrics, 0),
     });
-
-    runSyncCleanup();
-    process.exit(getNumericExitCode(errorCode));
-  } else if (config.getOutputFormat() === OutputFormat.JSON) {
+  } else {
     const formatter = new JsonFormatter();
-    const errorCode = customErrorCode ?? extractErrorCode(error);
+    const errorCode =
+      exitCode ?? errorWithCode?.code ?? errorWithCode?.status ?? 1;
 
     const formattedError = formatter.formatError(
       error instanceof Error ? error : new Error(getErrorMessage(error)),
@@ -96,11 +88,10 @@ export function handleError(
     );
 
     coreEvents.emitFeedback('error', formattedError);
-    runSyncCleanup();
-    process.exit(getNumericExitCode(errorCode));
-  } else {
-    throw error;
   }
+
+  runSyncCleanup();
+  process.exit(getNumericExitCode(exitCode));
 }
 
 /**
