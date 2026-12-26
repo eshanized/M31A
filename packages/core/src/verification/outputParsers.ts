@@ -99,16 +99,20 @@ function parseTscOutput(text: string): VerificationFailureRecord[] {
   const failures: VerificationFailureRecord[] = [];
   // Matches: src/foo.ts(12,5): error TS2322: Type 'string' is not assignable...
   // Or:      src/foo.ts:12:5 - error TS2322: Type ...
-  const re =
-    /^([^\s:(][^\n:(]*?)(?:\((\d+),(\d+)\)|:(\d+):(\d+))(?::\s*|\s+-\s+)error\s+(TS\d+):\s+(.+)$/gm;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null && failures.length < MAX_FAILURES) {
+  const lines = text.split('\n');
+  const parenRe = /^([^\s:(][^:(]*)\((\d+),(\d+)\): error (TS\d+): (.+)$/;
+  const colonRe = /^([^\s:][^:]*):(\d+):(\d+) - error (TS\d+): (.+)$/;
+  for (const rawLine of lines) {
+    if (failures.length >= MAX_FAILURES) break;
+    const line = rawLine.trimEnd();
+    const m = parenRe.exec(line) ?? colonRe.exec(line);
+    if (!m) continue;
     failures.push(
       makeFailure('tsc', {
         file: m[1],
-        line: parsePositiveInt(m[2] ?? m[4]),
-        column: parsePositiveInt(m[3] ?? m[5]),
-        message: `${m[6]}: ${m[7]}`,
+        line: parsePositiveInt(m[2]),
+        column: parsePositiveInt(m[3]),
+        message: `${m[4]}: ${m[5]}`,
       }),
     );
   }
@@ -118,12 +122,14 @@ function parseTscOutput(text: string): VerificationFailureRecord[] {
 function parseVitestOutput(text: string): VerificationFailureRecord[] {
   const failures: VerificationFailureRecord[] = [];
   // Matches Vitest failure headers like: `FAIL  src/foo.test.ts > suite > case`
-  // or `❯ src/foo.test.ts (2 tests | 1 failed)` and location lines `❯ src/foo.test.ts:12:5`.
-  const failHeaderRe = /^\s*FAIL\s+([^\s>]+)(?:\s*>\s*(.+))?$/gm;
-  const locRe = /^\s*[❯>]\s+([^\s:]+):(\d+):(\d+)\s*$/gm;
+  // and location lines `\u276F src/foo.test.ts:12:5`.
+  const lines = text.split('\n');
   const locations = new Map<string, { line: number; col?: number }>();
-  let lm: RegExpExecArray | null;
-  while ((lm = locRe.exec(text)) !== null) {
+  const locRe = /^[\u276F>]\s+([^\s:]+):(\d+):(\d+)$/;
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    const lm = locRe.exec(trimmed);
+    if (!lm) continue;
     const file = lm[1].replace(/\\/g, '/');
     if (!locations.has(file)) {
       const line = parsePositiveInt(lm[2]);
@@ -133,21 +139,28 @@ function parseVitestOutput(text: string): VerificationFailureRecord[] {
     }
   }
 
-  let m: RegExpExecArray | null;
-  while (
-    (m = failHeaderRe.exec(text)) !== null &&
-    failures.length < MAX_FAILURES
-  ) {
-    const file = m[1].replace(/\\/g, '/');
-    const testName = m[2]?.trim();
-    const afterHeader = text.slice(
-      m.index + m[0].length,
-      m.index + m[0].length + 400,
-    );
-    const errLine =
-      afterHeader.match(/^\s*([A-Za-z]*Error:\s*[^\n]+)/m)?.[1] ??
-      afterHeader.match(/^\s*AssertionError[^\n]*/m)?.[0] ??
-      (testName ? `Test failed: ${testName}` : `Test file failed: ${file}`);
+  for (let i = 0; i < lines.length && failures.length < MAX_FAILURES; i++) {
+    const trimmed = lines[i].trim();
+    if (!trimmed.startsWith('FAIL ')) continue;
+    const rest = trimmed.slice(5).trimStart();
+    if (!rest) continue;
+    const sepIdx = rest.indexOf(' > ');
+    const file = (sepIdx === -1 ? rest.split(/\s+/)[0] : rest.slice(0, sepIdx))
+      .trim()
+      .replace(/\\/g, '/');
+    if (!file) continue;
+    const testName = sepIdx === -1 ? undefined : rest.slice(sepIdx + 3).trim();
+
+    let errLine: string | undefined;
+    for (let j = i + 1; j < Math.min(lines.length, i + 12); j++) {
+      const sub = lines[j].trim();
+      if (!sub) continue;
+      if (sub.startsWith('FAIL ')) break;
+      if (sub.startsWith('AssertionError') || /^[A-Za-z]*Error:/.test(sub)) {
+        errLine = sub;
+        break;
+      }
+    }
     const loc = locations.get(file);
     failures.push(
       makeFailure('vitest', {
@@ -155,11 +168,41 @@ function parseVitestOutput(text: string): VerificationFailureRecord[] {
         line: loc?.line,
         column: loc?.col,
         testName,
-        message: errLine,
+        message:
+          errLine ??
+          (testName ? `Test failed: ${testName}` : `Test file failed: ${file}`),
       }),
     );
   }
   return failures;
+}
+
+function parseJestStackLocation(line: string): {
+  file: string;
+  line: number;
+  column?: number;
+} | null {
+  const atIdx = line.indexOf('at ');
+  if (atIdx === -1) return null;
+  const openIdx = line.indexOf('(', atIdx + 3);
+  const closeIdx = openIdx === -1 ? -1 : line.indexOf(')', openIdx + 1);
+  const candidate =
+    openIdx !== -1 && closeIdx > openIdx
+      ? line.slice(openIdx + 1, closeIdx)
+      : line
+          .slice(atIdx + 3)
+          .trim()
+          .split(/\s+/)[0];
+  if (!candidate || candidate.includes('node_modules')) return null;
+  const lastColon = candidate.lastIndexOf(':');
+  if (lastColon <= 0) return null;
+  const prevColon = candidate.lastIndexOf(':', lastColon - 1);
+  if (prevColon <= 0) return null;
+  const file = candidate.slice(0, prevColon);
+  const lineNum = parsePositiveInt(candidate.slice(prevColon + 1, lastColon));
+  const colNum = parsePositiveInt(candidate.slice(lastColon + 1));
+  if (!file || lineNum === undefined) return null;
+  return { file, line: lineNum, column: colNum };
 }
 
 function parseJestOutput(text: string): VerificationFailureRecord[] {
@@ -168,47 +211,50 @@ function parseJestOutput(text: string): VerificationFailureRecord[] {
   let currentFile: string | undefined;
 
   for (let i = 0; i < lines.length && failures.length < MAX_FAILURES; i++) {
-    const line = lines[i];
-    const failFileMatch = line.match(
-      /^\s*FAIL\s+(\S+\.(?:test|spec)\.[cm]?[jt]sx?)\s*$/,
-    );
-    if (failFileMatch) {
-      currentFile = failFileMatch[1];
+    const trimmed = lines[i].trim();
+    if (trimmed.startsWith('FAIL ')) {
+      const candidate = trimmed.slice(5).trim();
+      if (/^\S+\.(?:test|spec)\.[cm]?[jt]sx?$/.test(candidate)) {
+        currentFile = candidate;
+      }
       continue;
     }
-    const testMatch = line.match(/^\s*●\s+(.+)$/);
-    if (testMatch) {
-      const testName = testMatch[1].trim();
+    if (trimmed.startsWith('\u25CF ')) {
+      const testName = trimmed.slice(2).trim();
+      if (!testName) continue;
       let message = `Test failed: ${testName}`;
       let file = currentFile;
       let lineNum: number | undefined;
       let colNum: number | undefined;
       const excerptLines: string[] = [];
       for (let j = i + 1; j < Math.min(lines.length, i + 18); j++) {
-        const sub = lines[j];
+        const sub = lines[j].trim();
         if (
-          /^\s*●\s+/.test(sub) ||
-          /^\s*(?:FAIL|PASS|Test Suites:)\s/.test(sub)
+          sub.startsWith('\u25CF ') ||
+          sub.startsWith('FAIL ') ||
+          sub.startsWith('PASS ') ||
+          sub.startsWith('Test Suites: ')
         ) {
           break;
         }
-        const trimmed = sub.trim();
-        if (trimmed && excerptLines.length < 6) {
-          excerptLines.push(trimmed);
+        if (sub && excerptLines.length < 6) {
+          excerptLines.push(sub);
         }
         if (
           message.startsWith('Test failed:') &&
           /^(?:Error|TypeError|ReferenceError|expect\(|Expected|Received)/.test(
-            trimmed,
+            sub,
           )
         ) {
-          message = trimmed;
+          message = sub;
         }
-        const stackMatch = sub.match(/at\s+.*?\(?([^\s()]+):(\d+):(\d+)\)?/);
-        if (stackMatch && !lineNum && !stackMatch[1].includes('node_modules')) {
-          file = stackMatch[1];
-          lineNum = parsePositiveInt(stackMatch[2]);
-          colNum = parsePositiveInt(stackMatch[3]);
+        if (!lineNum) {
+          const loc = parseJestStackLocation(sub);
+          if (loc) {
+            file = loc.file;
+            lineNum = loc.line;
+            colNum = loc.column;
+          }
         }
       }
       failures.push(
@@ -229,21 +275,45 @@ function parseJestOutput(text: string): VerificationFailureRecord[] {
 function parsePytestOutput(text: string): VerificationFailureRecord[] {
   const failures: VerificationFailureRecord[] = [];
   // Short summary lines: FAILED tests/test_foo.py::test_bar - AssertionError: ...
-  const failedRe = /^FAILED\s+([^\s:]+)(?:::(\S+))?(?:\s+-\s+(.+))?$/gm;
-  let m: RegExpExecArray | null;
-  while ((m = failedRe.exec(text)) !== null && failures.length < MAX_FAILURES) {
-    const file = m[1];
-    const testName = m[2];
-    const message = m[3]?.trim() ?? `Test failed: ${testName ?? file}`;
+  const lines = text.split('\n');
+  for (const rawLine of lines) {
+    if (failures.length >= MAX_FAILURES) break;
+    const line = rawLine.trimEnd();
+    if (!line.startsWith('FAILED ')) continue;
+    const rest = line.slice(7).trimStart();
+    if (!rest) continue;
+    const dashIdx = rest.indexOf(' - ');
+    const target = (dashIdx === -1 ? rest : rest.slice(0, dashIdx)).trim();
+    const messagePart =
+      dashIdx === -1 ? undefined : rest.slice(dashIdx + 3).trim();
+    const sepIdx = target.indexOf('::');
+    const file = sepIdx === -1 ? target : target.slice(0, sepIdx);
+    const testName = sepIdx === -1 ? undefined : target.slice(sepIdx + 2);
+    if (!file) continue;
+
     // Try finding matching traceback line `file:line:` for this file only (never fabricate).
-    const escapedFile = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const locMatch = text.match(new RegExp(`^${escapedFile}:(\\d+):`, 'm'));
+    const prefix = `${file}:`;
+    let lineNum: number | undefined;
+    for (const candidate of lines) {
+      if (candidate.startsWith(prefix)) {
+        const afterPrefix = candidate.slice(prefix.length);
+        const nextColon = afterPrefix.indexOf(':');
+        if (nextColon > 0) {
+          const maybeLine = parsePositiveInt(afterPrefix.slice(0, nextColon));
+          if (maybeLine !== undefined) {
+            lineNum = maybeLine;
+            break;
+          }
+        }
+      }
+    }
+
     failures.push(
       makeFailure('pytest', {
         file,
-        line: parsePositiveInt(locMatch?.[1]),
+        line: lineNum,
         testName,
-        message,
+        message: messagePart || `Test failed: ${testName ?? file}`,
       }),
     );
   }
@@ -253,8 +323,9 @@ function parsePytestOutput(text: string): VerificationFailureRecord[] {
 function parseGoTestOutput(text: string): VerificationFailureRecord[] {
   const failures: VerificationFailureRecord[] = [];
   const lines = text.split('\n');
+  const failRe = /^---\s+FAIL:\s+(\S+)\s+\([^)]+\)/;
   for (let i = 0; i < lines.length && failures.length < MAX_FAILURES; i++) {
-    const m = lines[i].match(/^---\s+FAIL:\s+(\S+)\s+\([^)]+\)/);
+    const m = failRe.exec(lines[i]);
     if (!m) continue;
     const testName = m[1];
     let file: string | undefined;
@@ -262,13 +333,20 @@ function parseGoTestOutput(text: string): VerificationFailureRecord[] {
     let message = `Test failed: ${testName}`;
     // Look backwards/forwards up to 8 lines for `foo_test.go:42: msg`.
     for (let j = Math.max(0, i - 6); j < Math.min(lines.length, i + 4); j++) {
-      const loc = lines[j].match(/^\s*([^\s:]+\.go):(\d+):\s*(.*)$/);
-      if (loc) {
-        file = loc[1];
-        lineNum = parsePositiveInt(loc[2]);
-        if (loc[3]?.trim()) message = loc[3].trim();
-        break;
-      }
+      const sub = lines[j].trim();
+      const colon1 = sub.indexOf(':');
+      if (colon1 <= 0) continue;
+      const candFile = sub.slice(0, colon1);
+      if (!candFile.endsWith('.go') || /\s/.test(candFile)) continue;
+      const colon2 = sub.indexOf(':', colon1 + 1);
+      if (colon2 <= colon1 + 1) continue;
+      const candLine = parsePositiveInt(sub.slice(colon1 + 1, colon2));
+      if (candLine === undefined) continue;
+      file = candFile;
+      lineNum = candLine;
+      const msg = sub.slice(colon2 + 1).trim();
+      if (msg) message = msg;
+      break;
     }
     failures.push(
       makeFailure('go-test', {
@@ -284,32 +362,73 @@ function parseGoTestOutput(text: string): VerificationFailureRecord[] {
 
 function parseCargoTestOutput(text: string): VerificationFailureRecord[] {
   const failures: VerificationFailureRecord[] = [];
-  const summaryMatch = text.match(
-    /failures:\s*\n([\s\S]*?)(?:\n\s*test result:|\n*$)/,
-  );
-  if (summaryMatch) {
-    const names = summaryMatch[1]
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0 && !l.startsWith('----'));
-    for (const testName of names) {
-      if (failures.length >= MAX_FAILURES) break;
-      const escaped = testName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const panicMatch = text.match(
-        new RegExp(
-          `---- ${escaped} stdout ----[\\s\\S]{0,600}?panicked at (?:'[^']*'[, ]+)?([^:\\s]+):(\\d+):(\\d+)[:\\s]*([^\\n]*)`,
-        ),
-      );
-      failures.push(
-        makeFailure('cargo-test', {
-          file: panicMatch?.[1],
-          line: parsePositiveInt(panicMatch?.[2]),
-          column: parsePositiveInt(panicMatch?.[3]),
-          testName,
-          message: panicMatch?.[4]?.trim() || `Test failed: ${testName}`,
-        }),
-      );
+  const lines = text.split('\n');
+  // Find the final `failures:` summary list before `test result:` (linear scan).
+  let summaryStart = -1;
+  let summaryEnd = lines.length;
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed === 'failures:') {
+      summaryStart = i + 1;
+      summaryEnd = lines.length;
+    } else if (summaryStart !== -1 && trimmed.startsWith('test result:')) {
+      summaryEnd = i;
+      break;
     }
+  }
+  if (summaryStart === -1) return failures;
+
+  for (
+    let i = summaryStart;
+    i < summaryEnd && failures.length < MAX_FAILURES;
+    i++
+  ) {
+    const testName = lines[i].trim();
+    if (!testName || testName.startsWith('----')) continue;
+
+    let file: string | undefined;
+    let lineNum: number | undefined;
+    let colNum: number | undefined;
+    let message = `Test failed: ${testName}`;
+    const stdoutMarker = `---- ${testName} stdout ----`;
+    const markerIdx = text.indexOf(stdoutMarker);
+    if (markerIdx !== -1) {
+      const window = text.slice(
+        markerIdx + stdoutMarker.length,
+        markerIdx + stdoutMarker.length + 600,
+      );
+      const panicIdx = window.indexOf('panicked at ');
+      if (panicIdx !== -1) {
+        const panicLines = window.slice(panicIdx + 12).split('\n');
+        const locLine = panicLines[0]?.trim() ?? '';
+        const trimmedLoc =
+          locLine.startsWith("'") && locLine.indexOf("'", 1) !== -1
+            ? locLine.slice(locLine.indexOf("'", 1) + 1).replace(/^[, ]+/, '')
+            : locLine;
+        const locMatch = /^([^\s:]+):(\d+):(\d+)/.exec(trimmedLoc);
+        if (locMatch) {
+          file = locMatch[1];
+          lineNum = parsePositiveInt(locMatch[2]);
+          colNum = parsePositiveInt(locMatch[3]);
+          const inlineMsg = trimmedLoc
+            .slice(locMatch[0].length)
+            .replace(/^:\s*/, '')
+            .trim();
+          const nextMsg = panicLines[1]?.trim() ?? '';
+          message = inlineMsg || nextMsg || message;
+        }
+      }
+    }
+
+    failures.push(
+      makeFailure('cargo-test', {
+        file,
+        line: lineNum,
+        column: colNum,
+        testName,
+        message,
+      }),
+    );
   }
   return failures;
 }
@@ -318,27 +437,36 @@ function parseEslintOutput(text: string): VerificationFailureRecord[] {
   const failures: VerificationFailureRecord[] = [];
   const lines = text.split('\n');
   let currentFile: string | undefined;
-  for (const line of lines) {
+  const diagRe = /^(\d+):(\d+)\s+error\s+(\S.*)$/;
+  for (const rawLine of lines) {
     if (failures.length >= MAX_FAILURES) break;
-    const fileMatch = line.match(/^([^\s].*\.[cm]?[jt]sx?)\s*$/);
-    if (fileMatch && !line.includes('  error  ')) {
-      currentFile = fileMatch[1].trim();
-      continue;
-    }
-    const diagMatch = line.match(
-      /^\s+(\d+):(\d+)\s+error\s+(.+?)(?:\s{2,}(\S+))?\s*$/,
-    );
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const diagMatch = diagRe.exec(trimmed);
     if (diagMatch && currentFile) {
+      const rest = diagMatch[3].trim();
+      const ruleSepIdx = rest.lastIndexOf('  ');
+      const message =
+        ruleSepIdx !== -1 && !/\s/.test(rest.slice(ruleSepIdx + 2).trim())
+          ? `${rest.slice(0, ruleSepIdx).trim()} (${rest.slice(ruleSepIdx + 2).trim()})`
+          : rest;
       failures.push(
         makeFailure('eslint', {
           file: currentFile,
           line: parsePositiveInt(diagMatch[1]),
           column: parsePositiveInt(diagMatch[2]),
-          message: diagMatch[4]
-            ? `${diagMatch[3].trim()} (${diagMatch[4]})`
-            : diagMatch[3].trim(),
+          message,
         }),
       );
+      continue;
+    }
+    if (
+      !rawLine.startsWith(' ') &&
+      !rawLine.startsWith('\t') &&
+      /\.[cm]?[jt]sx?$/.test(trimmed) &&
+      !trimmed.includes('  error  ')
+    ) {
+      currentFile = trimmed;
     }
   }
   return failures;
@@ -346,9 +474,12 @@ function parseEslintOutput(text: string): VerificationFailureRecord[] {
 
 function parseRuffOutput(text: string): VerificationFailureRecord[] {
   const failures: VerificationFailureRecord[] = [];
-  const re = /^([^\s:]+\.py):(\d+):(\d+):\s+([A-Z]\d+)\s+(.+)$/gm;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null && failures.length < MAX_FAILURES) {
+  const lines = text.split('\n');
+  const re = /^([^\s:]+\.py):(\d+):(\d+): ([A-Z]\d+) (.+)$/;
+  for (const rawLine of lines) {
+    if (failures.length >= MAX_FAILURES) break;
+    const m = re.exec(rawLine.trimEnd());
+    if (!m) continue;
     failures.push(
       makeFailure('ruff', {
         file: m[1],
@@ -363,16 +494,28 @@ function parseRuffOutput(text: string): VerificationFailureRecord[] {
 
 function parseGenericCompilerOutput(text: string): VerificationFailureRecord[] {
   const failures: VerificationFailureRecord[] = [];
-  const re =
-    /^([^\s:(][^\n:(]*\.[a-zA-Z0-9]+):(\d+)(?::(\d+))?:\s*(?:error|fatal error|warning(?=\s+\[))[:\s]+(.+)$/gim;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null && failures.length < MAX_FAILURES) {
+  const lines = text.split('\n');
+  for (const rawLine of lines) {
+    if (failures.length >= MAX_FAILURES) break;
+    const line = rawLine.trimEnd();
+    const errIdx = line.search(/: (?:error|fatal error)(?::| )/i);
+    if (errIdx <= 0) continue;
+    const head = line.slice(0, errIdx);
+    const msg = line
+      .slice(errIdx + 2)
+      .replace(/^(?:error|fatal error):?\s*/i, '')
+      .trim();
+    if (!msg) continue;
+    const locMatch = /^([^\s:][^:]*):(\d+)(?::(\d+))?$/.exec(head);
+    if (!locMatch) continue;
+    const file = locMatch[1];
+    if (!/\.[a-zA-Z0-9]+$/.test(file)) continue;
     failures.push(
       makeFailure('generic', {
-        file: m[1],
-        line: parsePositiveInt(m[2]),
-        column: parsePositiveInt(m[3]),
-        message: m[4].trim(),
+        file,
+        line: parsePositiveInt(locMatch[2]),
+        column: parsePositiveInt(locMatch[3]),
+        message: msg,
       }),
     );
   }
@@ -386,14 +529,20 @@ function detectFramework(
   if (hint && hint !== 'unknown') return hint;
   if (/error TS\d+:/.test(text)) return 'tsc';
   if (/\bRUN\s+v?\d/.test(text) && /\bTest Files\b/.test(text)) return 'vitest';
-  if (/\bTest Suites:\b/.test(text) || /^\s*●\s+/m.test(text)) return 'jest';
-  if (/={3,}.*pytest|short test summary info|^FAILED\s+\S+::/m.test(text)) {
+  if (text.includes('Test Suites:') || /^\s*\u25CF /m.test(text)) {
+    return 'jest';
+  }
+  if (
+    text.includes('short test summary info') ||
+    (text.includes('===') && text.includes('pytest')) ||
+    /^FAILED \S+::/m.test(text)
+  ) {
     return 'pytest';
   }
-  if (/^---\s+FAIL:\s+\S+\s+\(/m.test(text)) return 'go-test';
-  if (/test result:\s+(?:ok|FAILED)\./.test(text)) return 'cargo-test';
-  if (/^\s+\d+:\d+\s+error\s+/m.test(text)) return 'eslint';
-  if (/^[^\s:]+\.py:\d+:\d+:\s+[A-Z]\d+\s+/m.test(text)) return 'ruff';
+  if (/^--- FAIL: \S+ \(/m.test(text)) return 'go-test';
+  if (/test result: (?:ok|FAILED)\./.test(text)) return 'cargo-test';
+  if (/^\s+\d+:\d+\s+error /m.test(text)) return 'eslint';
+  if (/^[^\s:]+\.py:\d+:\d+: [A-Z]\d+ /m.test(text)) return 'ruff';
   return 'generic';
 }
 

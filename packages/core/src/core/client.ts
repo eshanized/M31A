@@ -184,10 +184,19 @@ function extractVerificationMeta(
   resultText: string | undefined,
 ): ParsedVerifyMeta | undefined {
   if (!resultText) return undefined;
-  const match = /<!-- verification_meta: (\{[^\n]+\}) -->/.exec(resultText);
-  if (!match) return undefined;
+  const openMarker = '<!-- verification_meta: ';
+  const closeMarker = ' -->';
+  const startIdx = resultText.indexOf(openMarker);
+  if (startIdx === -1) return undefined;
+  const jsonStart = startIdx + openMarker.length;
+  const lineEnd = resultText.indexOf('\n', jsonStart);
+  const searchLimit = lineEnd === -1 ? resultText.length : lineEnd;
+  const closeIdx = resultText.indexOf(closeMarker, jsonStart);
+  if (closeIdx === -1 || closeIdx >= searchLimit) return undefined;
+  const jsonText = resultText.slice(jsonStart, closeIdx);
+  if (!jsonText.startsWith('{') || !jsonText.endsWith('}')) return undefined;
   try {
-    const raw: unknown = JSON.parse(match[1]);
+    const raw: unknown = JSON.parse(jsonText);
     if (!isPlainObject(raw)) {
       return undefined;
     }
