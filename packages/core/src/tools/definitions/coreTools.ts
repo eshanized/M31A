@@ -65,6 +65,13 @@ export {
   LSP_PARAM_NEW_NAME,
   LSP_PARAM_MAX_RESULTS,
   LSP_PARAM_LANGUAGE,
+  VERIFY_TOOL_NAME,
+  VERIFY_DISPLAY_NAME,
+  VERIFY_PARAM_CATEGORY,
+  VERIFY_PARAM_TARGETED,
+  VERIFY_PARAM_FILES,
+  VERIFY_PARAM_COMMAND_OVERRIDE,
+  VERIFY_PARAM_DISCOVER_ONLY,
   // Shared parameter names
   PARAM_FILE_PATH,
   PARAM_DIR_PATH,
@@ -280,5 +287,11 @@ export const IMPACT_ANALYSIS_DEFINITION: ToolDefinition = {
 export const LSP_DEFINITION: ToolDefinition = {
   get base() {
     return DEFAULT_TOOL_SET.lsp;
+  },
+};
+
+export const VERIFY_DEFINITION: ToolDefinition = {
+  get base() {
+    return DEFAULT_TOOL_SET.verify;
   },
 };

@@ -94,6 +94,12 @@ import {
   LSP_PARAM_NEW_NAME,
   LSP_PARAM_MAX_RESULTS,
   LSP_PARAM_LANGUAGE,
+  VERIFY_TOOL_NAME,
+  VERIFY_PARAM_CATEGORY,
+  VERIFY_PARAM_TARGETED,
+  VERIFY_PARAM_FILES,
+  VERIFY_PARAM_COMMAND_OVERRIDE,
+  VERIFY_PARAM_DISCOVER_ONLY,
 } from '../base-declarations.js';
 import {
   getShellDeclaration,
@@ -953,6 +959,44 @@ The agent did not use the todo list because this task could be completed by a ti
         },
       },
       required: [LSP_PARAM_OPERATION],
+    },
+  },
+
+  verify: {
+    name: VERIFY_TOOL_NAME,
+    description:
+      'Discovers and runs project verification checks (test, typecheck, lint, build, check) with provenance, optional Impact/native targeted test selection, and bounded redacted failure parsing. Discovered commands remain subject to run_shell_command policy and approval checks.',
+    parametersJsonSchema: {
+      type: 'object',
+      properties: {
+        [VERIFY_PARAM_CATEGORY]: {
+          type: 'string',
+          enum: ['test', 'build', 'typecheck', 'lint', 'check', 'all'],
+          description:
+            'Verification category to run (default: "test"). Use "all" to run primary discovered checks.',
+        },
+        [VERIFY_PARAM_TARGETED]: {
+          type: 'boolean',
+          description:
+            'When true and category is "test", select targeted tests via Impact edges or native runner flags (vitest related / jest --findRelatedTests). Targeted runs do not satisfy full test completion gating.',
+        },
+        [VERIFY_PARAM_FILES]: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'Optional workspace-relative changed/target file paths used for targeted test selection.',
+        },
+        [VERIFY_PARAM_COMMAND_OVERRIDE]: {
+          type: 'string',
+          description:
+            'Optional explicit command override (still validated through run_shell_command policy checks).',
+        },
+        [VERIFY_PARAM_DISCOVER_ONLY]: {
+          type: 'boolean',
+          description:
+            'When true, return discovered project check recipes with provenance without executing any command.',
+        },
+      },
     },
   },
 };
