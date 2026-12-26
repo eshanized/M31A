@@ -331,6 +331,257 @@ describe('Background Tools', () => {
     fs.unlinkSync(logPath);
   });
 
+  it('read_background_output should label complete logs smaller than 64 KiB as Full Log Output', async () => {
+    const pid = 81001;
+    const logPath = ShellExecutionService.getLogFilePath(pid);
+    const logDir = ShellExecutionService.getLogDir();
+
+    const history = new Map();
+    history.set(pid, {
+      command: 'small complete command',
+      status: 'exited',
+      exitCode: 0,
+      startTime: Date.now(),
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (ShellExecutionService as any).backgroundProcessHistory.set(
+      'default',
+      history,
+    );
+
+    fs.mkdirSync(logDir, { recursive: true });
+    fs.writeFileSync(logPath, 'alpha\nbeta\ngamma\n');
+
+    try {
+      const invocation = readTool.build({ pid, lines: 100 });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (invocation as any).context = {
+        config: { getSessionId: () => 'default' },
+      };
+      const result = await invocation.execute({
+        abortSignal: new AbortController().signal,
+      });
+
+      expect(result.llmContent).toBe('Full Log Output:\nalpha\nbeta\ngamma');
+    } finally {
+      fs.unlinkSync(logPath);
+    }
+  });
+
+  it('read_background_output should label >64 KiB suffix reads as partial/truncated when lines >= suffix count', async () => {
+    const pid = 81002;
+    const logPath = ShellExecutionService.getLogFilePath(pid);
+    const logDir = ShellExecutionService.getLogDir();
+
+    const history = new Map();
+    history.set(pid, {
+      command: 'large command',
+      status: 'exited',
+      exitCode: 0,
+      startTime: Date.now(),
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (ShellExecutionService as any).backgroundProcessHistory.set(
+      'default',
+      history,
+    );
+
+    const lines = Array.from(
+      { length: 1000 },
+      (_, i) => `line ${String(i + 1).padStart(4, '0')}: ${'x'.repeat(88)}`,
+    );
+    const payload = lines.join('\n') + '\n';
+    const totalBytes = Buffer.byteLength(payload, 'utf-8');
+    const suffixBytes = 64 * 1024;
+
+    fs.mkdirSync(logDir, { recursive: true });
+    fs.writeFileSync(logPath, payload);
+
+    try {
+      const invocation = readTool.build({ pid, lines: 1000 });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (invocation as any).context = {
+        config: { getSessionId: () => 'default' },
+      };
+      const result = await invocation.execute({
+        abortSignal: new AbortController().signal,
+      });
+      const content = String(result.llmContent);
+      const [header, ...bodyLines] = content.split('\n');
+
+      expect(totalBytes).toBeGreaterThan(suffixBytes);
+      expect(header).toContain('Partial Log Output');
+      expect(header).toContain('truncated');
+      expect(header).toContain(`${suffixBytes} of ${totalBytes} bytes`);
+      expect(header).toContain('total lines unknown');
+      expect(header).not.toContain('Full Log Output');
+      // First partial line after seeking into the middle of the file must be discarded
+      expect(bodyLines[0]).toMatch(/^line 0346: x+$/);
+      expect(bodyLines[bodyLines.length - 1]).toMatch(/^line 1000: x+$/);
+    } finally {
+      fs.unlinkSync(logPath);
+    }
+  });
+
+  it('read_background_output should not imply suffix line count is total when tailing a >64 KiB log', async () => {
+    const pid = 81003;
+    const logPath = ShellExecutionService.getLogFilePath(pid);
+    const logDir = ShellExecutionService.getLogDir();
+
+    const history = new Map();
+    history.set(pid, {
+      command: 'large tail command',
+      status: 'exited',
+      exitCode: 0,
+      startTime: Date.now(),
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (ShellExecutionService as any).backgroundProcessHistory.set(
+      'default',
+      history,
+    );
+
+    const lines = Array.from(
+      { length: 1000 },
+      (_, i) => `line ${String(i + 1).padStart(4, '0')}: ${'y'.repeat(88)}`,
+    );
+    const payload = lines.join('\n') + '\n';
+    const totalBytes = Buffer.byteLength(payload, 'utf-8');
+    const suffixBytes = 64 * 1024;
+
+    fs.mkdirSync(logDir, { recursive: true });
+    fs.writeFileSync(logPath, payload);
+
+    try {
+      const invocation = readTool.build({ pid, lines: 5 });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (invocation as any).context = {
+        config: { getSessionId: () => 'default' },
+      };
+      const result = await invocation.execute({
+        abortSignal: new AbortController().signal,
+      });
+      const content = String(result.llmContent);
+      const [header, ...bodyLines] = content.split('\n');
+
+      expect(header).toContain('Showing last 5 lines');
+      expect(header).toContain('truncated');
+      expect(header).toContain(`${suffixBytes} of ${totalBytes} bytes`);
+      expect(header).toContain('total lines unknown');
+      expect(header).not.toMatch(/of \d+ lines/);
+      expect(header).not.toContain('Full Log Output');
+      expect(bodyLines).toHaveLength(5);
+      expect(bodyLines[0]).toMatch(/^line 0996: y+$/);
+      expect(bodyLines[4]).toMatch(/^line 1000: y+$/);
+    } finally {
+      fs.unlinkSync(logPath);
+    }
+  });
+
+  it('read_background_output should disclose truncation when >64 KiB suffix has no complete lines', async () => {
+    const pid = 81004;
+    const logPath = ShellExecutionService.getLogFilePath(pid);
+    const logDir = ShellExecutionService.getLogDir();
+
+    const history = new Map();
+    history.set(pid, {
+      command: 'single long line command',
+      status: 'exited',
+      exitCode: 0,
+      startTime: Date.now(),
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (ShellExecutionService as any).backgroundProcessHistory.set(
+      'default',
+      history,
+    );
+
+    const totalBytes = 70 * 1024;
+    const suffixBytes = 64 * 1024;
+
+    fs.mkdirSync(logDir, { recursive: true });
+    fs.writeFileSync(logPath, 'A'.repeat(totalBytes));
+
+    try {
+      const invocation = readTool.build({ pid, lines: 10 });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (invocation as any).context = {
+        config: { getSessionId: () => 'default' },
+      };
+      const result = await invocation.execute({
+        abortSignal: new AbortController().signal,
+      });
+      const content = String(result.llmContent);
+
+      expect(content).toContain('Partial Log Output');
+      expect(content).toContain('truncated');
+      expect(content).toContain(`${suffixBytes} of ${totalBytes} bytes`);
+      expect(content).toContain('total lines unknown');
+      expect(content).toContain('no complete lines');
+      expect(content).not.toContain('Full Log Output');
+    } finally {
+      fs.unlinkSync(logPath);
+    }
+  });
+
+  it('read_background_output should mark a short read from byte 0 as truncated without claiming "last"', async () => {
+    const pid = 81005;
+    const logPath = ShellExecutionService.getLogFilePath(pid);
+    const logDir = ShellExecutionService.getLogDir();
+
+    const history = new Map();
+    history.set(pid, {
+      command: 'short read command',
+      status: 'running',
+      startTime: Date.now(),
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (ShellExecutionService as any).backgroundProcessHistory.set(
+      'default',
+      history,
+    );
+
+    fs.mkdirSync(logDir, { recursive: true });
+    fs.writeFileSync(logPath, 'line1\nline2\nline3\nline4\n');
+
+    const realOpen = fs.promises.open;
+    vi.spyOn(fs.promises, 'open').mockImplementation(async (...args) => {
+      const handle = await realOpen(...args);
+      const realRead = handle.read.bind(handle);
+      const shortRead = (
+        buffer: NodeJS.ArrayBufferView,
+        offset?: number | null,
+        _length?: number | null,
+        position?: number | null,
+      ) => realRead(buffer, offset, 12, position);
+      vi.spyOn(handle, 'read').mockImplementation(
+        shortRead as typeof handle.read,
+      );
+      return handle;
+    });
+
+    try {
+      const invocation = readTool.build({ pid, lines: 100 });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (invocation as any).context = {
+        config: { getSessionId: () => 'default' },
+      };
+      const result = await invocation.execute({
+        abortSignal: new AbortController().signal,
+      });
+      const content = String(result.llmContent);
+      const [header] = content.split('\n');
+
+      expect(header).toContain('Partial Log Output');
+      expect(header).toContain('read 12 of 24 bytes');
+      expect(header).not.toContain('read last');
+      expect(header).toContain('total lines unknown');
+      expect(header).not.toContain('Full Log Output');
+    } finally {
+      fs.unlinkSync(logPath);
+    }
+  });
+
   it('kill_background_process should deny other-session PIDs and terminate active session PIDs', async () => {
     const mockContext = {
       config: { getSessionId: () => 'default' },
