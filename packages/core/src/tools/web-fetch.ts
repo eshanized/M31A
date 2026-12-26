@@ -550,7 +550,10 @@ class WebFetchToolInvocation extends BaseToolInvocation<
       // Pass the signal into isPrivateIp itself (not just the waitForSignal
       // race) so an abandoned lookup is deregistered from the shared
       // in-flight map instead of being rejoined by later checks.
-      return await waitForSignal(isPrivateIp(urlStr, { signal }), signal);
+      return await waitForSignal(
+        isPrivateIp(urlStr, { signal, skipCache: true }),
+        signal,
+      );
     } catch (error) {
       if (signal.aborted) {
         throw signal.reason ?? error;

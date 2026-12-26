@@ -19,6 +19,8 @@ export const SandboxModeConfigSchema = z.object({
 
 export const PersistentCommandConfigSchema = z.object({
   allowed_paths: z.array(z.string()).optional(),
+  read_paths: z.array(z.string()).optional(),
+  write_paths: z.array(z.string()).optional(),
   allow_network: z.boolean().optional(),
 });
 
@@ -165,14 +167,16 @@ export class SandboxPolicyManager {
 
     return {
       fileSystem: {
-        read: [
+        read: deduplicateAbsolutePaths([
+          ...(persistent?.read_paths ?? []),
           ...(persistent?.allowed_paths ?? []),
           ...(session?.fileSystem?.read ?? []),
-        ],
-        write: [
+        ]),
+        write: deduplicateAbsolutePaths([
+          ...(persistent?.write_paths ?? []),
           ...(persistent?.allowed_paths ?? []),
           ...(session?.fileSystem?.write ?? []),
-        ],
+        ]),
       },
       network: persistent?.allow_network || session?.network || false,
     };
@@ -215,19 +219,26 @@ export class SandboxPolicyManager {
       return;
     }
     const existing = this.config.commands[normalized] || {
-      allowed_paths: [],
+      read_paths: [],
+      write_paths: [],
       allow_network: false,
     };
 
-    const newPathsArray: string[] = [
-      ...(existing.allowed_paths ?? []),
+    const readPaths = deduplicateAbsolutePaths([
+      ...(existing.read_paths ?? []),
       ...(permissions.fileSystem?.read ?? []),
+    ]);
+    const writePaths = deduplicateAbsolutePaths([
+      ...(existing.write_paths ?? []),
       ...(permissions.fileSystem?.write ?? []),
-    ];
-    const newPaths = new Set(deduplicateAbsolutePaths(newPathsArray));
+    ]);
 
     this.config.commands[normalized] = {
-      allowed_paths: Array.from(newPaths),
+      ...(existing.allowed_paths
+        ? { allowed_paths: existing.allowed_paths }
+        : {}),
+      read_paths: readPaths,
+      write_paths: writePaths,
       allow_network: existing.allow_network || permissions.network || false,
     };
 

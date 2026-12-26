@@ -118,9 +118,13 @@ export function buildSeatbeltProfile(options: SeatbeltArgsOptions): string {
 
         // If this is a 'bin' directory (like /usr/local/bin or homebrew/bin),
         // also grant read access to its parent directory so that symlinked
-        // assets (like Cellar or libexec) can be read.
+        // assets (like Cellar or libexec) can be read — but never widen to
+        // $HOME or filesystem root.
         if (resolved.endsWith('/bin')) {
-          resolved = path.dirname(resolved);
+          const parent = path.dirname(resolved);
+          if (parent !== '/' && parent !== os.homedir()) {
+            resolved = parent;
+          }
         }
 
         if (!addedPaths.has(resolved)) {
@@ -141,6 +145,39 @@ export function buildSeatbeltProfile(options: SeatbeltArgsOptions): string {
   for (let i = 0; i < allowedPaths.length; i++) {
     const allowedPath = allowedPaths[i];
     profile += `(allow file-read* file-write* (subpath "${escapeSchemeString(allowedPath)}"))\n`;
+  }
+
+  // Handle granular additional read/write permissions BEFORE governance and
+  // secret deny rules so last-match-wins Seatbelt precedence keeps .env and
+  // .git protections intact.
+  for (let i = 0; i < resolvedPaths.policyRead.length; i++) {
+    const resolved = resolvedPaths.policyRead[i];
+    let isFile = false;
+    try {
+      isFile = fs.statSync(resolved).isFile();
+    } catch {
+      // Ignore error
+    }
+    if (isFile) {
+      profile += `(allow file-read* (literal "${escapeSchemeString(resolved)}"))\n`;
+    } else {
+      profile += `(allow file-read* (subpath "${escapeSchemeString(resolved)}"))\n`;
+    }
+  }
+
+  for (let i = 0; i < resolvedPaths.policyWrite.length; i++) {
+    const resolved = resolvedPaths.policyWrite[i];
+    let isFile = false;
+    try {
+      isFile = fs.statSync(resolved).isFile();
+    } catch {
+      // Ignore error
+    }
+    if (isFile) {
+      profile += `(allow file-read* file-write* (literal "${escapeSchemeString(resolved)}"))\n`;
+    } else {
+      profile += `(allow file-read* file-write* (subpath "${escapeSchemeString(resolved)}"))\n`;
+    }
   }
 
   // Add explicit deny rules for governance files in the workspace.
@@ -218,38 +255,6 @@ export function buildSeatbeltProfile(options: SeatbeltArgsOptions): string {
         regexPattern = `^${escapedBase}/(.*/)?${basePattern}$`;
       }
       profile += `(deny file-read* file-write* (regex #"${regexPattern}"))\n`;
-    }
-  }
-
-  // Handle granular additional read permissions
-  for (let i = 0; i < resolvedPaths.policyRead.length; i++) {
-    const resolved = resolvedPaths.policyRead[i];
-    let isFile = false;
-    try {
-      isFile = fs.statSync(resolved).isFile();
-    } catch {
-      // Ignore error
-    }
-    if (isFile) {
-      profile += `(allow file-read* (literal "${escapeSchemeString(resolved)}"))\n`;
-    } else {
-      profile += `(allow file-read* (subpath "${escapeSchemeString(resolved)}"))\n`;
-    }
-  }
-
-  // Handle granular additional write permissions
-  for (let i = 0; i < resolvedPaths.policyWrite.length; i++) {
-    const resolved = resolvedPaths.policyWrite[i];
-    let isFile = false;
-    try {
-      isFile = fs.statSync(resolved).isFile();
-    } catch {
-      // Ignore error
-    }
-    if (isFile) {
-      profile += `(allow file-read* file-write* (literal "${escapeSchemeString(resolved)}"))\n`;
-    } else {
-      profile += `(allow file-read* file-write* (subpath "${escapeSchemeString(resolved)}"))\n`;
     }
   }
 

@@ -213,6 +213,20 @@ describe('PolicyIntegrityManager', () => {
       expect(resultB.status).toBe(IntegrityStatus.MISMATCH);
       expect(resultB.hash).toBe(hashB);
     });
+
+    it('should fail closed with CORRUPT when integrity store contains invalid JSON (BLINDCHECK-0017)', async () => {
+      const policyDir = path.join(tempDir, 'policies');
+      await fs.mkdir(policyDir);
+      await fs.writeFile(path.join(policyDir, 'a.toml'), 'contentA');
+      await fs.writeFile(integrityStoragePath, '{corrupt json!!!');
+
+      const result = await integrityManager.checkIntegrity(
+        'workspace',
+        'id',
+        policyDir,
+      );
+      expect(result.status).toBe(IntegrityStatus.CORRUPT);
+    });
   });
 
   describe('acceptIntegrity', () => {

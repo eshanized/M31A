@@ -223,7 +223,6 @@ export function isKnownSafeCommand(
   // Native Windows/PowerShell safe commands
   const safeCommands = new Set([
     '__read',
-    '__write',
     'dir',
     'type',
     'echo',

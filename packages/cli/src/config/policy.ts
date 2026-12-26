@@ -117,6 +117,11 @@ export async function resolveWorkspacePolicyState(options: {
 
     if (integrityResult.status === IntegrityStatus.MATCH) {
       workspacePoliciesDir = potentialWorkspacePoliciesDir;
+    } else if (integrityResult.status === IntegrityStatus.CORRUPT) {
+      workspacePoliciesDir = undefined;
+      writeToStderr(
+        'WARNING: Policy integrity store is corrupt or unreadable; refusing to load workspace policies (fail closed).\n',
+      );
     } else if (
       integrityResult.status === IntegrityStatus.NEW &&
       integrityResult.fileCount === 0
