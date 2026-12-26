@@ -11,6 +11,12 @@ import {
 import { SettingScope } from '../../../config/settings.js';
 import { Icons } from '../../icons/index.js';
 
+// Ink dialog renders can exceed the shared 2s poll window under loaded CI.
+const waitForUi = (
+  assertion: () => void | Promise<void>,
+  options?: { timeout?: number; interval?: number },
+) => waitFor(assertion, { timeout: 10_000, ...options });
+
 enum TerminalKeys {
   ENTER = '\u000D',
   TAB = '\t',
@@ -183,7 +189,7 @@ describe('BaseSettingsDialog', () => {
         await waitUntilReady();
       });
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnClose).toHaveBeenCalled();
       });
       unmount();
@@ -204,7 +210,7 @@ describe('BaseSettingsDialog', () => {
       await waitUntilReady();
 
       // Navigation should move to next item
-      await waitFor(() => {
+      await waitForUi(() => {
         const frame = lastFrame();
         // The active indicator should now be on a different row
         expect(frame).toContain('String Setting');
@@ -227,7 +233,7 @@ describe('BaseSettingsDialog', () => {
       await waitUntilReady();
 
       // Should be back at first item
-      await waitFor(() => {
+      await waitForUi(() => {
         // First item should be active again
         expect(mockOnClose).not.toHaveBeenCalled();
       });
@@ -249,7 +255,7 @@ describe('BaseSettingsDialog', () => {
       await waitUntilReady();
 
       // Should wrap to first item - verify no crash
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnClose).not.toHaveBeenCalled();
       });
       unmount();
@@ -265,7 +271,7 @@ describe('BaseSettingsDialog', () => {
       await waitUntilReady();
 
       // Should wrap to last item - verify no crash
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnClose).not.toHaveBeenCalled();
       });
       unmount();
@@ -286,7 +292,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(lastFrame()).toContain('> Apply To');
       });
       unmount();
@@ -330,7 +336,7 @@ describe('BaseSettingsDialog', () => {
         );
       });
       // Verify the dialog hasn't crashed and the items are displayed
-      await waitFor(() => {
+      await waitForUi(() => {
         const frame = lastFrame();
         expect(frame).toContain('Boolean Setting');
         expect(frame).toContain('Number Setting');
@@ -345,7 +351,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnItemToggle).not.toHaveBeenCalled();
       });
       unmount();
@@ -385,7 +391,7 @@ describe('BaseSettingsDialog', () => {
           />,
         );
       });
-      await waitFor(() => {
+      await waitForUi(() => {
         const frame = lastFrame();
         expect(frame).toContain('Boolean Setting');
         expect(frame).toContain('String Setting');
@@ -397,7 +403,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnItemToggle).toHaveBeenCalledWith(
           'boolean-setting',
           expect.anything(),
@@ -417,7 +423,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnItemToggle).toHaveBeenCalledWith(
           'boolean-setting',
           expect.objectContaining({ type: 'boolean' }),
@@ -440,7 +446,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnItemToggle).toHaveBeenCalledWith(
           'enum-setting',
           expect.objectContaining({ type: 'enum' }),
@@ -463,7 +469,7 @@ describe('BaseSettingsDialog', () => {
       await waitUntilReady();
 
       // Should show the edit buffer with cursor
-      await waitFor(() => {
+      await waitForUi(() => {
         const frame = lastFrame();
         // In edit mode, the value should be displayed (possibly with cursor)
         expect(frame).toContain('test-value');
@@ -485,7 +491,7 @@ describe('BaseSettingsDialog', () => {
       await waitUntilReady();
 
       // Should show the edit buffer
-      await waitFor(() => {
+      await waitForUi(() => {
         const frame = lastFrame();
         expect(frame).toContain('42');
       });
@@ -501,7 +507,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnItemClear).toHaveBeenCalledWith(
           'boolean-setting',
           expect.objectContaining({ type: 'boolean' }),
@@ -534,7 +540,7 @@ describe('BaseSettingsDialog', () => {
         stdin.write(TerminalKeys.ENTER);
       });
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnEditCommit).toHaveBeenCalledWith(
           'object-setting',
           '{"foo":"bar"}',
@@ -561,7 +567,7 @@ describe('BaseSettingsDialog', () => {
       await act(async () => {
         stdin.write('x');
       });
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(lastFrame()).toContain('test-valuex');
       });
 
@@ -571,7 +577,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnEditCommit).toHaveBeenCalledWith(
           'string-setting',
           'test-valuex',
@@ -603,7 +609,7 @@ describe('BaseSettingsDialog', () => {
         await waitUntilReady();
       });
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnEditCommit).toHaveBeenCalled();
       });
       unmount();
@@ -629,7 +635,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnEditCommit).toHaveBeenCalled();
       });
       unmount();
@@ -661,7 +667,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnEditCommit).toHaveBeenCalled();
       });
       unmount();
@@ -700,7 +706,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnEditCommit).toHaveBeenCalledWith(
           'number-setting',
           '42123',
@@ -724,7 +730,7 @@ describe('BaseSettingsDialog', () => {
       await waitUntilReady();
 
       // Should start editing with that number
-      await waitFor(async () => {
+      await waitForUi(async () => {
         // Commit to verify
         await act(async () => {
           stdin.write(TerminalKeys.ENTER);
@@ -732,7 +738,7 @@ describe('BaseSettingsDialog', () => {
         await waitUntilReady();
       });
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(mockOnEditCommit).toHaveBeenCalledWith(
           'number-setting',
           '5',
@@ -774,7 +780,7 @@ describe('BaseSettingsDialog', () => {
       await waitUntilReady();
 
       // j and k should be typed into the field
-      await waitFor(
+      await waitForUi(
         () => {
           expect(mockOnEditCommit).toHaveBeenCalledWith(
             'string-setting',
@@ -801,7 +807,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         expect(customKeyHandler).toHaveBeenCalled();
       });
 
@@ -823,7 +829,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitUntilReady();
 
-      await waitFor(() => {
+      await waitForUi(() => {
         // Should still show settings as focused
         expect(lastFrame()).toContain('> Test Settings');
       });
