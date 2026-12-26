@@ -41,6 +41,19 @@ function isNumberValue(value: unknown): value is number {
   return typeof value === 'number';
 }
 
+const CONSOLE_LOG_TYPES = new Set(['log', 'warn', 'error', 'debug', 'info']);
+
+function isConsoleLogPayload(value: unknown): value is ConsoleLogPayload {
+  if (!isRecord(value)) return false;
+  const logType = value['type'];
+  const content = value['content'];
+  return (
+    isStringValue(logType) &&
+    CONSOLE_LOG_TYPES.has(logType) &&
+    isStringValue(content)
+  );
+}
+
 /**
  * DevTools Viewer
  *
@@ -458,10 +471,9 @@ export class DevTools extends EventEmitter {
       case 'console': {
         const consolePayload = message['payload'];
         const consoleTimestamp = message['timestamp'];
-        if (isRecord(consolePayload)) {
+        if (isConsoleLogPayload(consolePayload)) {
           this.addInternalConsoleLog(
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-            consolePayload as ConsoleLogPayload,
+            consolePayload,
             sessionId,
             isNumberValue(consoleTimestamp) ? consoleTimestamp : undefined,
           );
@@ -474,7 +486,6 @@ export class DevTools extends EventEmitter {
         const networkTimestamp = message['timestamp'];
         if (isRecord(networkPayload)) {
           this.addInternalNetworkLog(
-             
             networkPayload as IncomingNetworkPayload,
             sessionId,
             isNumberValue(networkTimestamp) ? networkTimestamp : undefined,
