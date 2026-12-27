@@ -1398,6 +1398,15 @@ describe('Server Config (config.ts)', () => {
       const config = new Config(params);
       expect(config.getUseWriteTodos()).toBe(true);
     });
+
+    it('should disable useWriteTodos when the task tracker is enabled', () => {
+      const params: ConfigParameters = {
+        ...baseParams,
+        tracker: true,
+      };
+      const config = new Config(params);
+      expect(config.getUseWriteTodos()).toBe(false);
+    });
   });
 
   describe('Event Driven Scheduler Configuration', () => {
@@ -1476,6 +1485,43 @@ describe('Server Config (config.ts)', () => {
       );
       expect(wasRegistered).toBe(true);
     });
+    it('should register WriteTodosTool by default', async () => {
+      const config = new Config(baseParams);
+      await config.initialize();
+
+      const registerToolMock = (
+        (await vi.importMock('../tools/tool-registry')) as {
+          ToolRegistry: { prototype: { registerTool: Mock } };
+        }
+      ).ToolRegistry.prototype.registerTool;
+
+      const registeredTools = registerToolMock.mock.calls.map(
+        (call) => call[0].constructor.name,
+      );
+      expect(registeredTools).toContain('WriteTodosTool');
+    });
+
+    it('should not register WriteTodosTool when the task tracker is enabled', async () => {
+      const params: ConfigParameters = {
+        ...baseParams,
+        tracker: true,
+      };
+      const config = new Config(params);
+      await config.initialize();
+
+      const registerToolMock = (
+        (await vi.importMock('../tools/tool-registry')) as {
+          ToolRegistry: { prototype: { registerTool: Mock } };
+        }
+      ).ToolRegistry.prototype.registerTool;
+
+      const registeredTools = registerToolMock.mock.calls.map(
+        (call) => call[0].constructor.name,
+      );
+      expect(registeredTools).not.toContain('WriteTodosTool');
+      expect(registeredTools).toContain('TrackerCreateTaskTool');
+    });
+
     it('should register EnterPlanModeTool and ExitPlanModeTool when plan is enabled', async () => {
       const params: ConfigParameters = {
         ...baseParams,
