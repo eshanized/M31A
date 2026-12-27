@@ -1,5 +1,7 @@
+import path from 'node:path';
 import {
   AGENT_TEAM_TOOL_NAME,
+  spawnAsync,
   type TeamEvent,
   type TeamState,
 } from '@m31a/core';
@@ -40,6 +42,62 @@ function hasTeamToolShape(value: unknown): value is TeamToolLike {
   );
 }
 
+/**
+ * Resolves a teammate workspace only when it stays inside the project's
+ * worktrees directory, mirroring the guard used by the team run handler.
+ */
+export function resolveProjectWorktree(
+  workspacePath: string,
+  projectRoot: string,
+): string | undefined {
+  const worktreesRoot = path.resolve(projectRoot, '.m31a', 'worktrees');
+  const resolved = path.resolve(workspacePath);
+  const relative = path.relative(worktreesRoot, resolved);
+  if (
+    !relative ||
+    relative === '..' ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
+    return undefined;
+  }
+  return resolved;
+}
+
+/** Read-only Git status/diff summary for a teammate worktree. */
+export async function getTeamWorktreeGitStatus(
+  workspacePath: string,
+  projectRoot: string,
+): Promise<string[]> {
+  const resolved = resolveProjectWorktree(workspacePath, projectRoot);
+  if (!resolved) {
+    return ['Refused: worktree is outside the project worktrees directory.'];
+  }
+  try {
+    const [status, diffStat, stagedStat] = await Promise.all([
+      spawnAsync('git', ['status', '--porcelain=v1', '--branch'], {
+        cwd: resolved,
+      }),
+      spawnAsync('git', ['diff', '--stat'], { cwd: resolved }),
+      spawnAsync('git', ['diff', '--cached', '--stat'], { cwd: resolved }),
+    ]);
+    const lines: string[] = ['Status:'];
+    const statusLines = status.stdout.trim().split('\n').filter(Boolean);
+    lines.push(...(statusLines.length ? statusLines : ['clean']));
+    if (diffStat.stdout.trim()) {
+      lines.push('Unstaged (diff --stat):', diffStat.stdout.trim());
+    }
+    if (stagedStat.stdout.trim()) {
+      lines.push('Staged (diff --cached --stat):', stagedStat.stdout.trim());
+    }
+    return lines;
+  } catch (error) {
+    return [
+      `Failed to read Git status: ${error instanceof Error ? error.message : 'unknown error'}`,
+    ];
+  }
+}
+
 export const teamsCommand: SlashCommand = {
   name: 'teams',
   altNames: ['team'],
@@ -57,6 +115,8 @@ export const teamsCommand: SlashCommand = {
       ? candidate
       : undefined;
     const state = tool?.getTeamState(teamName);
+    const projectRoot =
+      context.services.agentContext?.config.getProjectRoot() ?? process.cwd();
 
     return {
       type: 'custom_dialog',
@@ -74,6 +134,24 @@ export const teamsCommand: SlashCommand = {
                   await tool.build({ action: 'run_cancel', runId }).execute();
                 }
               : undefined
+          }
+          onSendMessage={
+            tool
+              ? async (to, subject, body, taskId) => {
+                  await tool
+                    .build({
+                      action: 'message_send',
+                      to,
+                      subject,
+                      body,
+                      taskId,
+                    })
+                    .execute();
+                }
+              : undefined
+          }
+          getWorktreeStatus={(workspacePath) =>
+            getTeamWorktreeGitStatus(workspacePath, projectRoot)
           }
           onClose={context.ui.removeComponent}
         />

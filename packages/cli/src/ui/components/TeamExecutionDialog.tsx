@@ -12,6 +12,15 @@ export interface TeamExecutionDialogProps {
   onClose: () => void;
   /** Cancels a run through the existing agent_team tool path. */
   onCancelRun?: (runId: string) => void | Promise<void>;
+  /** Sends a mailbox message through the existing agent_team tool path. */
+  onSendMessage?: (
+    to: string,
+    subject: string,
+    body: string,
+    taskId?: string,
+  ) => void | Promise<void>;
+  /** Returns read-only `git status`/`diff --stat` lines for a worktree. */
+  getWorktreeStatus?: (workspacePath: string) => Promise<string[]>;
 }
 
 type TaskFilter = 'all' | 'active' | 'blocked' | 'completed';
@@ -216,6 +225,8 @@ export const TeamExecutionDialog = ({
   subscribe,
   onClose,
   onCancelRun,
+  onSendMessage,
+  getWorktreeStatus,
 }: TeamExecutionDialogProps) => {
   const { stdout } = useStdout();
   const columns = stdout?.columns ?? 80;
@@ -228,6 +239,12 @@ export const TeamExecutionDialog = ({
   const [collapseCompleted, setCollapseCompleted] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [notice, setNotice] = useState<string | undefined>(undefined);
+  const [showGit, setShowGit] = useState(false);
+  const [gitLines, setGitLines] = useState<string[] | undefined>(undefined);
+  const [gitForPath, setGitForPath] = useState<string | undefined>(undefined);
+  const [gitLoading, setGitLoading] = useState(false);
+  const [composing, setComposing] = useState(false);
+  const [messageDraft, setMessageDraft] = useState('');
 
   useEffect(() => {
     setLiveState(teamState);
@@ -262,8 +279,65 @@ export const TeamExecutionDialog = ({
   const selectedTask =
     visibleTasks[Math.min(selectedIndex, Math.max(0, visibleTasks.length - 1))];
 
+  const selectedWorkspace = selectedTask?.assignee
+    ? liveState?.members.find((m) => m.id === selectedTask.assignee)
+        ?.workspacePath
+    : undefined;
+
+  useEffect(() => {
+    if (!showGit || !selectedWorkspace || !getWorktreeStatus) {
+      return;
+    }
+    let cancelled = false;
+    setGitLoading(true);
+    getWorktreeStatus(selectedWorkspace)
+      .then((lines) => {
+        if (!cancelled) {
+          setGitLines(lines);
+          setGitForPath(selectedWorkspace);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGitLines(['Failed to read worktree Git status.']);
+          setGitForPath(selectedWorkspace);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setGitLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showGit, selectedWorkspace, getWorktreeStatus]);
+
   useKeypress(
     (key) => {
+      if (composing) {
+        if (key.name === 'escape') {
+          setComposing(false);
+          setMessageDraft('');
+        } else if (key.name === 'return' || key.name === 'enter') {
+          const body = messageDraft.trim();
+          const to = selectedTask?.assignee ?? liveState?.leadId;
+          if (body && to && onSendMessage) {
+            const subject = `Update on ${selectedTask?.title ?? 'task'}`;
+            setNotice(`Sending message to ${to} via agent_team…`);
+            void Promise.resolve(
+              onSendMessage(to, subject, body, selectedTask?.id),
+            )
+              .then(() => setNotice(`Message sent to ${to}.`))
+              .catch(() => setNotice(`Failed to send message to ${to}.`));
+          }
+          setComposing(false);
+          setMessageDraft('');
+        } else if (key.name === 'backspace' || key.name === 'delete') {
+          setMessageDraft((draft) => draft.slice(0, -1));
+        } else if (key.insertable && key.sequence && !key.ctrl && !key.cmd) {
+          setMessageDraft((draft) => `${draft}${key.sequence}`.slice(0, 500));
+        }
+        return;
+      }
       if (key.name === 'escape' || (key.ctrl && key.name === 'c')) {
         onClose();
         return;
@@ -275,6 +349,16 @@ export const TeamExecutionDialog = ({
         setSelectedIndex(0);
       } else if (key.name === 'c') {
         setCollapseCompleted((value) => !value);
+      } else if (key.name === 'g') {
+        setShowGit((value) => !value);
+      } else if (key.name === 'm') {
+        if (onSendMessage && selectedTask && liveState) {
+          setComposing(true);
+          setMessageDraft('');
+          setNotice(undefined);
+        } else if (!onSendMessage) {
+          setNotice('Message sending is unavailable in this host.');
+        }
       } else if (key.name === 'down' || key.name === 'j') {
         setSelectedIndex((value) =>
           Math.min(value + 1, Math.max(0, visibleTasks.length - 1)),
@@ -330,6 +414,38 @@ export const TeamExecutionDialog = ({
   const blocked = selectedTask
     ? unresolvedDependencies(liveState, selectedTask)
     : [];
+  const activeWithoutOwnedPaths = liveState.tasks
+    .filter(
+      (task) =>
+        (task.status === 'in_progress' || task.status === 'blocked') &&
+        !task.ownedPaths?.length,
+    )
+    .map((task) => task.id);
+  const gitSection = showGit ? (
+    <Box flexDirection="column">
+      <Box marginTop={1}>
+        <Text bold>Worktree Git</Text>
+      </Box>
+      {!selectedWorkspace && (
+        <Text dimColor>No worktree for the selected task&apos;s assignee.</Text>
+      )}
+      {selectedWorkspace && !getWorktreeStatus && (
+        <Text dimColor>Git status is unavailable in this host.</Text>
+      )}
+      {selectedWorkspace && getWorktreeStatus && (
+        <>
+          <Text dimColor>{selectedWorkspace}</Text>
+          {gitLoading && gitForPath !== selectedWorkspace ? (
+            <Text dimColor>Loading Git status…</Text>
+          ) : (
+            (gitForPath === selectedWorkspace ? gitLines : undefined)
+              ?.slice(0, 20)
+              .map((line, index) => <Text key={index}>{line}</Text>)
+          )}
+        </>
+      )}
+    </Box>
+  ) : null;
 
   const taskList = (
     <Box flexDirection="column">
@@ -400,6 +516,17 @@ export const TeamExecutionDialog = ({
           ? selectedTask.ownedPaths.join(', ')
           : 'none declared — semantic independence for parallel work is unverified'}
       </Text>
+      {(selectedTask.status === 'in_progress' ||
+        selectedTask.status === 'blocked') &&
+        activeWithoutOwnedPaths.length > 0 && (
+          <Text color={theme.status.warning}>
+            Semantic coordination: parallel independence is unverified for
+            active task(s) without ownedPaths:{' '}
+            {activeWithoutOwnedPaths.join(', ')}. agent_team blocks assignment
+            unless unverified parallel work is explicitly allowed.
+          </Text>
+        )}
+      {gitSection}
       {selectedTask.summary && (
         <Text>Agent report (unverified): {selectedTask.summary}</Text>
       )}
@@ -452,10 +579,16 @@ export const TeamExecutionDialog = ({
         Agent Team Execution Graph — {liveState.teamName}
       </Text>
       <Text dimColor>
-        ↑/↓ select · f filter · c collapse completed · t timeline · x cancel
-        selected run · Escape close
+        ↑/↓ select · f filter · c collapse completed · t timeline · g worktree
+        Git · m message assignee · x cancel selected run · Escape close
       </Text>
       {notice && <Text>{notice}</Text>}
+      {composing && (
+        <Text>
+          Message to {selectedTask?.assignee ?? liveState.leadId}:{' '}
+          {messageDraft}▌ (Enter send · Esc cancel)
+        </Text>
+      )}
       <Box flexDirection={narrow ? 'column' : 'row'} marginTop={1}>
         <Box flexDirection="column" width={narrow ? undefined : '55%'}>
           {taskList}

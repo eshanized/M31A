@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import type { TeamState } from '@m31a/core';
-import { applyTeamEvent, buildTeamTimeline } from './TeamExecutionDialog.js';
+import { renderWithProviders } from '../../test-utils/render.js';
+import { waitFor } from '../../test-utils/async.js';
+import {
+  applyTeamEvent,
+  buildTeamTimeline,
+  TeamExecutionDialog,
+} from './TeamExecutionDialog.js';
 
 const state: TeamState = {
   version: 1,
@@ -138,5 +145,90 @@ describe('applyTeamEvent', () => {
       'task_0002',
     ]);
     expect(state.tasks).toHaveLength(1);
+  });
+});
+
+describe('TeamExecutionDialog interactions', () => {
+  const renderState: TeamState = {
+    ...state,
+    members: [
+      { id: 'lead', role: 'lead', status: 'idle' },
+      {
+        id: 'alice',
+        role: 'teammate',
+        status: 'running',
+        workspacePath: '/project/.m31a/worktrees/auth-alice',
+      },
+    ],
+    tasks: state.tasks.map((task) => ({
+      ...task,
+      status: 'in_progress' as const,
+      assignee: 'alice',
+      ownedPaths: undefined,
+    })),
+  };
+
+  it('shows worktree Git status for the selected task assignee', async () => {
+    const getWorktreeStatus = vi.fn(async () => ['## main', ' M src/auth.ts']);
+    const { lastFrame, stdin, unmount } = await renderWithProviders(
+      <TeamExecutionDialog
+        teamState={renderState}
+        onClose={vi.fn()}
+        getWorktreeStatus={getWorktreeStatus}
+      />,
+      { width: 140 },
+    );
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Semantic coordination:');
+    });
+
+    await act(async () => {
+      stdin.write('g');
+    });
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Worktree Git');
+      expect(lastFrame()).toContain('M src/auth.ts');
+    });
+    expect(getWorktreeStatus).toHaveBeenCalledWith(
+      '/project/.m31a/worktrees/auth-alice',
+    );
+    unmount();
+  });
+
+  it('sends a message to the selected task assignee', async () => {
+    const onSendMessage = vi.fn(async () => undefined);
+    const { lastFrame, stdin, unmount } = await renderWithProviders(
+      <TeamExecutionDialog
+        teamState={renderState}
+        onClose={vi.fn()}
+        onSendMessage={onSendMessage}
+      />,
+      { width: 140 },
+    );
+
+    await act(async () => {
+      stdin.write('m');
+    });
+    await act(async () => {
+      stdin.write('please update');
+    });
+    await act(async () => {
+      stdin.write('\r');
+    });
+
+    await waitFor(() => {
+      expect(onSendMessage).toHaveBeenCalledWith(
+        'alice',
+        'Update on Implementation',
+        'please update',
+        'task_0001',
+      );
+    });
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Message sent to alice.');
+    });
+    unmount();
   });
 });

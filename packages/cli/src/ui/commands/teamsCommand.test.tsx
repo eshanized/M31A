@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { teamsCommand } from './teamsCommand.js';
+import {
+  getTeamWorktreeGitStatus,
+  resolveProjectWorktree,
+  teamsCommand,
+} from './teamsCommand.js';
 import { createMockCommandContext } from '../../test-utils/mockCommandContext.js';
 
 function createMockTool() {
@@ -14,6 +18,9 @@ function createContextWithTool(tool: ReturnType<typeof createMockTool>) {
   return createMockCommandContext({
     services: {
       agentContext: {
+        config: {
+          getProjectRoot: () => '/project',
+        },
         toolRegistry: {
           getTool: () => tool,
         },
@@ -42,6 +49,25 @@ describe('teamsCommand', () => {
     await teamsCommand.action(context, '');
 
     expect(tool.getTeamState).toHaveBeenCalledWith('default');
+  });
+
+  it('resolves only worktrees inside the project worktrees directory', () => {
+    expect(
+      resolveProjectWorktree('/project/.m31a/worktrees/auth-alice', '/project'),
+    ).toBe('/project/.m31a/worktrees/auth-alice');
+    expect(resolveProjectWorktree('/project', '/project')).toBeUndefined();
+    expect(resolveProjectWorktree('/etc/passwd', '/project')).toBeUndefined();
+    expect(
+      resolveProjectWorktree('/project/.m31a/worktrees/../secret', '/project'),
+    ).toBeUndefined();
+  });
+
+  it('refuses Git status for worktrees outside the project', async () => {
+    await expect(
+      getTeamWorktreeGitStatus('/tmp/elsewhere', '/project'),
+    ).resolves.toEqual([
+      'Refused: worktree is outside the project worktrees directory.',
+    ]);
   });
 
   it('still opens (with no loaded state) when the tool registry is unavailable', async () => {
