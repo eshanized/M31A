@@ -29,6 +29,7 @@ import {
   shortenPath,
   resolveDefensiveToolPath,
   resolveToRealPath,
+  toPathKey,
 } from '../utils/paths.js';
 import { resolveActiveWorkspaceDir } from '../utils/pathCorrector.js';
 import { getErrorMessage, isNodeError } from '../utils/errors.js';
@@ -553,15 +554,94 @@ interface PreparedFileOp {
   readonly fuzz?: readonly number[];
 }
 
+interface ResolvedPatchTarget {
+  readonly hunk: PatchHunk;
+  readonly sourcePath: string;
+  readonly targetPath: string;
+}
+
+function resolveWorkspacePath(config: Config, rawPath: string): string {
+  const targetDir = resolveActiveWorkspaceDir(config, rawPath);
+  const sanitizedPath = resolveDefensiveToolPath(rawPath, targetDir);
+  const full = path.isAbsolute(rawPath)
+    ? path.normalize(rawPath.replace(/\0/g, ''))
+    : path.resolve(targetDir, sanitizedPath);
+  if (!(config.getFileSystemService() instanceof StandardFileSystemService)) {
+    return full;
+  }
+  try {
+    return resolveToRealPath(full);
+  } catch {
+    try {
+      return path.join(
+        resolveToRealPath(path.dirname(full)),
+        path.basename(full),
+      );
+    } catch {
+      return full;
+    }
+  }
+}
+
+function resolvePatchTargets(
+  config: Config,
+  hunks: readonly PatchHunk[],
+): ResolvedPatchTarget[] {
+  return hunks.map((hunk) => {
+    const sourcePath = resolveWorkspacePath(config, hunk.path);
+    const targetPath =
+      hunk.type === 'update' && hunk.movePath
+        ? resolveWorkspacePath(config, hunk.movePath)
+        : sourcePath;
+    return { hunk, sourcePath, targetPath };
+  });
+}
+
+function validateUniquePatchTargets(
+  targets: readonly ResolvedPatchTarget[],
+): string | null {
+  const seen = new Map<
+    string,
+    { type: PatchHunk['type']; rawPath: string; role: 'source' | 'destination' }
+  >();
+
+  for (const { hunk, sourcePath, targetPath } of targets) {
+    const sourceKey = toPathKey(sourcePath);
+    const targetKey = toPathKey(targetPath);
+
+    const existingSource = seen.get(sourceKey);
+    if (existingSource) {
+      return `Conflicting patch operations for '${sourcePath}': ${existingSource.type} (${existingSource.role} '${existingSource.rawPath}') and ${hunk.type} (source '${hunk.path}'). Combine changes for the same file into a single operation.`;
+    }
+    seen.set(sourceKey, {
+      type: hunk.type,
+      rawPath: hunk.path,
+      role: 'source',
+    });
+
+    if (targetKey !== sourceKey) {
+      const movePath =
+        hunk.type === 'update' && hunk.movePath ? hunk.movePath : hunk.path;
+      const existingTarget = seen.get(targetKey);
+      if (existingTarget) {
+        return `Conflicting patch operations for '${targetPath}': ${existingTarget.type} (${existingTarget.role} '${existingTarget.rawPath}') and ${hunk.type} (destination '${movePath}'). Each canonical file path may only be targeted once per patch.`;
+      }
+      seen.set(targetKey, {
+        type: hunk.type,
+        rawPath: movePath,
+        role: 'destination',
+      });
+    }
+  }
+
+  return null;
+}
+
 class ApplyPatchToolInvocation extends BaseToolInvocation<
   ApplyPatchToolParams,
   ToolResult
 > {
-  private readonly resolvedTargets: Array<{
-    hunk: PatchHunk;
-    sourcePath: string;
-    targetPath: string;
-  }>;
+  private readonly resolvedTargets: ResolvedPatchTarget[];
 
   constructor(
     private readonly config: Config,
@@ -582,39 +662,7 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
     );
 
     const hunks = parsePatchText(this.params.patch_text);
-    this.resolvedTargets = hunks.map((hunk) => {
-      const sourcePath = this.resolveWorkspacePath(hunk.path);
-      const targetPath =
-        hunk.type === 'update' && hunk.movePath
-          ? this.resolveWorkspacePath(hunk.movePath)
-          : sourcePath;
-      return { hunk, sourcePath, targetPath };
-    });
-  }
-
-  private resolveWorkspacePath(rawPath: string): string {
-    const targetDir = resolveActiveWorkspaceDir(this.config, rawPath);
-    const sanitizedPath = resolveDefensiveToolPath(rawPath, targetDir);
-    const full = path.isAbsolute(rawPath)
-      ? rawPath.replace(/\0/g, '')
-      : path.resolve(targetDir, sanitizedPath);
-    if (
-      !(this.config.getFileSystemService() instanceof StandardFileSystemService)
-    ) {
-      return full;
-    }
-    try {
-      return resolveToRealPath(full);
-    } catch {
-      try {
-        return path.join(
-          resolveToRealPath(path.dirname(full)),
-          path.basename(full),
-        );
-      } catch {
-        return full;
-      }
-    }
+    this.resolvedTargets = resolvePatchTargets(this.config, hunks);
   }
 
   override toolLocations(): ToolLocation[] {
@@ -667,6 +715,11 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
   }
 
   private async prepareOperations(): Promise<PreparedFileOp[]> {
+    const conflictError = validateUniquePatchTargets(this.resolvedTargets);
+    if (conflictError) {
+      throw new Error(conflictError);
+    }
+
     const ops: PreparedFileOp[] = [];
     for (const { hunk, sourcePath, targetPath } of this.resolvedTargets) {
       for (const candidate of [sourcePath, targetPath]) {
@@ -1037,6 +1090,12 @@ export class ApplyPatchTool extends BaseDeclarativeTool<
       const hunks = parsePatchText(params.patch_text);
       if (hunks.length === 0) {
         return 'Patch contains no file operations.';
+      }
+      const conflictError = validateUniquePatchTargets(
+        resolvePatchTargets(this.config, hunks),
+      );
+      if (conflictError) {
+        return conflictError;
       }
     } catch (err) {
       return err instanceof Error ? err.message : String(err);

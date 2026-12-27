@@ -173,4 +173,319 @@ EOF`);
       'function first() {}\nconst inserted = 1;\nfunction second() {}\nconst tail = true;\n',
     );
   });
+
+  it('rejects duplicate update hunks for the same file without modifying disk', () => {
+    const samplePath = path.join(rootDir, 'sample.txt');
+    const unrelatedPath = path.join(rootDir, 'added.txt');
+    fs.writeFileSync(samplePath, 'alpha\nbeta\ngamma\n');
+
+    const patch = `*** Begin Patch
+*** Add File: added.txt
++should not be created
+*** Update File: sample.txt
+@@
+-alpha
++ALPHA
+*** Update File: sample.txt
+@@
+-gamma
++GAMMA
+*** End Patch`;
+
+    const validationError = tool.validateToolParams({ patch_text: patch });
+    expect(validationError).toMatch(/Conflicting patch operations/);
+    expect(() => tool.build({ patch_text: patch })).toThrow(
+      /Conflicting patch operations/,
+    );
+    expect(fs.readFileSync(samplePath, 'utf8')).toBe('alpha\nbeta\ngamma\n');
+    expect(fs.existsSync(unrelatedPath)).toBe(false);
+  });
+
+  it('rejects duplicate paths expressed via normalized, absolute, and symlink aliases', () => {
+    fs.mkdirSync(path.join(rootDir, 'a'));
+    const samplePath = path.join(rootDir, 'sample.txt');
+    const symlinkPath = path.join(rootDir, 'link.txt');
+    fs.writeFileSync(samplePath, 'alpha\nbeta\ngamma\n');
+    fs.symlinkSync(samplePath, symlinkPath);
+
+    const aliasPatches = [
+      `*** Begin Patch
+*** Update File: sample.txt
+@@
+-alpha
++ALPHA
+*** Update File: a/../sample.txt
+@@
+-gamma
++GAMMA
+*** End Patch`,
+      `*** Begin Patch
+*** Update File: sample.txt
+@@
+-alpha
++ALPHA
+*** Update File: ${samplePath}
+@@
+-gamma
++GAMMA
+*** End Patch`,
+      `*** Begin Patch
+*** Update File: sample.txt
+@@
+-alpha
++ALPHA
+*** Update File: link.txt
+@@
+-gamma
++GAMMA
+*** End Patch`,
+    ];
+
+    for (const patch of aliasPatches) {
+      expect(tool.validateToolParams({ patch_text: patch })).toMatch(
+        /Conflicting patch operations/,
+      );
+      expect(() => tool.build({ patch_text: patch })).toThrow(
+        /Conflicting patch operations/,
+      );
+    }
+    expect(fs.readFileSync(samplePath, 'utf8')).toBe('alpha\nbeta\ngamma\n');
+  });
+
+  it('rejects conflicting operation combinations before any file mutation', () => {
+    fs.writeFileSync(path.join(rootDir, 'f.txt'), 'old\n');
+    fs.writeFileSync(path.join(rootDir, 's1.txt'), 'one\n');
+    fs.writeFileSync(path.join(rootDir, 's2.txt'), 'two\n');
+    fs.writeFileSync(path.join(rootDir, 'a.txt'), 'a\n');
+    fs.writeFileSync(path.join(rootDir, 'b.txt'), 'b\n');
+
+    const cases: Array<{ name: string; patch: string }> = [
+      {
+        name: 'update + delete',
+        patch: `*** Begin Patch
+*** Add File: guard.txt
++nope
+*** Update File: f.txt
+@@
+-old
++new
+*** Delete File: f.txt
+*** End Patch`,
+      },
+      {
+        name: 'delete + update',
+        patch: `*** Begin Patch
+*** Delete File: f.txt
+*** Update File: f.txt
+@@
+-old
++new
+*** End Patch`,
+      },
+      {
+        name: 'add + update',
+        patch: `*** Begin Patch
+*** Add File: new.txt
++one
+*** Update File: new.txt
+@@
+-one
++two
+*** End Patch`,
+      },
+      {
+        name: 'add + delete',
+        patch: `*** Begin Patch
+*** Add File: new.txt
++one
+*** Delete File: new.txt
+*** End Patch`,
+      },
+      {
+        name: 'add + add',
+        patch: `*** Begin Patch
+*** Add File: dup.txt
++one
+*** Add File: dup.txt
++two
+*** End Patch`,
+      },
+      {
+        name: 'delete + delete',
+        patch: `*** Begin Patch
+*** Delete File: f.txt
+*** Delete File: f.txt
+*** End Patch`,
+      },
+      {
+        name: 'two moves to same destination',
+        patch: `*** Begin Patch
+*** Update File: s1.txt
+*** Move to: dest.txt
+@@
+-one
++ONE
+*** Update File: s2.txt
+*** Move to: dest.txt
+@@
+-two
++TWO
+*** End Patch`,
+      },
+      {
+        name: 'move colliding with update target',
+        patch: `*** Begin Patch
+*** Update File: s1.txt
+*** Move to: b.txt
+@@
+-one
++ONE
+*** Update File: b.txt
+@@
+-b
++B
+*** End Patch`,
+      },
+      {
+        name: 'swap moves (a->b and b->a)',
+        patch: `*** Begin Patch
+*** Update File: a.txt
+*** Move to: b.txt
+@@
+-a
++A
+*** Update File: b.txt
+*** Move to: a.txt
+@@
+-b
++B
+*** End Patch`,
+      },
+    ];
+
+    for (const { name, patch } of cases) {
+      const error = tool.validateToolParams({ patch_text: patch });
+      expect(error ?? `${name}: expected rejection`).toMatch(
+        /Conflicting patch operations/,
+      );
+    }
+
+    expect(fs.existsSync(path.join(rootDir, 'guard.txt'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, 'dest.txt'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, 'new.txt'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, 'dup.txt'))).toBe(false);
+    expect(fs.readFileSync(path.join(rootDir, 'f.txt'), 'utf8')).toBe('old\n');
+    expect(fs.readFileSync(path.join(rootDir, 's1.txt'), 'utf8')).toBe('one\n');
+    expect(fs.readFileSync(path.join(rootDir, 's2.txt'), 'utf8')).toBe('two\n');
+    expect(fs.readFileSync(path.join(rootDir, 'a.txt'), 'utf8')).toBe('a\n');
+    expect(fs.readFileSync(path.join(rootDir, 'b.txt'), 'utf8')).toBe('b\n');
+  });
+
+  it('rejects duplicate paths in both confirmation preview and execute when invoked directly', async () => {
+    const samplePath = path.join(rootDir, 'sample.txt');
+    const guardPath = path.join(rootDir, 'guard.txt');
+    fs.writeFileSync(samplePath, 'alpha\nbeta\ngamma\n');
+
+    const patch = `*** Begin Patch
+*** Add File: guard.txt
++should not exist
+*** Update File: sample.txt
+@@
+-alpha
++ALPHA
+*** Update File: sample.txt
+@@
+-gamma
++GAMMA
+*** End Patch`;
+
+    const invocation = (
+      tool as unknown as {
+        createInvocation: (
+          params: { patch_text: string },
+          bus: ReturnType<typeof createMockMessageBus>,
+        ) => {
+          getConfirmationDetails: (signal: AbortSignal) => Promise<unknown>;
+          execute: (opts: {
+            abortSignal: AbortSignal;
+          }) => Promise<{ error?: { message: string; type: string } }>;
+        };
+      }
+    ).createInvocation({ patch_text: patch }, createMockMessageBus());
+
+    const signal = new AbortController().signal;
+    expect(await invocation.getConfirmationDetails(signal)).toBe(false);
+    const result = await invocation.execute({ abortSignal: signal });
+    expect(result.error?.type).toBe('edit_preparation_failure');
+    expect(result.error?.message).toMatch(/Conflicting patch operations/);
+    expect(fs.readFileSync(samplePath, 'utf8')).toBe('alpha\nbeta\ngamma\n');
+    expect(fs.existsSync(guardPath)).toBe(false);
+  });
+
+  it('normalizes absolute path aliases on non-standard filesystem backends', () => {
+    const customFs = {
+      readTextFile: vi.fn(),
+      writeTextFile: vi.fn(),
+      deleteFile: vi.fn(),
+      mkdir: vi.fn(),
+      stat: vi.fn(),
+      exists: vi.fn(),
+      getCapabilities: () => ({
+        read: true,
+        write: true,
+        delete: true,
+        mkdir: true,
+        stat: true,
+      }),
+    };
+    const customConfig = {
+      getTargetDir: () => rootDir,
+      getProjectRoot: () => rootDir,
+      getApprovalMode: () => ApprovalMode.YOLO,
+      getFileSystemService: () => customFs,
+      getWorkspaceContext: () => createMockWorkspaceContext(rootDir),
+      getMemoryContextManager: () => null,
+      validatePathAccess: () => null,
+      isPlanMode: () => false,
+    } as unknown as Config;
+    const customTool = new ApplyPatchTool(customConfig, createMockMessageBus());
+
+    const patch = `*** Begin Patch
+*** Update File: /virtual/sample.txt
+@@
+-alpha
++ALPHA
+*** Update File: /virtual/a/../sample.txt
+@@
+-gamma
++GAMMA
+*** End Patch`;
+
+    expect(customTool.validateToolParams({ patch_text: patch })).toMatch(
+      /Conflicting patch operations/,
+    );
+  });
+
+  it('allows a single update hunk whose move destination is an alias of its own source', async () => {
+    fs.mkdirSync(path.join(rootDir, 'a'));
+    const samplePath = path.join(rootDir, 'sample.txt');
+    fs.writeFileSync(samplePath, 'alpha\nbeta\n');
+
+    const patch = `*** Begin Patch
+*** Update File: sample.txt
+*** Move to: a/../sample.txt
+@@
+-alpha
++ALPHA
+*** End Patch`;
+
+    const invocation = tool.build({ patch_text: patch });
+    const result = await invocation.execute({
+      abortSignal: new AbortController().signal,
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(fs.existsSync(samplePath)).toBe(true);
+    expect(fs.readFileSync(samplePath, 'utf8')).toBe('ALPHA\nbeta\n');
+  });
 });
