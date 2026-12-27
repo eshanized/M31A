@@ -1361,10 +1361,15 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       inputs,
     );
 
-    // Build system instruction from the templated prompt string.
-    const systemInstruction = promptConfig.systemPrompt
-      ? await this.buildSystemPrompt(inputs)
-      : undefined;
+    const inheritance = this.definition.promptInheritance ?? 'shared-core';
+
+    // Build system instruction from the prompt config and inheritance mode so
+    // shared-core agents always receive the canonical contract even when they
+    // only supply initialMessages.
+    const systemInstruction =
+      promptConfig.systemPrompt || inheritance === 'shared-core'
+        ? await this.buildSystemPrompt(inputs)
+        : undefined;
 
     try {
       const chat = new M31aChat(
@@ -1766,18 +1771,37 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     // blocker as if it were the primary agent.
     finalPrompt = stripClarificationProtocol(finalPrompt);
 
-    if (
-      inheritance === 'shared-core' &&
-      !finalPrompt.includes('# Core Agent Contract')
-    ) {
-      finalPrompt = `${renderCoreAgentContract(this.context.config.isInteractive(), { role: 'specialist' })}\n\n${finalPrompt}`;
+    let hasClarificationProtocol = false;
+    switch (inheritance) {
+      case 'shared-core': {
+        const coreContract = renderCoreAgentContract(
+          this.context.config.isInteractive(),
+          { role: 'specialist' },
+        );
+        finalPrompt = finalPrompt
+          ? `${coreContract}\n\n${finalPrompt}`
+          : coreContract;
+        hasClarificationProtocol = true;
+        break;
+      }
+      case 'full-primary':
+        break;
+      default: {
+        const exhaustive: never = inheritance;
+        throw new Error(
+          `Unsupported prompt inheritance mode: ${String(exhaustive)}`,
+        );
+      }
     }
 
-    if (!finalPrompt.includes('# Universal Clarification Protocol')) {
-      finalPrompt = `${finalPrompt.trim()}\n\n${renderClarificationProtocol({
+    if (!hasClarificationProtocol) {
+      const clarificationProtocol = renderClarificationProtocol({
         interactive: this.context.config.isInteractive(),
         role: 'specialist',
-      })}`;
+      });
+      finalPrompt = finalPrompt.trim()
+        ? `${finalPrompt.trim()}\n\n${clarificationProtocol}`
+        : clarificationProtocol;
     }
 
     // Continuation after clarification: the parent's answer is authoritative

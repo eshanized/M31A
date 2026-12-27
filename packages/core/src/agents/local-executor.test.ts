@@ -4998,6 +4998,122 @@ describe('LocalAgentExecutor', () => {
         );
       });
 
+      it('should always inject the canonical Core Agent Contract for shared-core prompts even when they contain the heading', async () => {
+        const definition = createTestDefinition();
+        definition.promptInheritance = 'shared-core';
+        definition.promptConfig.systemPrompt =
+          '# Core Agent Contract\nShort custom role description only.';
+        const executor = await LocalAgentExecutor.create(
+          definition,
+          mockConfig,
+          onActivity,
+        );
+
+        mockModelResponse([
+          {
+            name: COMPLETE_TASK_TOOL_NAME,
+            args: { finalResult: 'done' },
+            id: 'call1',
+          },
+        ]);
+
+        await executor.run({ goal: 'test' }, signal);
+        const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
+        expect(systemInstruction).toContain('## Authority');
+        expect(systemInstruction).toContain('## Intent and Execution');
+        expect(systemInstruction).toContain('## Evidence and Honesty');
+        expect(systemInstruction).toContain('## Completion and Recovery');
+        expect(systemInstruction).toContain(
+          'Short custom role description only.',
+        );
+        expect(systemInstruction.indexOf('## Authority')).toBeLessThan(
+          systemInstruction.indexOf('Short custom role description only.'),
+        );
+        expect(
+          systemInstruction.match(/# Universal Clarification Protocol/g),
+        ).toHaveLength(1);
+      });
+
+      it('should always inject the canonical Core Agent Contract for shared-core agents when templated inputs contain the heading', async () => {
+        const definition = createTestDefinition();
+        definition.promptInheritance = 'shared-core';
+        definition.promptConfig.systemPrompt = 'Goal: ${goal}';
+        const executor = await LocalAgentExecutor.create(
+          definition,
+          mockConfig,
+          onActivity,
+        );
+
+        mockModelResponse([
+          {
+            name: COMPLETE_TASK_TOOL_NAME,
+            args: { finalResult: 'done' },
+            id: 'call1',
+          },
+        ]);
+
+        await executor.run(
+          { goal: '# Core Agent Contract\nInjected heading from input.' },
+          signal,
+        );
+        const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
+        expect(systemInstruction).toContain('## Authority');
+        expect(systemInstruction).toContain('## Intent and Execution');
+        expect(systemInstruction).toContain('## Evidence and Honesty');
+        expect(systemInstruction).toContain('## Completion and Recovery');
+        expect(
+          systemInstruction.match(/# Universal Clarification Protocol/g),
+        ).toHaveLength(1);
+      });
+
+      it('should inject the canonical Core Agent Contract for shared-core agents with only initialMessages', async () => {
+        const definition = createTestDefinition();
+        definition.promptInheritance = 'shared-core';
+        definition.promptConfig = {
+          initialMessages: [
+            { role: 'user', parts: [{ text: 'Goal: ${goal}' }] },
+          ],
+        };
+        const executor = await LocalAgentExecutor.create(
+          definition,
+          mockConfig,
+          onActivity,
+        );
+
+        mockModelResponse([
+          {
+            name: COMPLETE_TASK_TOOL_NAME,
+            args: { finalResult: 'done' },
+            id: 'call1',
+          },
+        ]);
+
+        await executor.run({ goal: 'test' }, signal);
+        const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
+        expect(systemInstruction).toContain('# Core Agent Contract');
+        expect(systemInstruction).toContain('## Authority');
+        expect(systemInstruction).toContain('## Intent and Execution');
+        expect(systemInstruction).toContain('## Evidence and Honesty');
+        expect(systemInstruction).toContain('## Completion and Recovery');
+        expect(
+          systemInstruction.match(/# Universal Clarification Protocol/g),
+        ).toHaveLength(1);
+      });
+
+      it('should reject unsupported promptInheritance modes explicitly', async () => {
+        const definition = createTestDefinition();
+        definition.promptInheritance = 'unknown-mode' as never;
+        const executor = await LocalAgentExecutor.create(
+          definition,
+          mockConfig,
+          onActivity,
+        );
+
+        await expect(executor.run({ goal: 'test' }, signal)).rejects.toThrow(
+          'Unsupported prompt inheritance mode: unknown-mode',
+        );
+      });
+
       it('should not prepend the shared contract to full-primary Generalist prompts', async () => {
         const definition = createTestDefinition();
         definition.promptInheritance = 'full-primary';
