@@ -383,6 +383,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
             <TodoTray />
           </Box>
         )}
+        {compact && showSessionStatus && <TodoTray />}
       </Box>
 
       {!compact && showFooter && (

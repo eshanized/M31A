@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useContext } from 'react';
 import { Box } from 'ink';
 import { Notifications } from '../components/Notifications.js';
 import { MainContent } from '../components/MainContent.js';
@@ -13,6 +14,8 @@ import { CopyModeWarning } from '../components/CopyModeWarning.js';
 import { BackgroundTaskDisplay } from '../components/BackgroundTaskDisplay.js';
 import { StreamingState } from '../types.js';
 import { useInputState } from '../contexts/InputContext.js';
+import { SettingsContext } from '../contexts/SettingsContext.js';
+import { TodoTray } from '../components/messages/Todo.js';
 
 export const DefaultAppLayout: React.FC = () => {
   const uiState = useUIState();
@@ -25,6 +28,15 @@ export const DefaultAppLayout: React.FC = () => {
   const sidebarWidth = uiState.sidebarWidth ?? 0;
   const hasSidebar = sidebarWidth > 0;
   const contentWidth = uiState.mainAreaWidth || uiState.terminalWidth;
+
+  // The Sidebar owns the TodoTray whenever it is rendered and session
+  // status is shown (full and compact alike). When it is not — no sidebar,
+  // or `ui.sidebar.showSessionStatus` is off — the layout renders the tray
+  // itself so todos are never silently lost or duplicated.
+  const settings = useContext(SettingsContext);
+  const showSessionStatus =
+    settings?.merged.ui.sidebar.showSessionStatus !== false;
+  const sidebarShowsTodos = hasSidebar && showSessionStatus;
 
   const showBackgroundTasks =
     uiState.isBackgroundTaskVisible &&
@@ -44,6 +56,7 @@ export const DefaultAppLayout: React.FC = () => {
     >
       <Notifications />
       <CopyModeWarning />
+      {!sidebarShowsTodos && <TodoTray />}
 
       {uiState.customDialog ? (
         uiState.customDialog
