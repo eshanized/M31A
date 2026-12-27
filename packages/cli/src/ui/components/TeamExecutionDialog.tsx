@@ -337,6 +337,12 @@ export const TeamExecutionDialog = ({
   );
   const selectedTask = visibleTasks[clampedSelectedIndex];
 
+  useEffect(() => {
+    setSelectedIndex((value) =>
+      Math.min(value, Math.max(0, visibleTasks.length - 1)),
+    );
+  }, [visibleTasks.length]);
+
   const selectedWorkspace = selectedTask?.assignee
     ? liveState?.members.find((m) => m.id === selectedTask.assignee)
         ?.workspacePath
