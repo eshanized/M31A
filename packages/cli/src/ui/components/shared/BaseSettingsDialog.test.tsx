@@ -518,6 +518,24 @@ describe('BaseSettingsDialog', () => {
   });
 
   describe('edit mode', () => {
+    const waitForFrameChange = async (
+      lastFrameRaw: () => string,
+      previousFrame: string,
+    ) => {
+      await waitForUi(() => {
+        expect(lastFrameRaw()).not.toBe(previousFrame);
+      });
+    };
+
+    const waitForEditBuffer = async (
+      lastFrame: () => string,
+      expectedValue: string,
+    ) => {
+      await waitForUi(() => {
+        expect(lastFrame()).toContain(expectedValue);
+      });
+    };
+
     it('should prioritize editValue over rawValue stringification', async () => {
       const objectItem: SettingsDialogItem = {
         key: 'object-setting',
@@ -528,14 +546,17 @@ describe('BaseSettingsDialog', () => {
         rawValue: { foo: 'bar' },
         editValue: '{"foo":"bar"}',
       };
-      const { stdin, unmount } = await renderDialog({
+      const { stdin, lastFrameRaw, unmount } = await renderDialog({
         items: [objectItem],
       });
 
-      // Enter edit mode and immediately commit
+      const beforeEnter = lastFrameRaw();
+      // Enter edit mode and wait for the edit cursor render before committing
       await act(async () => {
         stdin.write(TerminalKeys.ENTER);
       });
+      await waitForFrameChange(lastFrameRaw, beforeEnter);
+
       await act(async () => {
         stdin.write(TerminalKeys.ENTER);
       });
@@ -553,23 +574,23 @@ describe('BaseSettingsDialog', () => {
     it('should commit edit on Enter', async () => {
       const items = createMockItems(4);
       const stringItem = items.find((i) => i.type === 'string')!;
-      const { stdin, lastFrame, waitUntilReady, unmount } = await renderDialog({
-        items: [stringItem],
-      });
+      const { stdin, lastFrame, lastFrameRaw, waitUntilReady, unmount } =
+        await renderDialog({
+          items: [stringItem],
+        });
 
+      const beforeEnter = lastFrameRaw();
       // Enter edit mode
       await act(async () => {
         stdin.write(TerminalKeys.ENTER);
       });
-      await waitUntilReady();
+      await waitForFrameChange(lastFrameRaw, beforeEnter);
 
       // Type some characters and wait for the edit buffer to render
       await act(async () => {
         stdin.write('x');
       });
-      await waitForUi(() => {
-        expect(lastFrame()).toContain('test-valuex');
-      });
+      await waitForEditBuffer(lastFrame, 'test-valuex');
 
       // Commit with Enter
       await act(async () => {
@@ -590,15 +611,17 @@ describe('BaseSettingsDialog', () => {
     it('should commit edit on Escape', async () => {
       const items = createMockItems(4);
       const stringItem = items.find((i) => i.type === 'string')!;
-      const { stdin, waitUntilReady, unmount } = await renderDialog({
-        items: [stringItem],
-      });
+      const { stdin, lastFrameRaw, waitUntilReady, unmount } =
+        await renderDialog({
+          items: [stringItem],
+        });
 
+      const beforeEnter = lastFrameRaw();
       // Enter edit mode
       await act(async () => {
         stdin.write(TerminalKeys.ENTER);
       });
-      await waitUntilReady();
+      await waitForFrameChange(lastFrameRaw, beforeEnter);
 
       // Commit with Escape
       await act(async () => {
@@ -619,15 +642,17 @@ describe('BaseSettingsDialog', () => {
       const items = createMockItems(4);
       const stringItem = items.find((i) => i.type === 'string')!;
       const numberItem = items.find((i) => i.type === 'number')!;
-      const { stdin, waitUntilReady, unmount } = await renderDialog({
-        items: [stringItem, numberItem],
-      });
+      const { stdin, lastFrameRaw, waitUntilReady, unmount } =
+        await renderDialog({
+          items: [stringItem, numberItem],
+        });
 
+      const beforeEnter = lastFrameRaw();
       // Enter edit mode
       await act(async () => {
         stdin.write(TerminalKeys.ENTER);
       });
-      await waitUntilReady();
+      await waitForFrameChange(lastFrameRaw, beforeEnter);
 
       // Press Down to commit and navigate
       await act(async () => {
@@ -645,21 +670,24 @@ describe('BaseSettingsDialog', () => {
       const items = createMockItems(4);
       const stringItem = items.find((i) => i.type === 'string')!;
       const numberItem = items.find((i) => i.type === 'number')!;
-      const { stdin, waitUntilReady, unmount } = await renderDialog({
-        items: [stringItem, numberItem],
-      });
+      const { stdin, lastFrameRaw, waitUntilReady, unmount } =
+        await renderDialog({
+          items: [stringItem, numberItem],
+        });
 
+      const beforeDown = lastFrameRaw();
       // Navigate to second item
       await act(async () => {
         stdin.write(TerminalKeys.DOWN_ARROW);
       });
-      await waitUntilReady();
+      await waitForFrameChange(lastFrameRaw, beforeDown);
 
+      const beforeEnter = lastFrameRaw();
       // Enter edit mode
       await act(async () => {
         stdin.write(TerminalKeys.ENTER);
       });
-      await waitUntilReady();
+      await waitForFrameChange(lastFrameRaw, beforeEnter);
 
       // Press Up to commit and navigate
       await act(async () => {
@@ -676,29 +704,31 @@ describe('BaseSettingsDialog', () => {
     it('should allow number input for number fields', async () => {
       const items = createMockItems(4);
       const numberItem = items.find((i) => i.type === 'number')!;
-      const { stdin, waitUntilReady, unmount } = await renderDialog({
-        items: [numberItem],
-      });
+      const { stdin, lastFrame, lastFrameRaw, waitUntilReady, unmount } =
+        await renderDialog({
+          items: [numberItem],
+        });
 
-      // Enter edit mode
+      const beforeEnter = lastFrameRaw();
+      // Enter edit mode and wait for the edit state to render before typing
       await act(async () => {
         stdin.write(TerminalKeys.ENTER);
       });
-      await waitUntilReady();
+      await waitForFrameChange(lastFrameRaw, beforeEnter);
 
-      // Type numbers one at a time
+      // Type numbers one at a time, waiting for each buffer update to render
       await act(async () => {
         stdin.write('1');
       });
-      await waitUntilReady();
+      await waitForEditBuffer(lastFrame, '421');
       await act(async () => {
         stdin.write('2');
       });
-      await waitUntilReady();
+      await waitForEditBuffer(lastFrame, '4212');
       await act(async () => {
         stdin.write('3');
       });
-      await waitUntilReady();
+      await waitForEditBuffer(lastFrame, '42123');
 
       // Commit
       await act(async () => {
@@ -719,24 +749,24 @@ describe('BaseSettingsDialog', () => {
     it('should support quick number entry for number fields', async () => {
       const items = createMockItems(4);
       const numberItem = items.find((i) => i.type === 'number')!;
-      const { stdin, waitUntilReady, unmount } = await renderDialog({
-        items: [numberItem],
-      });
+      const { stdin, lastFrame, lastFrameRaw, waitUntilReady, unmount } =
+        await renderDialog({
+          items: [numberItem],
+        });
 
+      const beforeEntry = lastFrameRaw();
       // Type a number directly (without Enter first)
       await act(async () => {
         stdin.write('5');
       });
-      await waitUntilReady();
+      await waitForFrameChange(lastFrameRaw, beforeEntry);
+      await waitForEditBuffer(lastFrame, '5');
 
-      // Should start editing with that number
-      await waitForUi(async () => {
-        // Commit to verify
-        await act(async () => {
-          stdin.write(TerminalKeys.ENTER);
-        });
-        await waitUntilReady();
+      // Commit to verify
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
       });
+      await waitUntilReady();
 
       await waitForUi(() => {
         expect(mockOnEditCommit).toHaveBeenCalledWith(
@@ -751,27 +781,29 @@ describe('BaseSettingsDialog', () => {
     it('should allow j and k characters to be typed in string edit fields without triggering navigation', async () => {
       const items = createMockItems(4);
       const stringItem = items.find((i) => i.type === 'string')!;
-      const { stdin, waitUntilReady, unmount } = await renderDialog({
-        items: [stringItem],
-      });
+      const { stdin, lastFrame, lastFrameRaw, waitUntilReady, unmount } =
+        await renderDialog({
+          items: [stringItem],
+        });
 
+      const beforeEnter = lastFrameRaw();
       // Enter edit mode
       await act(async () => {
         stdin.write(TerminalKeys.ENTER);
       });
-      await waitUntilReady();
+      await waitForFrameChange(lastFrameRaw, beforeEnter);
 
       // Type 'j' - should appear in field, NOT trigger navigation
       await act(async () => {
         stdin.write('j');
       });
-      await waitUntilReady();
+      await waitForEditBuffer(lastFrame, 'test-valuej');
 
       // Type 'k' - should appear in field, NOT trigger navigation
       await act(async () => {
         stdin.write('k');
       });
-      await waitUntilReady();
+      await waitForEditBuffer(lastFrame, 'test-valuejk');
 
       // Commit with Enter
       await act(async () => {
