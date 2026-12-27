@@ -28,7 +28,12 @@ import {
   type AgentInputs,
 } from '../types.js';
 import { TeamService } from './service.js';
-import type { MissionLogKind, TeamRunHandler } from './types.js';
+import type {
+  MissionLogKind,
+  TeamEvent,
+  TeamRunHandler,
+  TeamState,
+} from './types.js';
 import { inspectSemanticTaskOwnership } from './semanticCoordination.js';
 
 const MISSION_LOG_KINDS: readonly MissionLogKind[] = [
@@ -143,6 +148,20 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
   static readonly Name = TEAM_TOOL_NAME;
 
   private readonly services = new Map<string, TeamService>();
+
+  /** Read-only snapshot for a team already registered in this tool instance. */
+  getTeamState(teamName = 'default'): TeamState | undefined {
+    return this.services.get(teamName)?.exportState();
+  }
+
+  /** Subscribe to live service events without mutating team state. */
+  subscribeTeam(
+    teamName: string,
+    listener: (event: TeamEvent) => void,
+  ): (() => void) | undefined {
+    return this.services.get(teamName)?.subscribe(listener);
+  }
+
   private readonly taskMutationQueues = new WeakMap<
     TeamService,
     Promise<void>

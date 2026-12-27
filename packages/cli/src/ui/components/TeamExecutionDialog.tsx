@@ -1,0 +1,480 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Box, Text, useStdout } from 'ink';
+import type { TeamEvent, TeamState, TeamTask } from '@m31a/core';
+import { useKeypress } from '../hooks/useKeypress.js';
+import { theme } from '../semantic-colors.js';
+
+export interface TeamExecutionDialogProps {
+  teamState?: TeamState;
+  subscribe?: (
+    listener: (event: TeamEvent) => void,
+  ) => (() => void) | undefined;
+  onClose: () => void;
+  /** Cancels a run through the existing agent_team tool path. */
+  onCancelRun?: (runId: string) => void | Promise<void>;
+}
+
+type TaskFilter = 'all' | 'active' | 'blocked' | 'completed';
+const FILTERS: readonly TaskFilter[] = [
+  'all',
+  'active',
+  'blocked',
+  'completed',
+];
+
+function teamEventLabel(event: TeamEvent): string {
+  switch (event.type) {
+    case 'member_spawned':
+      return `member spawned ${event.member.id}`;
+    case 'member_shutdown':
+      return `member stopped ${event.agentId}`;
+    case 'task_created':
+      return `task created ${event.task.id} ${event.task.title}`;
+    case 'task_updated':
+      return `task updated ${event.task.id} ${event.task.status}`;
+    case 'message_sent':
+      return `message ${event.message.from} -> ${event.message.to}: ${event.message.subject}`;
+    case 'mission_log':
+      return `report ${event.entry.agentId}: ${event.entry.summary}`;
+    case 'run_queued':
+      return `run queued ${event.run.id} ${event.run.agentId}`;
+    case 'run_started':
+      return `run started ${event.run.id} ${event.run.agentId}`;
+    case 'run_completed':
+      return `run completed ${event.run.id}`;
+    case 'run_failed':
+      return `run failed ${event.run.id}: ${event.run.error ?? 'unknown error'}`;
+    case 'run_cancelled':
+      return `run cancelled ${event.run.id}: ${event.run.error ?? ''}`;
+    default: {
+      const exhaustive: never = event;
+      return exhaustive;
+    }
+  }
+}
+
+function teamEventTimestamp(event: TeamEvent): string {
+  switch (event.type) {
+    case 'task_created':
+      return event.task.createdAt;
+    case 'task_updated':
+      return event.task.updatedAt;
+    case 'message_sent':
+      return event.message.sentAt;
+    case 'mission_log':
+      return event.entry.ts;
+    case 'run_queued':
+      return event.run.createdAt;
+    case 'run_started':
+      return event.run.startedAt ?? event.run.createdAt;
+    case 'run_completed':
+    case 'run_failed':
+    case 'run_cancelled':
+      return event.run.endedAt ?? event.run.startedAt ?? event.run.createdAt;
+    default:
+      return '';
+  }
+}
+
+export interface TeamTimelineEntry {
+  ts: string;
+  label: string;
+}
+
+/**
+ * Builds a consistently ordered timeline from persisted state plus any live
+ * events. Live events already applied to the persisted state are de-duplicated
+ * by timestamp+label; ordering is by timestamp with stable insertion order as
+ * the tie-breaker, so out-of-order event delivery still renders chronologically.
+ */
+export function buildTeamTimeline(
+  state: TeamState | undefined,
+  events: TeamEvent[] = [],
+): TeamTimelineEntry[] {
+  if (!state) return [];
+  const entries: TeamTimelineEntry[] = [];
+  const seen = new Set<string>();
+  const push = (ts: string, label: string) => {
+    const key = `${ts} ${label}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    entries.push({ ts, label });
+  };
+
+  for (const task of state.tasks) {
+    push(task.createdAt, `task created ${task.id} ${task.title}`);
+  }
+  for (const message of state.mailbox) {
+    push(
+      message.sentAt,
+      `message ${message.from} -> ${message.to}: ${message.subject}`,
+    );
+  }
+  for (const log of state.missionLog) {
+    push(
+      log.ts,
+      `report ${log.agentId}: ${log.summary}${log.evidence?.length ? ` [${log.evidence.length} evidence item(s)]` : ''}`,
+    );
+  }
+  for (const run of state.runs) {
+    if (run.createdAt)
+      push(run.createdAt, `run queued ${run.id} ${run.agentId}`);
+    if (run.startedAt) push(run.startedAt, `run started ${run.id}`);
+    if (run.endedAt) {
+      push(
+        run.endedAt,
+        `run ${run.status} ${run.id}${run.error ? `: ${run.error}` : ''}`,
+      );
+    }
+  }
+  for (const event of events) {
+    push(teamEventTimestamp(event), teamEventLabel(event));
+  }
+  return entries.sort((a, b) => a.ts.localeCompare(b.ts));
+}
+
+/** Applies a live TeamEvent to a snapshot without mutating the input. */
+export function applyTeamEvent(state: TeamState, event: TeamEvent): TeamState {
+  switch (event.type) {
+    case 'member_spawned':
+      return {
+        ...state,
+        members: state.members.some((m) => m.id === event.member.id)
+          ? state.members.map((m) =>
+              m.id === event.member.id ? event.member : m,
+            )
+          : [...state.members, event.member],
+      };
+    case 'member_shutdown':
+      return {
+        ...state,
+        members: state.members.map((m) =>
+          m.id === event.agentId ? { ...m, status: 'stopped' as const } : m,
+        ),
+      };
+    case 'task_created':
+    case 'task_updated':
+      return {
+        ...state,
+        tasks: state.tasks.some((t) => t.id === event.task.id)
+          ? state.tasks.map((t) => (t.id === event.task.id ? event.task : t))
+          : [...state.tasks, event.task],
+      };
+    case 'message_sent':
+      return state.mailbox.some((m) => m.id === event.message.id)
+        ? state
+        : { ...state, mailbox: [...state.mailbox, event.message] };
+    case 'mission_log':
+      return state.missionLog.some((l) => l.id === event.entry.id)
+        ? state
+        : { ...state, missionLog: [...state.missionLog, event.entry] };
+    case 'run_queued':
+    case 'run_started':
+    case 'run_completed':
+    case 'run_failed':
+    case 'run_cancelled':
+      return {
+        ...state,
+        runs: state.runs.some((r) => r.id === event.run.id)
+          ? state.runs.map((r) => (r.id === event.run.id ? event.run : r))
+          : [...state.runs, event.run],
+      };
+    default: {
+      const exhaustive: never = event;
+      return exhaustive;
+    }
+  }
+}
+
+function unresolvedDependencies(
+  state: TeamState,
+  task: TeamTask,
+): Array<{ id: string; reason: string }> {
+  return task.dependsOn.flatMap((id) => {
+    const dep = state.tasks.find((candidate) => candidate.id === id);
+    if (!dep) return [{ id, reason: 'missing' }];
+    if (dep.status !== 'completed') return [{ id, reason: dep.status }];
+    return [];
+  });
+}
+
+function matchesFilter(task: TeamTask, filter: TaskFilter): boolean {
+  switch (filter) {
+    case 'active':
+      return task.status === 'in_progress';
+    case 'blocked':
+      return task.status === 'blocked';
+    case 'completed':
+      return task.status === 'completed';
+    default:
+      return true;
+  }
+}
+
+export const TeamExecutionDialog = ({
+  teamState,
+  subscribe,
+  onClose,
+  onCancelRun,
+}: TeamExecutionDialogProps) => {
+  const { stdout } = useStdout();
+  const columns = stdout?.columns ?? 80;
+  const narrow = columns < 80;
+
+  const [liveState, setLiveState] = useState<TeamState | undefined>(teamState);
+  const [liveEvents, setLiveEvents] = useState<TeamEvent[]>([]);
+  const [showTimeline, setShowTimeline] = useState(false);
+  const [filterIndex, setFilterIndex] = useState(0);
+  const [collapseCompleted, setCollapseCompleted] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [notice, setNotice] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    setLiveState(teamState);
+  }, [teamState]);
+
+  useEffect(
+    () =>
+      subscribe?.((event) => {
+        setLiveEvents((current) => [...current.slice(-199), event]);
+        setLiveState((current) =>
+          current ? applyTeamEvent(current, event) : current,
+        );
+      }),
+    [subscribe],
+  );
+
+  const filter = FILTERS[filterIndex] ?? 'all';
+
+  const visibleTasks = useMemo(() => {
+    if (!liveState) return [];
+    return liveState.tasks.filter(
+      (task) =>
+        matchesFilter(task, filter) &&
+        !(
+          collapseCompleted &&
+          task.status === 'completed' &&
+          filter !== 'completed'
+        ),
+    );
+  }, [liveState, filter, collapseCompleted]);
+
+  const selectedTask =
+    visibleTasks[Math.min(selectedIndex, Math.max(0, visibleTasks.length - 1))];
+
+  useKeypress(
+    (key) => {
+      if (key.name === 'escape' || (key.ctrl && key.name === 'c')) {
+        onClose();
+        return;
+      }
+      if (key.name === 't') {
+        setShowTimeline((value) => !value);
+      } else if (key.name === 'f') {
+        setFilterIndex((value) => (value + 1) % FILTERS.length);
+        setSelectedIndex(0);
+      } else if (key.name === 'c') {
+        setCollapseCompleted((value) => !value);
+      } else if (key.name === 'down' || key.name === 'j') {
+        setSelectedIndex((value) =>
+          Math.min(value + 1, Math.max(0, visibleTasks.length - 1)),
+        );
+      } else if (key.name === 'up' || key.name === 'k') {
+        setSelectedIndex((value) => Math.max(0, value - 1));
+      } else if (key.name === 'x' && onCancelRun && selectedTask && liveState) {
+        const activeRun = liveState.runs.find(
+          (run) =>
+            run.taskId === selectedTask.id &&
+            (run.status === 'queued' || run.status === 'running'),
+        );
+        if (activeRun) {
+          setNotice(`Cancelling run ${activeRun.id} via agent_team…`);
+          void Promise.resolve(onCancelRun(activeRun.id)).catch(() => {
+            setNotice(`Failed to cancel run ${activeRun.id}.`);
+          });
+        } else {
+          setNotice('No queued or running run for the selected task.');
+        }
+      }
+    },
+    { isActive: true, priority: true },
+  );
+
+  const timeline = useMemo(
+    () => buildTeamTimeline(liveState, liveEvents),
+    [liveState, liveEvents],
+  );
+
+  if (!liveState) {
+    return (
+      <Box flexDirection="column">
+        <Text bold color={theme.text.primary}>
+          Agent Team Execution Graph
+        </Text>
+        <Text>
+          No durable team state is loaded. Teams appear after agent_team is
+          used.
+        </Text>
+        <Text dimColor>Press Escape to close.</Text>
+      </Box>
+    );
+  }
+
+  const memberById = new Map(liveState.members.map((m) => [m.id, m]));
+  const taskRuns = selectedTask
+    ? liveState.runs.filter((run) => run.taskId === selectedTask.id)
+    : [];
+  const taskLogs = selectedTask
+    ? liveState.missionLog.filter((log) => log.taskId === selectedTask.id)
+    : [];
+  const blocked = selectedTask
+    ? unresolvedDependencies(liveState, selectedTask)
+    : [];
+
+  const taskList = (
+    <Box flexDirection="column">
+      <Text bold>Members</Text>
+      {liveState.members.map((member) => (
+        <Text key={member.id}>
+          • {member.id} [{member.status}]
+          {member.workspacePath ? ` @ ${member.workspacePath}` : ''}
+        </Text>
+      ))}
+      <Box marginTop={1}>
+        <Text bold>
+          Tasks / Dependencies ({visibleTasks.length}/{liveState.tasks.length}{' '}
+          shown, filter: {filter}
+          {collapseCompleted ? ', completed collapsed' : ''})
+        </Text>
+      </Box>
+      {visibleTasks.map((task, index) => {
+        const unresolved = unresolvedDependencies(liveState, task);
+        const marker = index === selectedIndex ? '▸' : '•';
+        return (
+          <Text key={task.id}>
+            {marker} {task.id} [{task.status}] {task.title}
+            {task.assignee ? ` -> ${task.assignee}` : ''}
+            {unresolved.length
+              ? ` | blocked by: ${unresolved.map((d) => `${d.id} (${d.reason})`).join(', ')}`
+              : ''}
+            {task.ownedPaths?.length
+              ? ` | owns: ${task.ownedPaths.join(', ')}`
+              : ''}
+          </Text>
+        );
+      })}
+      {!visibleTasks.length && <Text dimColor>No tasks match.</Text>}
+    </Box>
+  );
+
+  const detailPane = selectedTask ? (
+    <Box flexDirection="column">
+      <Text bold>Task details — {selectedTask.id}</Text>
+      <Text>{selectedTask.description}</Text>
+      <Text>
+        Status: {selectedTask.status}
+        {selectedTask.assignee
+          ? ` · assignee: ${selectedTask.assignee}`
+          : ' · unassigned'}
+      </Text>
+      {selectedTask.assignee &&
+        memberById.get(selectedTask.assignee)?.workspacePath && (
+          <Text>
+            Worktree: {memberById.get(selectedTask.assignee)?.workspacePath}
+          </Text>
+        )}
+      <Text>
+        Dependencies:{' '}
+        {selectedTask.dependsOn.length
+          ? selectedTask.dependsOn.join(', ')
+          : ' none'}
+      </Text>
+      {blocked.length > 0 && (
+        <Text color={theme.status.error}>
+          Blocked by: {blocked.map((d) => `${d.id} (${d.reason})`).join(', ')}
+        </Text>
+      )}
+      <Text>
+        Owned paths:{' '}
+        {selectedTask.ownedPaths?.length
+          ? selectedTask.ownedPaths.join(', ')
+          : 'none declared — semantic independence for parallel work is unverified'}
+      </Text>
+      {selectedTask.summary && (
+        <Text>Agent report (unverified): {selectedTask.summary}</Text>
+      )}
+      <Box marginTop={1}>
+        <Text bold>Runs for this task</Text>
+      </Box>
+      {taskRuns.map((run) => (
+        <Text key={run.id}>
+          • {run.id} [{run.status}] {run.agentId}
+          {run.result ? ` | result: ${run.result}` : ''}
+          {run.error ? ` | error: ${run.error}` : ''}
+        </Text>
+      ))}
+      {!taskRuns.length && <Text dimColor>None</Text>}
+      <Box marginTop={1}>
+        <Text bold>Agent reports (unverified)</Text>
+      </Box>
+      {taskLogs.map((log) => (
+        <Text key={log.id}>
+          • [{log.kind}] {log.agentId}: {log.summary}
+          {log.evidence?.length
+            ? ` [evidence: ${log.evidence.join('; ')}]`
+            : ''}
+          {log.nextAction ? ` → next: ${log.nextAction}` : ''}
+        </Text>
+      ))}
+      {!taskLogs.length && <Text dimColor>None</Text>}
+    </Box>
+  ) : (
+    <Text dimColor>Select a task to inspect it.</Text>
+  );
+
+  const runsPane = (
+    <Box flexDirection="column">
+      <Text bold>All runs</Text>
+      {liveState.runs.map((run) => (
+        <Text key={run.id}>
+          • {run.id} [{run.status}] {run.agentId}
+          {run.taskId ? ` task=${run.taskId}` : ''}
+          {run.error ? ` | ${run.error}` : ''}
+        </Text>
+      ))}
+      {!liveState.runs.length && <Text dimColor>None</Text>}
+    </Box>
+  );
+
+  return (
+    <Box flexDirection="column" paddingX={1}>
+      <Text bold color={theme.text.primary}>
+        Agent Team Execution Graph — {liveState.teamName}
+      </Text>
+      <Text dimColor>
+        ↑/↓ select · f filter · c collapse completed · t timeline · x cancel
+        selected run · Escape close
+      </Text>
+      {notice && <Text>{notice}</Text>}
+      <Box flexDirection={narrow ? 'column' : 'row'} marginTop={1}>
+        <Box flexDirection="column" width={narrow ? undefined : '55%'}>
+          {taskList}
+          <Box marginTop={1}>{runsPane}</Box>
+        </Box>
+        <Box flexDirection="column" width={narrow ? undefined : '45%'}>
+          {detailPane}
+        </Box>
+      </Box>
+      {showTimeline && (
+        <Box flexDirection="column" marginTop={1}>
+          <Text bold>Timeline</Text>
+          {timeline.slice(-30).map((entry, index) => (
+            <Text key={`${entry.ts}-${index}`}>
+              {entry.ts} {entry.label}
+            </Text>
+          ))}
+        </Box>
+      )}
+    </Box>
+  );
+};

@@ -174,6 +174,7 @@ export class TeamService {
   private readonly statePath: string | undefined;
   private readonly runHandler: TeamRunHandler | undefined;
   private readonly onEvent: ((event: TeamEvent) => void) | undefined;
+  private readonly subscribers = new Set<(event: TeamEvent) => void>();
   private readonly now: () => Date;
 
   private readonly members = new Map<string, TeamMember>();
@@ -852,6 +853,11 @@ export class TeamService {
 
   // -- Observability -------------------------------------------------------
 
+  subscribe(listener: (event: TeamEvent) => void): () => void {
+    this.subscribers.add(listener);
+    return () => this.subscribers.delete(listener);
+  }
+
   getSnapshot(): TeamSnapshot {
     const taskCounts: Record<TeamTaskStatus, number> = {
       pending: 0,
@@ -1102,13 +1108,19 @@ export class TeamService {
   }
 
   private emit(event: TeamEvent): void {
-    if (!this.onEvent) {
-      return;
+    if (this.onEvent) {
+      try {
+        this.onEvent(event);
+      } catch {
+        // Observability callbacks must never break team state transitions.
+      }
     }
-    try {
-      this.onEvent(event);
-    } catch {
-      // Observability callbacks must never break team state transitions.
+    for (const listener of [...this.subscribers]) {
+      try {
+        listener(event);
+      } catch {
+        // UI observers must never break team state transitions.
+      }
     }
   }
 
