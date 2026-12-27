@@ -22,6 +22,18 @@ const createTodoHistoryItem = (todos: Todo[]): HistoryItem =>
     ],
   }) as unknown as HistoryItem;
 
+const createToolGroup = (resultDisplays: unknown[]): HistoryItem =>
+  ({
+    type: 'tool_group',
+    id: 'group',
+    tools: resultDisplays.map((resultDisplay, index) => ({
+      name: 'write_todos',
+      callId: `tool-${index}`,
+      status: CoreToolCallStatus.Success,
+      resultDisplay,
+    })),
+  }) as unknown as HistoryItem;
+
 describe.each([true, false])(
   '<TodoTray /> (showFullTodos: %s)',
   async (showFullTodos: boolean) => {
@@ -148,3 +160,84 @@ describe.each([true, false])(
     });
   },
 );
+
+describe('<TodoTray /> latest-update selection', () => {
+  const renderTray = async (history: HistoryItem[]) => {
+    const result = await render(
+      <UIStateContext.Provider
+        value={{ history, showFullTodos: true } as UIState}
+      >
+        <TodoTray />
+      </UIStateContext.Provider>,
+    );
+    return result;
+  };
+
+  it('selects the latest todo-producing tool within a single tool group', async () => {
+    const { lastFrame, unmount } = await renderTray([
+      createToolGroup([
+        { todos: [{ description: 'OlderInGroup', status: 'pending' }] },
+        {
+          todos: [
+            { description: 'NewerInGroup', status: 'in_progress' },
+            { description: 'BlockedInGroup', status: 'blocked' },
+          ],
+        },
+      ]),
+    ]);
+    const frame = lastFrame();
+    expect(frame).toContain('NewerInGroup');
+    expect(frame).toContain('BlockedInGroup');
+    expect(frame).not.toContain('OlderInGroup');
+    unmount();
+  });
+
+  it('lets an explicitly cleared list supersede an older populated list in the same group', async () => {
+    const { lastFrame, unmount } = await renderTray([
+      createToolGroup([
+        { todos: [{ description: 'ClearedTask', status: 'pending' }] },
+        { todos: [] },
+      ]),
+    ]);
+    expect(lastFrame({ allowEmpty: true })).not.toContain('ClearedTask');
+    unmount();
+  });
+
+  it('does not mistake unrelated later tool results for todo updates', async () => {
+    const { lastFrame, unmount } = await renderTray([
+      createToolGroup([
+        { todos: [{ description: 'SurvivingTask', status: 'in_progress' }] },
+        'plain string output',
+        { fileDiff: 'diff', fileName: 'a.ts' },
+      ]),
+    ]);
+    expect(lastFrame()).toContain('SurvivingTask');
+    unmount();
+  });
+
+  it.each([
+    ['null resultDisplay', null],
+    ['undefined resultDisplay', undefined],
+    ['string resultDisplay', 'not-an-object'],
+    ['non-array todos', { todos: 'not-an-array' }],
+    [
+      'todo item missing status',
+      { todos: [{ description: 'BadTask', status: 'bogus' }] },
+    ],
+    ['null todo item', { todos: [null] }],
+  ])(
+    'skips malformed later result (%s) and keeps the last valid list',
+    async (_label, malformed) => {
+      const { lastFrame, unmount } = await renderTray([
+        createTodoHistoryItem([
+          { description: 'ValidTask', status: 'in_progress' },
+        ]),
+        createToolGroup([malformed]),
+      ]);
+      const frame = lastFrame();
+      expect(frame).toContain('ValidTask');
+      expect(frame).not.toContain('BadTask');
+      unmount();
+    },
+  );
+});
