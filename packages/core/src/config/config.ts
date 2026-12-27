@@ -45,6 +45,10 @@ import { ListMcpResourcesTool } from '../tools/list-mcp-resources.js';
 import { GrepTool } from '../tools/grep.js';
 import { RipGrepTool, resolveRipgrepPath } from '../tools/ripGrep.js';
 import { GlobTool } from '../tools/glob.js';
+import {
+  canExecuteCliSearchOnBackend,
+  getCapabilityCheckDirectories,
+} from '../tools/tool-capabilities.js';
 import { ActivateSkillTool } from '../tools/activate-skill.js';
 import { EditTool } from '../tools/edit.js';
 import { ApplyPatchTool } from '../tools/apply-patch.js';
@@ -4018,7 +4022,14 @@ export class Config implements McpContext, AgentLoopContext {
       registry.registerTool(new ReadFileTool(this, this.messageBus)),
     );
 
-    if (this.getUseRipgrep()) {
+    const capabilityDirs = getCapabilityCheckDirectories(this);
+    const canExecCliSearch =
+      capabilityDirs.length === 0 ||
+      capabilityDirs.every((dir) =>
+        canExecuteCliSearchOnBackend(this, this.fileSystemService, dir),
+      );
+
+    if (this.getUseRipgrep() && canExecCliSearch) {
       let useRipgrep = false;
       let errorString: undefined | string = undefined;
       try {

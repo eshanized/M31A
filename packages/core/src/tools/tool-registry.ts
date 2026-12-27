@@ -41,6 +41,7 @@ import {
   READ_MCP_RESOURCE_TOOL_NAME,
   LIST_MCP_RESOURCES_TOOL_NAME,
 } from './tool-names.js';
+import { isToolSupportedByFileSystemBackend } from './tool-capabilities.js';
 
 type ToolParams = Record<string, unknown>;
 
@@ -648,6 +649,15 @@ export class ToolRegistry {
     }
 
     const normalizedClassName = tool.constructor.name.replace(/^_+/, '');
+    if (
+      !isToolSupportedByFileSystemBackend(
+        this.config,
+        tool.name,
+        normalizedClassName,
+      )
+    ) {
+      return false;
+    }
     const possibleNames = [tool.name, normalizedClassName];
     if (tool instanceof DiscoveredMCPTool) {
       // Check both the unqualified and qualified name for MCP tools.

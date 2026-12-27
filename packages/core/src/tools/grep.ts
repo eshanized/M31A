@@ -11,9 +11,11 @@ import {
 import {
   createUnsupportedCapabilityError,
   getFileSystemCapabilities,
+  isUnsupportedCapabilityError,
   StandardFileSystemService,
   type FileSystemService,
 } from '../services/fileSystemService.js';
+import { canExecuteCliSearchOnBackend } from './tool-capabilities.js';
 import {
   BaseDeclarativeTool,
   BaseToolInvocation,
@@ -335,7 +337,9 @@ class GrepToolInvocation extends BaseToolInvocation<
         returnDisplay: `Error: ${errorMessage}`,
         error: {
           message: errorMessage,
-          type: ToolErrorType.GREP_EXECUTION_ERROR,
+          type: isUnsupportedCapabilityError(error)
+            ? ToolErrorType.UNSUPPORTED_BACKEND_CAPABILITY
+            : ToolErrorType.GREP_EXECUTION_ERROR,
         },
       };
     }
@@ -483,8 +487,11 @@ class GrepToolInvocation extends BaseToolInvocation<
     let strategyUsed = 'none';
     const fsService = this.config.getFileSystemService();
     const caps = getFileSystemCapabilities(fsService, absolutePath);
-    const canExecCliSearch =
-      caps.execute || Boolean(this.config.sandboxManager);
+    const canExecCliSearch = canExecuteCliSearchOnBackend(
+      this.config,
+      fsService,
+      absolutePath,
+    );
 
     try {
       let excludeRegex: RegExp | null = null;

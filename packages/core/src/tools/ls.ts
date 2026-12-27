@@ -193,7 +193,7 @@ class LSToolInvocation extends BaseToolInvocation<LSToolParams, ToolResult> {
         return this.errorResult(
           err.message,
           'Filesystem backend does not support directory metadata.',
-          ToolErrorType.LS_EXECUTION_ERROR,
+          ToolErrorType.UNSUPPORTED_BACKEND_CAPABILITY,
         );
       }
       if (!caps.readdir || typeof fsService.readDir !== 'function') {
@@ -204,7 +204,7 @@ class LSToolInvocation extends BaseToolInvocation<LSToolParams, ToolResult> {
         return this.errorResult(
           err.message,
           'Filesystem backend does not support directory listing.',
-          ToolErrorType.LS_EXECUTION_ERROR,
+          ToolErrorType.UNSUPPORTED_BACKEND_CAPABILITY,
         );
       }
 

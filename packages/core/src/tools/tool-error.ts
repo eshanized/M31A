@@ -29,6 +29,7 @@ export enum ToolErrorType {
   PATH_NOT_IN_WORKSPACE = 'path_not_in_workspace',
   SEARCH_PATH_NOT_FOUND = 'search_path_not_found',
   SEARCH_PATH_NOT_A_DIRECTORY = 'search_path_not_a_directory',
+  UNSUPPORTED_BACKEND_CAPABILITY = 'unsupported_backend_capability',
 
   // Edit-specific Errors
   EDIT_PREPARATION_FAILURE = 'edit_preparation_failure',

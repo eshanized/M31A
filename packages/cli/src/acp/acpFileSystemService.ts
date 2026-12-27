@@ -1,7 +1,11 @@
 import {
+  ACP_TERMINAL_GLOB_SCRIPT,
+  DEFAULT_MAX_SANDBOX_GLOB_OUTPUT_BYTES,
+  buildSandboxGlobPayload,
   createUnsupportedCapabilityError,
   getFileSystemCapabilities,
   isWithinRoot,
+  parseSandboxGlobOutput,
   sliceTextContent,
   type FileSystemGlobEntry,
   type FileSystemGlobOptions,
@@ -15,6 +19,36 @@ import type * as acp from '@agentclientprotocol/sdk';
 import os from 'node:os';
 import path from 'node:path';
 
+export interface AcpTerminalDiscoveryAuthorizationRequest {
+  command: string;
+  args: string[];
+  cwd: string;
+  patterns: string[];
+}
+
+export interface AcpFileSystemServiceOptions {
+  /**
+   * Whether the connected ACP client advertised `clientCapabilities.terminal`.
+   */
+  terminal?: boolean;
+  /**
+   * Explicit authorization callback invoked before executing a read-only
+   * discovery command through the client terminal.
+   */
+  authorizeTerminalDiscovery?: (
+    request: AcpTerminalDiscoveryAuthorizationRequest,
+  ) => Promise<boolean>;
+  /**
+   * Node.js executable name/path to invoke on the ACP client terminal.
+   * Defaults to `'node'`.
+   */
+  terminalNodeCommand?: string;
+  /**
+   * Maximum byte size requested for terminal discovery output.
+   */
+  terminalOutputByteLimit?: number;
+}
+
 /**
  * ACP client-based implementation of FileSystemService
  */
@@ -27,7 +61,17 @@ export class AcpFileSystemService implements FileSystemService {
     private readonly capabilities: acp.FileSystemCapabilities,
     private readonly fallback: FileSystemService,
     private readonly root: string,
+    private readonly options: AcpFileSystemServiceOptions = {},
   ) {}
+
+  private hasTerminalDiscovery(): boolean {
+    return Boolean(
+      this.capabilities.readTextFile &&
+      this.options.terminal &&
+      typeof this.options.authorizeTerminalDiscovery === 'function' &&
+      typeof this.connection.createTerminal === 'function',
+    );
+  }
 
   private shouldUseFallback(filePath: string): boolean {
     // Files inside the global CLI directory must always use the native file system,
@@ -71,7 +115,7 @@ export class AcpFileSystemService implements FileSystemService {
       stat: false,
       readdir: false,
       mkdir: false,
-      glob: false,
+      glob: this.hasTerminalDiscovery(),
       delete: false,
       realpath: false,
       write: Boolean(this.capabilities.writeTextFile),
@@ -201,11 +245,111 @@ export class AcpFileSystemService implements FileSystemService {
         'ACP fallback filesystem backend',
       );
     }
-    throw createUnsupportedCapabilityError(
-      'glob',
-      options.cwd,
-      'ACP filesystem backend',
+
+    if (!this.hasTerminalDiscovery()) {
+      throw createUnsupportedCapabilityError(
+        'glob',
+        options.cwd,
+        'ACP filesystem backend',
+      );
+    }
+
+    if (options.signal?.aborted) {
+      const abortErr = new Error('Glob search aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+
+    const patternList = Array.isArray(patterns) ? patterns : [patterns];
+    const nodeCmd = this.options.terminalNodeCommand ?? 'node';
+    const payload = buildSandboxGlobPayload(patternList, options, [this.root]);
+    const payloadBase64 = Buffer.from(JSON.stringify(payload), 'utf8').toString(
+      'base64',
     );
+    const args = ['-e', ACP_TERMINAL_GLOB_SCRIPT, payloadBase64];
+
+    const authorized = await this.options.authorizeTerminalDiscovery!({
+      command: nodeCmd,
+      args,
+      cwd: options.cwd,
+      patterns: patternList,
+    });
+    if (!authorized) {
+      const err = new Error(
+        `ACP terminal file discovery was denied for '${options.cwd}'.`,
+      ) as NodeJS.ErrnoException;
+      err.code = 'EACCES';
+      throw err;
+    }
+
+    if (options.signal?.aborted) {
+      const abortErr = new Error('Glob search aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+
+    const terminal = await this.connection.createTerminal({
+      sessionId: this.sessionId,
+      command: nodeCmd,
+      args,
+      cwd: options.cwd,
+      outputByteLimit:
+        this.options.terminalOutputByteLimit ??
+        DEFAULT_MAX_SANDBOX_GLOB_OUTPUT_BYTES,
+    });
+
+    let aborted = false;
+    let rejectAbort: ((err: Error) => void) | undefined;
+    const abortPromise = new Promise<never>((_resolve, reject) => {
+      rejectAbort = reject;
+    });
+    const makeAbortError = () => {
+      const abortErr = new Error('Glob search aborted');
+      abortErr.name = 'AbortError';
+      return abortErr;
+    };
+    const onAbort = () => {
+      aborted = true;
+      void terminal.kill().catch(() => {});
+      rejectAbort?.(makeAbortError());
+    };
+
+    try {
+      if (options.signal) {
+        if (options.signal.aborted) {
+          onAbort();
+          throw makeAbortError();
+        }
+        options.signal.addEventListener('abort', onAbort, { once: true });
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      const exitStatus: acp.WaitForTerminalExitResponse = options.signal
+        ? await Promise.race([terminal.waitForExit(), abortPromise])
+        : await terminal.waitForExit();
+      if (aborted || options.signal?.aborted) {
+        throw makeAbortError();
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      const outputResult: acp.TerminalOutputResponse =
+        await terminal.currentOutput();
+      if (exitStatus.exitCode !== 0) {
+        throw new Error(
+          `ACP terminal glob discovery failed for '${options.cwd}' (exit code ${exitStatus.exitCode ?? 'unknown'}): ${outputResult.output.trim()}`,
+        );
+      }
+      if (outputResult.truncated) {
+        throw new Error(
+          `ACP terminal glob discovery output was truncated for '${options.cwd}'. Refine the pattern or dir_path.`,
+        );
+      }
+
+      return parseSandboxGlobOutput(outputResult.output).entries;
+    } finally {
+      options.signal?.removeEventListener('abort', onAbort);
+      await terminal.release().catch(() => {});
+    }
   }
 
   async deleteFile(filePath: string): Promise<void> {

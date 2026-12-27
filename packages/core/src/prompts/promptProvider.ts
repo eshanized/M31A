@@ -21,6 +21,7 @@ import {
   WEB_FETCH_TOOL_NAME,
   AGENT_TOOL_NAME,
 } from '../tools/tool-names.js';
+import { isToolSupportedByFileSystemBackend } from '../tools/tool-capabilities.js';
 import { DiscoveredMCPTool } from '../tools/mcp-tool.js';
 import {
   getAllM31aMdFilenames,
@@ -75,6 +76,12 @@ export class PromptProvider {
       context.config.isTopicUpdateNarrationEnabled();
 
     const enabledToolNames = new Set(toolNames);
+    const enableGrep =
+      enabledToolNames.has(GREP_TOOL_NAME) &&
+      isToolSupportedByFileSystemBackend(context.config, GREP_TOOL_NAME);
+    const enableGlob =
+      enabledToolNames.has(GLOB_TOOL_NAME) &&
+      isToolSupportedByFileSystemBackend(context.config, GLOB_TOOL_NAME);
 
     const approvedPlanPath = context.config.getApprovedPlanPath();
 
@@ -151,6 +158,8 @@ export class PromptProvider {
         hasHierarchicalMemory,
         contextFilenames,
         topicUpdateNarration: isTopicUpdateNarrationEnabled,
+        enableGrep,
+        enableGlob,
       })),
       subAgents: this.withSection(
         'agentContexts',
@@ -187,8 +196,8 @@ export class PromptProvider {
           enableEnterPlanModeTool: enabledToolNames.has(
             ENTER_PLAN_MODE_TOOL_NAME,
           ),
-          enableGrep: enabledToolNames.has(GREP_TOOL_NAME),
-          enableGlob: enabledToolNames.has(GLOB_TOOL_NAME),
+          enableGrep,
+          enableGlob,
           approvedPlan: approvedPlanPath
             ? { path: approvedPlanPath }
             : undefined,

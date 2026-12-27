@@ -397,4 +397,101 @@ describe('SandboxedFileSystemService', () => {
       code: 'ENOTSUP',
     });
   });
+
+  it('routes glob through __glob over stdin JSON when supported and supports cancellation', async () => {
+    const mockChild = new EventEmitter() as unknown as ChildProcess;
+    const written: string[] = [];
+    const mockStdin = Object.assign(new EventEmitter(), {
+      write: vi.fn((chunk: string) => {
+        written.push(chunk);
+      }),
+      end: vi.fn(),
+    });
+    Object.assign(mockChild, {
+      stdin: mockStdin as unknown as Writable,
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      kill: vi.fn(() => true),
+    });
+
+    const globCapableManager: SandboxManager = {
+      prepareCommand: sandboxManager.prepareCommand,
+      isKnownSafeCommand: () => false,
+      isDangerousCommand: () => false,
+      parseDenials: () => undefined,
+      getWorkspace: () => path.resolve('/workspace'),
+      getOptions: () => sandboxManager.getOptions(),
+      supportsVirtualCommand: (cmd: string) =>
+        cmd === '__read' || cmd === '__write' || cmd === '__glob',
+    };
+    const globService = new SandboxedFileSystemService(globCapableManager, cwd);
+    expect(globService.getCapabilities().glob).toBe(true);
+
+    vi.mocked(spawn).mockReturnValueOnce(mockChild);
+    const matchedPath = path.resolve('/test/cwd/file.ts');
+    const promise = globService.glob('**/*.ts', {
+      cwd,
+      dot: true,
+      nocase: true,
+      nodir: true,
+      follow: false,
+      maxEntries: 50,
+    });
+
+    setImmediate(() => {
+      mockChild.stdout!.emit(
+        'data',
+        Buffer.from(
+          JSON.stringify({
+            entries: [{ fullPath: matchedPath, mtimeMs: 1234 }],
+            truncated: false,
+          }),
+        ),
+      );
+      mockChild.emit('close', 0);
+    });
+
+    await expect(promise).resolves.toEqual([
+      { fullPath: matchedPath, mtimeMs: 1234 },
+    ]);
+    expect(sandboxManager.prepareCommand).toHaveBeenCalledWith(
+      expect.objectContaining({
+        command: '__glob',
+        args: [cwd],
+        policy: {
+          additionalPermissions: {
+            fileSystem: {
+              read: [cwd],
+            },
+          },
+        },
+      }),
+    );
+    const payload = JSON.parse(written.join(''));
+    expect(payload.rawPatterns).toEqual(['**/*.ts']);
+    expect(payload.maxEntries).toBe(50);
+
+    // Abort kills child process
+    const abortChild = new EventEmitter() as unknown as ChildProcess;
+    const abortKill = vi.fn(() => true);
+    Object.assign(abortChild, {
+      stdin: Object.assign(new EventEmitter(), {
+        write: vi.fn(),
+        end: vi.fn(),
+      }),
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      kill: abortKill,
+    });
+    vi.mocked(spawn).mockReturnValueOnce(abortChild);
+
+    const controller = new AbortController();
+    const abortedPromise = globService.glob('**/*.ts', {
+      cwd,
+      signal: controller.signal,
+    });
+    setImmediate(() => controller.abort());
+    await expect(abortedPromise).rejects.toMatchObject({ name: 'AbortError' });
+    expect(abortKill).toHaveBeenCalled();
+  });
 });

@@ -183,6 +183,12 @@ export interface SandboxManager {
    * Returns the global sandbox options for this sandbox.
    */
   getOptions(): GlobalSandboxOptions | undefined;
+
+  /**
+   * Returns true if this sandbox manager supports executing the given virtual
+   * internal command (e.g. `'__read'`, `'__write'`, `'__glob'`).
+   */
+  supportsVirtualCommand?(command: string): boolean;
 }
 
 /**
@@ -326,6 +332,10 @@ export class NoopSandboxManager implements SandboxManager {
   getOptions(): GlobalSandboxOptions | undefined {
     return this.options;
   }
+
+  supportsVirtualCommand(): boolean {
+    return false;
+  }
 }
 
 /**
@@ -356,6 +366,10 @@ export class LocalSandboxManager implements SandboxManager {
 
   getOptions(): GlobalSandboxOptions | undefined {
     return this.options;
+  }
+
+  supportsVirtualCommand(): boolean {
+    return false;
   }
 }
 

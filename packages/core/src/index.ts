@@ -135,6 +135,20 @@ export * from './services/FolderTrustDiscoveryService.js';
 export * from './services/chatRecordingService.js';
 export * from './services/usageAggregator.js';
 export * from './services/fileSystemService.js';
+export {
+  ACP_TERMINAL_GLOB_SCRIPT,
+  DEFAULT_MAX_GLOB_RESULTS,
+  DEFAULT_MAX_SANDBOX_GLOB_DEPTH,
+  DEFAULT_MAX_SANDBOX_GLOB_ENTRIES,
+  DEFAULT_MAX_SANDBOX_GLOB_OUTPUT_BYTES,
+  buildSandboxGlobPayload,
+  parseSandboxGlobOutput,
+} from './sandbox/utils/sandboxGlob.js';
+export {
+  canExecuteCliSearchOnBackend,
+  hasActiveSandboxManager,
+  isToolSupportedByFileSystemBackend,
+} from './tools/tool-capabilities.js';
 export * from './services/sandboxedFileSystemService.js';
 export * from './services/modelConfigService.js';
 export * from './sandbox/windows/WindowsSandboxManager.js';

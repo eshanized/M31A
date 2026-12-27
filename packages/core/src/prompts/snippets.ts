@@ -72,6 +72,8 @@ export interface CoreMandatesOptions {
   hasHierarchicalMemory: boolean;
   contextFilenames?: string[];
   topicUpdateNarration: boolean;
+  enableGrep?: boolean;
+  enableGlob?: boolean;
 }
 
 export interface PrimaryWorkflowsOptions {
@@ -206,6 +208,17 @@ export function renderCoreMandates(options?: CoreMandatesOptions): string {
           .join(', ') + ` or \`${filenames[filenames.length - 1]}\``
       : `\`${filenames[0]}\``;
 
+  const enableGrepExample = options.enableGrep ?? true;
+  const enableGlobExample = options.enableGlob ?? true;
+  const searchingExample =
+    enableGrepExample && enableGlobExample
+      ? `- **Searching:** utilize search tools like ${GREP_TOOL_NAME} and ${GLOB_TOOL_NAME} with a conservative result count (\`${GREP_PARAM_TOTAL_MAX_MATCHES}\`) and a narrow scope (\`${GREP_PARAM_INCLUDE_PATTERN}\` and \`${GREP_PARAM_EXCLUDE_PATTERN}\` parameters).`
+      : enableGrepExample
+        ? `- **Searching:** utilize ${GREP_TOOL_NAME} with a conservative result count (\`${GREP_PARAM_TOTAL_MAX_MATCHES}\`) and a narrow scope (\`${GREP_PARAM_INCLUDE_PATTERN}\` and \`${GREP_PARAM_EXCLUDE_PATTERN}\` parameters).`
+        : enableGlobExample
+          ? `- **Searching:** utilize ${GLOB_TOOL_NAME} with a narrow scope to locate relevant files.`
+          : `- **Searching:** use only the available read and discovery tools for this workspace backend.`;
+
   // ⚠️ IMPORTANT: the Context Efficiency changes strike a delicate balance that encourages
   // the agent to minimize response sizes while also taking care to avoid extra turns. You
   // must run the major benchmarks, such as SWEBench, prior to committing any changes to
@@ -241,7 +254,7 @@ Use the following guidelines to optimize your search and read patterns.
 </guidelines>
 
 <examples>
-- **Searching:** utilize search tools like ${GREP_TOOL_NAME} and ${GLOB_TOOL_NAME} with a conservative result count (\`${GREP_PARAM_TOTAL_MAX_MATCHES}\`) and a narrow scope (\`${GREP_PARAM_INCLUDE_PATTERN}\` and \`${GREP_PARAM_EXCLUDE_PATTERN}\` parameters).
+${searchingExample}
 - **Searching and editing:** utilize search tools like ${GREP_TOOL_NAME} with a conservative result count and a narrow scope. Use \`${GREP_PARAM_CONTEXT}\`, \`${GREP_PARAM_BEFORE}\`, and/or \`${GREP_PARAM_AFTER}\` to request enough context to avoid the need to read the file before editing matches.
 - **Understanding:** minimize turns needed to understand a file. It's most efficient to read small files in their entirety.
 - **Large files:** utilize search tools like ${GREP_TOOL_NAME} and/or ${READ_FILE_TOOL_NAME} called in parallel with '${READ_FILE_PARAM_START_LINE}' and '${READ_FILE_PARAM_END_LINE}' to reduce the impact on context. Minimize extra turns, unless unavoidable due to the file being too large.

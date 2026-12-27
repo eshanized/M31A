@@ -13,6 +13,11 @@ import {
   type SandboxedCommand,
   type SandboxManager,
 } from './sandboxManager.js';
+import {
+  DEFAULT_MAX_SANDBOX_GLOB_OUTPUT_BYTES,
+  buildSandboxGlobPayload,
+  parseSandboxGlobOutput,
+} from '../sandbox/utils/sandboxGlob.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { isNodeError } from '../utils/errors.js';
 import { resolveToRealPath, isSubpath } from '../utils/paths.js';
@@ -94,13 +99,16 @@ export class SandboxedFileSystemService implements FileSystemService {
   }
 
   getCapabilities(): ResolvedFileSystemCapabilities {
+    const supportsGlob =
+      typeof this.sandboxManager.supportsVirtualCommand === 'function' &&
+      this.sandboxManager.supportsVirtualCommand('__glob');
     return {
       text: true,
       binary: true,
       stat: false,
       readdir: false,
       mkdir: false,
-      glob: false,
+      glob: supportsGlob,
       delete: false,
       realpath: false,
       write: true,
@@ -149,14 +157,162 @@ export class SandboxedFileSystemService implements FileSystemService {
   }
 
   async glob(
-    _patterns: string | string[],
+    patterns: string | string[],
     options: FileSystemGlobOptions,
   ): Promise<FileSystemGlobEntry[]> {
-    throw createUnsupportedCapabilityError(
-      'glob',
-      options.cwd,
-      'Sandbox filesystem backend',
+    const supportsGlob =
+      typeof this.sandboxManager.supportsVirtualCommand === 'function' &&
+      this.sandboxManager.supportsVirtualCommand('__glob');
+    if (!supportsGlob) {
+      throw createUnsupportedCapabilityError(
+        'glob',
+        options.cwd,
+        'Sandbox filesystem backend',
+      );
+    }
+
+    if (options.signal?.aborted) {
+      const abortErr = new Error('Glob search aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+
+    const safeCwd = this.sanitizeAndValidatePath(options.cwd, 'read');
+    const payload = buildSandboxGlobPayload(
+      patterns,
+      { ...options, cwd: safeCwd },
+      [safeCwd],
     );
+    const prepared = await this.sandboxManager.prepareCommand({
+      command: '__glob',
+      args: [safeCwd],
+      cwd: safeCwd,
+      env: process.env,
+      policy: {
+        additionalPermissions: {
+          fileSystem: {
+            read: [safeCwd],
+          },
+        },
+      },
+    });
+
+    try {
+      return await new Promise<FileSystemGlobEntry[]>((resolve, reject) => {
+        let settled = false;
+        let outputBytes = 0;
+        const stdoutChunks: Buffer[] = [];
+        let stderrOutput = '';
+
+        const child = spawn(prepared.program, prepared.args, {
+          cwd: safeCwd,
+          env: prepared.env,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+
+        const cleanupAbort = () => {
+          if (options.signal && onAbort) {
+            options.signal.removeEventListener('abort', onAbort);
+          }
+        };
+
+        const finishReject = (err: Error) => {
+          if (settled) return;
+          settled = true;
+          cleanupAbort();
+          reject(err);
+        };
+
+        const onAbort = () => {
+          if (typeof child.kill === 'function') {
+            child.kill('SIGKILL');
+          }
+          const abortErr = new Error('Glob search aborted');
+          abortErr.name = 'AbortError';
+          finishReject(abortErr);
+        };
+
+        if (options.signal) {
+          if (options.signal.aborted) {
+            onAbort();
+            return;
+          }
+          options.signal.addEventListener('abort', onAbort, { once: true });
+        }
+
+        child.stdout?.on('data', (data: Buffer | string) => {
+          if (settled) return;
+          const chunk = Buffer.isBuffer(data) ? data : Buffer.from(data);
+          outputBytes += chunk.length;
+          if (outputBytes > DEFAULT_MAX_SANDBOX_GLOB_OUTPUT_BYTES) {
+            if (typeof child.kill === 'function') {
+              child.kill('SIGKILL');
+            }
+            finishReject(
+              new Error(
+                `Sandbox Error: glob output exceeded maximum allowed size (${DEFAULT_MAX_SANDBOX_GLOB_OUTPUT_BYTES} bytes) for '${safeCwd}'.`,
+              ),
+            );
+            return;
+          }
+          stdoutChunks.push(chunk);
+        });
+
+        child.stderr?.on('data', (data: Buffer | string) => {
+          if (stderrOutput.length < 4096) {
+            stderrOutput += data.toString();
+          }
+        });
+
+        child.stdin?.on('error', (err) => {
+          if (isNodeError(err) && err.code === 'EPIPE') {
+            return;
+          }
+          debugLogger.debug(
+            `Sandbox glob stdin error for '${safeCwd}': ${err.message}`,
+          );
+        });
+
+        child.on('error', (err) => {
+          finishReject(
+            new Error(
+              `Sandbox Error: Failed to spawn glob for '${safeCwd}': ${err.message}`,
+            ),
+          );
+        });
+
+        child.on('close', (code) => {
+          if (settled) return;
+          settled = true;
+          cleanupAbort();
+          if (code !== 0) {
+            reject(
+              new Error(
+                `Sandbox Error: glob failed for '${safeCwd}'. Exit code ${code}.${stderrOutput ? ` Details: ${stderrOutput.trim()}` : ''}`,
+              ),
+            );
+            return;
+          }
+          try {
+            const parsed = parseSandboxGlobOutput(
+              Buffer.concat(stdoutChunks).toString('utf8'),
+            );
+            resolve(parsed.entries);
+          } catch (err) {
+            reject(
+              new Error(
+                `Sandbox Error: failed to parse glob output for '${safeCwd}': ${err instanceof Error ? err.message : String(err)}`,
+              ),
+            );
+          }
+        });
+
+        child.stdin?.write(JSON.stringify(payload));
+        child.stdin?.end();
+      });
+    } finally {
+      prepared.cleanup?.();
+    }
   }
 
   async deleteFile(filePath: string): Promise<void> {

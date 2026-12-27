@@ -32,6 +32,7 @@ import {
 } from '../utils/sandboxDenialUtils.js';
 import { isErrnoException } from '../utils/fsUtils.js';
 import { handleReadWriteCommands } from '../utils/sandboxReadWriteUtils.js';
+import { getSandboxNodeExecutable } from '../utils/sandboxGlob.js';
 import { buildBwrapArgs } from './bwrapArgsBuilder.js';
 import {
   getCommandRoots,
@@ -195,6 +196,16 @@ export class LinuxSandboxManager implements SandboxManager {
     return this.options;
   }
 
+  supportsVirtualCommand(command: string): boolean {
+    if (command === '__read' || command === '__write') {
+      return true;
+    }
+    if (command === '__glob') {
+      return getSandboxNodeExecutable() !== undefined;
+    }
+    return false;
+  }
+
   private getMaskFilePath(): string {
     if (
       LinuxSandboxManager.maskFilePath &&
@@ -228,6 +239,7 @@ export class LinuxSandboxManager implements SandboxManager {
 
     let command = req.command;
     let args = req.args;
+    const isVirtualGlob = req.command === '__glob';
 
     // Translate virtual commands for sandboxed file system access
     if (command === '__read') {
@@ -237,30 +249,38 @@ export class LinuxSandboxManager implements SandboxManager {
       args = ['-c', 'cat > "$1"', '_', ...args];
     }
 
-    await initializeShellParsers();
-    const fullCmd = [command, ...args].join(' ');
-    const stripped = stripShellWrapper(fullCmd);
-    const roots = getCommandRoots(stripped).filter(
-      (r) => r !== 'shopt' && r !== 'set',
-    );
-    const commandName = roots.length > 0 ? roots[0] : join(command);
-    const isGitCommand = roots.includes('git');
+    let commandName = join(command);
+    let isGitCommand = false;
+    let isApproved = false;
+    if (!isVirtualGlob) {
+      await initializeShellParsers();
+      const fullCmd = [command, ...args].join(' ');
+      const stripped = stripShellWrapper(fullCmd);
+      const roots = getCommandRoots(stripped).filter(
+        (r) => r !== 'shopt' && r !== 'set',
+      );
+      commandName = roots.length > 0 ? roots[0] : join(command);
+      isGitCommand = roots.includes('git');
 
-    const isApproved = allowOverrides
-      ? await isStrictlyApproved(
-          { ...req, command, args },
-          this.options.modeConfig?.approvedTools,
-        )
-      : false;
+      isApproved = allowOverrides
+        ? await isStrictlyApproved(
+            { ...req, command, args },
+            this.options.modeConfig?.approvedTools,
+          )
+        : false;
+    }
     const isYolo = this.options.modeConfig?.yolo ?? false;
-    const workspaceWrite = !isReadonlyMode || isApproved || isYolo;
+    const workspaceWrite =
+      !isVirtualGlob && (!isReadonlyMode || isApproved || isYolo);
 
     const networkAccess =
-      this.options.modeConfig?.network || req.policy?.networkAccess || isYolo;
+      !isVirtualGlob &&
+      (this.options.modeConfig?.network || req.policy?.networkAccess || isYolo);
 
-    const persistentPermissions = allowOverrides
-      ? this.options.policyManager?.getCommandPermissions(commandName)
-      : undefined;
+    const persistentPermissions =
+      !isVirtualGlob && allowOverrides
+        ? this.options.policyManager?.getCommandPermissions(commandName)
+        : undefined;
 
     const mergedAdditional: SandboxPermissions = {
       fileSystem: {
@@ -268,16 +288,19 @@ export class LinuxSandboxManager implements SandboxManager {
           ...(persistentPermissions?.fileSystem?.read ?? []),
           ...(req.policy?.additionalPermissions?.fileSystem?.read ?? []),
         ],
-        write: [
-          ...(persistentPermissions?.fileSystem?.write ?? []),
-          ...(req.policy?.additionalPermissions?.fileSystem?.write ?? []),
-        ],
+        write: isVirtualGlob
+          ? []
+          : [
+              ...(persistentPermissions?.fileSystem?.write ?? []),
+              ...(req.policy?.additionalPermissions?.fileSystem?.write ?? []),
+            ],
       },
-      network:
-        networkAccess ||
-        persistentPermissions?.network ||
-        req.policy?.additionalPermissions?.network ||
-        false,
+      network: isVirtualGlob
+        ? false
+        : networkAccess ||
+          persistentPermissions?.network ||
+          req.policy?.additionalPermissions?.network ||
+          false,
     };
 
     // If the workspace is writable and we're running a git command,
@@ -295,6 +318,7 @@ export class LinuxSandboxManager implements SandboxManager {
       this.options.workspace,
       [
         ...(req.policy?.allowedPaths || []),
+        ...(req.policy?.additionalPermissions?.fileSystem?.read || []),
         ...(this.options.includeDirectories || []),
       ],
     );
@@ -358,7 +382,7 @@ export class LinuxSandboxManager implements SandboxManager {
       workspaceWrite,
       networkAccess: mergedAdditional.network ?? false,
       maskFilePath: this.getMaskFilePath(),
-      isReadOnlyCommand: req.command === '__read',
+      isReadOnlyCommand: req.command === '__read' || req.command === '__glob',
     });
 
     const bpfPath = getSeccompBpfPath();

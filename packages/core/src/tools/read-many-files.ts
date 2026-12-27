@@ -16,6 +16,7 @@ import { escape } from 'glob';
 import {
   createUnsupportedCapabilityError,
   getFileSystemCapabilities,
+  isUnsupportedCapabilityError,
   type FileSystemStats,
 } from '../services/fileSystemService.js';
 import picomatch from 'picomatch';
@@ -441,7 +442,9 @@ ${finalExclusionPatternsForDescription
         returnDisplay: `Error: ${getErrorMessage(error)}`,
         error: {
           message: errorMessage,
-          type: ToolErrorType.READ_MANY_FILES_SEARCH_ERROR,
+          type: isUnsupportedCapabilityError(error)
+            ? ToolErrorType.UNSUPPORTED_BACKEND_CAPABILITY
+            : ToolErrorType.READ_MANY_FILES_SEARCH_ERROR,
         },
       };
     }
