@@ -169,6 +169,7 @@ export class ShellProcessor implements IPromptProcessor {
         const activeTheme = themeManager.getActiveTheme();
         const shellExecutionConfig = {
           ...config.getShellExecutionConfig(),
+          discoverLoginShellPath: true,
           defaultFg: activeTheme.colors.Foreground,
           defaultBg: activeTheme.colors.Background,
         };

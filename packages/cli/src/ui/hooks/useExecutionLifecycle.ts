@@ -452,6 +452,7 @@ export const useExecutionLifecycle = (
           const activeTheme = themeManager.getActiveTheme();
           const shellExecutionConfig = {
             ...config.getShellExecutionConfig(),
+            discoverLoginShellPath: true,
             sessionId: config.getSessionId(),
             terminalWidth,
             terminalHeight,

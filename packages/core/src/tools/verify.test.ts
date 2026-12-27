@@ -118,18 +118,20 @@ describe('VerifyTool', () => {
     const policyCheck = vi.fn().mockResolvedValue({
       decision: PolicyDecision.ALLOW,
     });
-    vi.spyOn(ShellExecutionService, 'execute').mockResolvedValue({
-      pid: 123,
-      result: Promise.resolve({
-        output: 'FAIL src/a.test.ts > suite > fails\nAssertionError: boom\n',
-        exitCode: 1,
-        signal: null,
-        error: null,
-        aborted: false,
+    const executeSpy = vi
+      .spyOn(ShellExecutionService, 'execute')
+      .mockResolvedValue({
         pid: 123,
-        executionMethod: 'child_process',
-      }),
-    });
+        result: Promise.resolve({
+          output: 'FAIL src/a.test.ts > suite > fails\nAssertionError: boom\n',
+          exitCode: 1,
+          signal: null,
+          error: null,
+          aborted: false,
+          pid: 123,
+          executionMethod: 'child_process',
+        }),
+      });
 
     const config = {
       getTargetDir: () => root,
@@ -154,6 +156,16 @@ describe('VerifyTool', () => {
       shellExecutionConfig: {} as never,
     });
 
+    expect(executeSpy).toHaveBeenCalledWith(
+      'npx vitest related --run src/a.ts',
+      root,
+      expect.any(Function),
+      expect.any(AbortSignal),
+      false,
+      expect.objectContaining({
+        discoverLoginShellPath: true,
+      }),
+    );
     expect(result.error?.type).toBe(ToolErrorType.EXECUTION_FAILED);
     const content = String(result.llmContent);
     expect(content).toContain('<!-- verification_meta: ');

@@ -490,7 +490,10 @@ export class ShellToolInvocation extends BaseToolInvocation<
                 rootCommand,
               );
 
-            const hasNetwork = modeConfig.network || approved.network;
+            const hasNetwork =
+              modeConfig.network ||
+              approved.network ||
+              !!this.context.config.getSandbox?.()?.networkAccess;
             const missingNetwork = !!proactive.network && !hasNetwork;
 
             // Detect commands or sub-commands that definitely need network

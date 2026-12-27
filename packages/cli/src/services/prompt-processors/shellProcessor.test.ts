@@ -166,7 +166,9 @@ describe('ShellProcessor', () => {
       expect.any(Function),
       expect.any(Object),
       false,
-      expect.any(Object),
+      expect.objectContaining({
+        discoverLoginShellPath: true,
+      }),
     );
     expect(result).toEqual([
       { text: 'The current status is: On branch master' },

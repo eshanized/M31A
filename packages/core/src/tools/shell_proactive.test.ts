@@ -172,4 +172,34 @@ describe('ShellTool Proactive Expansion', () => {
       expect(result).toBe(false);
     }
   });
+
+  it('should NOT request network expansion when config.getSandbox().networkAccess is true', async () => {
+    vi.mocked(mockConfig.getSandboxEnabled).mockReturnValue(true);
+    Object.assign(mockConfig, {
+      getSandbox: vi.fn().mockReturnValue({
+        enabled: true,
+        allowedPaths: [],
+        networkAccess: true,
+      }),
+    });
+    vi.mocked(
+      proactivePermissions.getProactiveToolSuggestions,
+    ).mockResolvedValue({
+      network: true,
+    });
+    vi.mocked(proactivePermissions.isNetworkReliantCommand).mockReturnValue(
+      true,
+    );
+
+    const invocation = shellTool.build({ command: 'curl https://example.com' });
+    const result = await invocation.shouldConfirmExecute(
+      new AbortController().signal,
+    );
+
+    if (result) {
+      expect(result.type).not.toBe('sandbox_expansion');
+    } else {
+      expect(result).toBe(false);
+    }
+  });
 });

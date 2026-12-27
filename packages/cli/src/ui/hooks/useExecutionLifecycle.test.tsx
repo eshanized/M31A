@@ -282,6 +282,7 @@ describe('useExecutionLifecycle', () => {
       false,
       expect.objectContaining({
         sessionId: 'test-session-id',
+        discoverLoginShellPath: true,
       }),
     );
   });

@@ -1000,7 +1000,8 @@ export async function loadCliConfig(
     isDefaultNimProvider && specifiedModel === M31A_MODEL_ALIAS_AUTO
       ? defaultModel
       : specifiedModel || defaultModel;
-  const sandboxConfig = await loadSandboxConfig(settings, argv);
+  const toolSandboxing = settings.security?.toolSandboxing ?? false;
+  let sandboxConfig = await loadSandboxConfig(settings, argv);
   if (sandboxConfig) {
     const existingPaths = sandboxConfig.allowedPaths || [];
     if (settings.tools?.sandboxAllowedPaths?.length) {
@@ -1010,8 +1011,16 @@ export async function loadCliConfig(
     }
     if (settings.tools?.sandboxNetworkAccess !== undefined) {
       sandboxConfig.networkAccess =
-        sandboxConfig.networkAccess || settings.tools.sandboxNetworkAccess;
+        sandboxConfig.networkAccess && settings.tools.sandboxNetworkAccess;
     }
+  } else if (toolSandboxing) {
+    sandboxConfig = {
+      enabled: true,
+      allowedPaths: settings.tools?.sandboxAllowedPaths?.length
+        ? [...new Set(settings.tools.sandboxAllowedPaths)]
+        : [],
+      networkAccess: settings.tools?.sandboxNetworkAccess ?? false,
+    };
   }
 
   const screenReader =
