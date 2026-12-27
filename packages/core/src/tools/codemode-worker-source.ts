@@ -7,20 +7,25 @@
  * tsc-built `dist/`, the single-file esbuild bundle, and the SEA binary —
  * none of which can resolve a sibling worker file by path reliably.
  *
- * Security architecture (BLINDCHECK-0001 defense-in-depth):
- * 1. The worker runs with `env: {}` and Node's `--permission` flag (zero
- *    filesystem, child_process, worker, or native addon permissions) when
- *    supported by the runtime.
+ * Security architecture (defense-in-depth; `node:vm` is NOT relied on alone):
+ * 1. The worker runs with `env: {}` and Node's `--permission` (or
+ *    `--experimental-permission`) flag with zero filesystem, child_process,
+ *    worker, native addon, or network grants. CodeMode fails closed rather
+ *    than running if the runtime supports neither flag.
  * 2. The worker performs zero direct filesystem I/O — all file reads,
  *    directory listings, path validations, and glob enumerations happen on
  *    the host over RPC, gated by `Config.validatePathAccess`.
  * 3. Inside `node:vm`, NO host-realm functions, Promises, Errors, Arrays,
- *    or Objects are exposed to user code. A VM-realm bootstrap script
- *    captures a single null-prototype, primitive-only bridge function inside
- *    a private closure and deletes the global reference before user code
- *    runs. Therefore `readFile.constructor.constructor` resolves strictly
- *    to the VM realm's `Function` constructor, which is blocked by
- *    `codeGeneration: { strings: false, wasm: false }`.
+ *    or Objects are exposed to user code — including Promise settlement,
+ *    which runs inside `BOOTSTRAP_SOURCE` via captured VM-realm intrinsics
+ *    (`Reflect.apply`, `Promise.prototype.then`). A single null-prototype,
+ *    primitive-only bridge function is captured in a private closure and
+ *    deleted from `globalThis` before user code runs, so prototype or
+ *    constructor traversal (`readFile.constructor.constructor`,
+ *    `Promise.prototype.then`, etc.) cannot reach the worker host realm.
+ * 4. `node:vm` is treated strictly as an inner realm-isolation membrane
+ *    beneath the permission-restricted worker process boundary, not as a
+ *    standalone security sandbox.
  *
  * The string must not contain backticks or `${` sequences, and newline
  * escapes intended for the worker source are written `\\n` below.
@@ -108,7 +113,7 @@ const hostBridge = Object.setPrototypeOf((op, arg) => {
         return '';
       }
       const id = nextRpcId++;
-      parentPort.postMessage(Object.assign({}, parsed, { id: id }));
+      parentPort.postMessage(Object.assign(Object.create(null), parsed, { id: id }));
       return String(id);
     }
     if (op === 'done') {
@@ -148,6 +153,15 @@ const BOOTSTRAP_SOURCE = [
   '  const _cfg = JSON.parse(globalThis.__m31aConfigJson);',
   '  delete globalThis.__m31aHostBridge;',
   '  delete globalThis.__m31aConfigJson;',
+  '  const _reflectApply = Reflect.apply;',
+  '  const _promiseThen = Promise.prototype.then;',
+  '  const _mapGet = Map.prototype.get;',
+  '  const _mapSet = Map.prototype.set;',
+  '  const _mapDelete = Map.prototype.delete;',
+  '  const _jsonParse = JSON.parse;',
+  '  const _jsonStringify = JSON.stringify;',
+  '  const _string = String;',
+  '  const _error = Error;',
   '  const targetDir = _cfg.targetDir;',
   '  const MAX_FILE_READ_BYTES = _cfg.maxFileReadBytes;',
   '  const MAX_GLOB_RESULTS = _cfg.maxGlobResults;',
@@ -156,34 +170,34 @@ const BOOTSTRAP_SOURCE = [
   '  const MAX_RESULT_CHARS = _cfg.maxResultChars;',
   '  const pending = new Map();',
   '  function resolveRpc(idStr, errStr, jsonStr) {',
-  '    const entry = pending.get(idStr);',
+  '    const entry = _reflectApply(_mapGet, pending, [idStr]);',
   '    if (!entry) return;',
-  '    pending.delete(idStr);',
+  '    _reflectApply(_mapDelete, pending, [idStr]);',
   '    if (errStr) {',
-  '      entry.reject(new Error(errStr));',
+  '      entry.reject(new _error(errStr));',
   '      return;',
   '    }',
   '    try {',
-  '      entry.resolve(JSON.parse(jsonStr));',
+  '      entry.resolve(_jsonParse(jsonStr));',
   '    } catch (e) {',
-  '      entry.reject(e instanceof Error ? e : new Error(String(e)));',
+  '      entry.reject(e instanceof _error ? e : new _error(_string(e)));',
   '    }',
   '  }',
   '  function rpc(type, payload) {',
   '    const req = Object.assign({ type: type }, payload);',
-  '    const idStr = _bridge("rpc", JSON.stringify(req));',
-  '    if (!idStr) return Promise.reject(new Error("RPC bridge failure."));',
+  '    const idStr = _bridge("rpc", _jsonStringify(req));',
+  '    if (!idStr) return Promise.reject(new _error("RPC bridge failure."));',
   '    return new Promise((resolve, reject) => {',
-  '      pending.set(idStr, { resolve: resolve, reject: reject });',
+  '      _reflectApply(_mapSet, pending, [idStr, { resolve: resolve, reject: reject }]);',
   '    });',
   '  }',
   '  function formatValue(v) {',
   '    if (typeof v === "string") return v;',
   '    try {',
-  '      const s = JSON.stringify(v);',
+  '      const s = _jsonStringify(v);',
   '      if (typeof s === "string") return s;',
   '    } catch {}',
-  '    return String(v);',
+  '    return _string(v);',
   '  }',
   '  function truncateText(text, maxChars) {',
   '    if (text.length <= maxChars) return text;',
@@ -192,12 +206,28 @@ const BOOTSTRAP_SOURCE = [
   '  function serializeResult(result) {',
   '    if (result === undefined) return { kind: "undefined" };',
   '    try {',
-  '      const json = JSON.stringify(result);',
+  '      const json = _jsonStringify(result);',
   '      if (typeof json === "string" && json.length <= MAX_RESULT_CHARS) {',
   '        return { kind: "json", text: json };',
   '      }',
   '    } catch {}',
   '    return { kind: "text", text: truncateText(formatValue(result), MAX_OUTPUT_CHARS) };',
+  '  }',
+  '  function reportDone(value) {',
+  '    try {',
+  '      _bridge("done", _jsonStringify(serializeResult(value)));',
+  '    } catch (e) {',
+  '      reportError(e);',
+  '    }',
+  '  }',
+  '  function reportError(err) {',
+  '    let message = "CodeMode execution error.";',
+  '    try {',
+  '      message = err instanceof _error ? err.message : _string(err);',
+  '    } catch {',
+  '      message = "CodeMode execution error (unstringifiable thrown value).";',
+  '    }',
+  '    _bridge("error", message);',
   '  }',
   '  function joinPath(base, rel) {',
   '    if (typeof rel !== "string") return base;',
@@ -274,11 +304,12 @@ const BOOTSTRAP_SOURCE = [
   '  };',
   '  return {',
   '    resolveRpc: resolveRpc,',
-  '    reportDone: function (value) {',
-  '      _bridge("done", JSON.stringify(serializeResult(value)));',
-  '    },',
-  '    reportError: function (err) {',
-  '      _bridge("error", err instanceof Error ? err.message : String(err));',
+  '    settle: function (promise) {',
+  '      try {',
+  '        _reflectApply(_promiseThen, promise, [reportDone, reportError]);',
+  '      } catch (e) {',
+  '        reportError(e);',
+  '      }',
   '    },',
   '  };',
   '})()',
@@ -317,14 +348,19 @@ const BOOTSTRAP_SOURCE = [
     const wrapped = '(async () => {\\n' + code + '\\n})()';
     const script = new vm.Script(wrapped, { filename: 'm31a-codemode.js' });
     const promise = script.runInContext(context, { timeout: timeoutMs });
-    promise.then(
-      (result) => vmControl.reportDone(result),
-      (err) => vmControl.reportError(err),
-    );
+    // Settle strictly inside the VM realm using saved intrinsics so host-realm
+    // callbacks never touch a VM-realm Promise or user-overridden prototypes.
+    vmControl.settle(promise);
   } catch (e) {
+    let message = 'CodeMode execution error.';
+    try {
+      message = e instanceof Error ? e.message : String(e);
+    } catch {
+      message = 'CodeMode execution error (unstringifiable thrown value).';
+    }
     finishWorker({
       type: 'error',
-      message: e instanceof Error ? e.message : String(e),
+      message: message,
       logs: logs,
     });
   }

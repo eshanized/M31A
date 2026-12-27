@@ -52,14 +52,18 @@ type WorkerToHostMessage =
   | { type: 'done'; logs: string[]; payload: ResultPayload }
   | { type: 'error'; message: string; logs: string[] };
 
-function getWorkerPermissionExecArgv(): string[] {
-  if (process.allowedNodeEnvironmentFlags.has('--permission')) {
+export function getWorkerPermissionExecArgv(
+  allowedFlags: ReadonlySet<string> = process.allowedNodeEnvironmentFlags,
+): string[] {
+  if (allowedFlags.has('--permission')) {
     return ['--permission'];
   }
-  if (process.allowedNodeEnvironmentFlags.has('--experimental-permission')) {
+  if (allowedFlags.has('--experimental-permission')) {
     return ['--experimental-permission'];
   }
-  return [];
+  throw new Error(
+    'CodeMode execution is disabled because this Node.js runtime does not support --permission or --experimental-permission.',
+  );
 }
 
 async function readLineSliceHost(
@@ -634,7 +638,14 @@ class ExecuteToolInvocation extends BaseToolInvocation<
 }
 
 /**
- * Sandboxed V8 VM batch inspection tool (`execute`) inspired by OpenCode codemode.
+ * Bounded read-only JavaScript batch inspection tool (`execute`) inspired by
+ * OpenCode codemode.
+ *
+ * Security boundary: executes in a dedicated worker thread with `env: {}` and
+ * mandatory Node `--permission` / `--experimental-permission` (zero grants;
+ * fails closed if unavailable). All filesystem/glob access goes through
+ * host-side RPC gated by `Config.validatePathAccess`. `node:vm` is used as an
+ * inner realm-isolation membrane, not as a standalone security sandbox.
  */
 export class ExecuteTool extends BaseDeclarativeTool<
   ExecuteToolParams,
@@ -650,7 +661,7 @@ export class ExecuteTool extends BaseDeclarativeTool<
       ExecuteTool.Name,
       EXECUTE_DISPLAY_NAME,
       EXECUTE_DEFINITION.base.description ??
-        'Execute bounded read-only JavaScript batch inspections in an isolated VM.',
+        'Execute bounded read-only JavaScript batch inspections in a permission-restricted worker with host-gated RPC.',
       Kind.Read,
       EXECUTE_DEFINITION.base.parametersJsonSchema,
       messageBus,
