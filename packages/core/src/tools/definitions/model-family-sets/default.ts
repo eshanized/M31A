@@ -460,7 +460,7 @@ The user has the ability to modify the \`new_string\` content. If modified, this
   execute: {
     name: EXECUTE_TOOL_NAME,
     description:
-      'Executes a short read-only JavaScript snippet inside an isolated V8 VM sandbox exposing workspace-scoped `readFile(path, opts?)`, `listDir(path?)`, `glob(pattern)`, `grep(pattern, target?)`, and `console.log`. Useful for batching multiple inspections into one turn.',
+      'Executes a short read-only JavaScript snippet in a permission-restricted worker (zero direct I/O; VM realm membrane is defense-in-depth, not a standalone sandbox) exposing host-gated workspace-scoped `readFile(path, opts?)`, `listDir(path?)`, `glob(pattern)`, `grep(pattern, target?)`, and `console.log`. Useful for batching multiple inspections into one turn.',
     parametersJsonSchema: {
       type: 'object',
       properties: {

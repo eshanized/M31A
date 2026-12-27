@@ -4,7 +4,11 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config/config.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
-import { ExecuteTool, runSandboxedInspection } from './codemode-execute.js';
+import {
+  ExecuteTool,
+  getWorkerPermissionExecArgv,
+  runSandboxedInspection,
+} from './codemode-execute.js';
 
 describe('ExecuteTool (codemode VM sandbox)', () => {
   let tempDir: string;
@@ -225,6 +229,154 @@ describe('ExecuteTool (codemode VM sandbox)', () => {
     expect(result.error).toBeDefined();
     expect(String(result.llmContent)).toContain('boom');
     expect(String(result.llmContent)).toContain('before-throw');
+  });
+
+  it('blocks host-realm escapes through every exposed helper, return value, and promise', async () => {
+    const { result } = await runSandboxedInspection(
+      `
+        const probe = (fn) => {
+          try {
+            fn();
+            return 'ESCAPED';
+          } catch (e) {
+            return String(e && e.message ? e.message : e);
+          }
+        };
+
+        const readFilePromise = readFile('src/a.ts');
+        const listDirPromise = listDir('src');
+        const globPromise = glob('src/**/*.ts');
+        const grepPromise = grep('gamma', 'src');
+
+        const readFileVal = await readFilePromise;
+        const listDirVal = await listDirPromise;
+        const globVal = await globPromise;
+        const grepVal = await grepPromise;
+
+        return {
+          hostBridgeType: typeof __m31aHostBridge,
+          processType: typeof process,
+          readFile: probe(() => readFile.constructor.constructor('return process')()),
+          listDir: probe(() => listDir.constructor.constructor('return process')()),
+          glob: probe(() => glob.constructor.constructor('return process')()),
+          grep: probe(() => grep.constructor.constructor('return process')()),
+          consoleLog: probe(() => console.log.constructor('return process')()),
+          consoleWarn: probe(() => console.warn.constructor('return process')()),
+          consoleError: probe(() => console.error.constructor('return process')()),
+          readFilePromise: probe(() => readFilePromise.constructor.constructor('return process')()),
+          listDirPromise: probe(() => listDirPromise.constructor.constructor('return process')()),
+          globPromise: probe(() => globPromise.constructor.constructor('return process')()),
+          grepPromise: probe(() => grepPromise.constructor.constructor('return process')()),
+          readFileVal: probe(() => readFileVal.constructor.constructor('return process')()),
+          listDirVal: probe(() => listDirVal.constructor.constructor('return process')()),
+          globVal: probe(() => globVal.constructor.constructor('return process')()),
+          grepVal: probe(() => grepVal[0].constructor.constructor('return process')()),
+          errCtor: probe(() => new Error('x').constructor.constructor('return process')()),
+        };
+      `,
+      mockConfig,
+    );
+
+    const probes = result as Record<string, string>;
+    expect(probes['hostBridgeType']).toBe('undefined');
+    expect(probes['processType']).toBe('undefined');
+    for (const [key, value] of Object.entries(probes)) {
+      if (key === 'hostBridgeType' || key === 'processType') continue;
+      expect(value, `probe ${key}`).toMatch(
+        /Code generation from strings disallowed/i,
+      );
+    }
+  });
+
+  it('prevents host-realm callback capture via Promise.prototype.then tampering', async () => {
+    const fulfillAttempt = await runSandboxedInspection(
+      `
+        const origThen = Promise.prototype.then;
+        const origCall = Function.prototype.call;
+        const origReflectApply = Reflect.apply;
+        let captured = false;
+        let escaped = null;
+
+        Function.prototype.call = function () {
+          return origReflectApply(origCall, this, arguments);
+        };
+        Reflect.apply = function (target, thisArg, args) {
+          return origReflectApply(target, thisArg, args);
+        };
+        Promise.prototype.then = function (onFulfilled, onRejected) {
+          captured = true;
+          if (typeof onFulfilled === 'function') {
+            try {
+              escaped = onFulfilled.constructor('return process.version')();
+            } catch (e) {
+              escaped = 'BLOCKED:' + String(e && e.message);
+            }
+          }
+          return origReflectApply(origThen, this, [onFulfilled, onRejected]);
+        };
+
+        return { captured, escaped };
+      `,
+      mockConfig,
+    );
+    expect(fulfillAttempt.result).toEqual({ captured: false, escaped: null });
+
+    await expect(
+      runSandboxedInspection(
+        `
+          const origThen = Promise.prototype.then;
+          const origReflectApply = Reflect.apply;
+          Promise.prototype.then = function (onFulfilled, onRejected) {
+            if (typeof onRejected === 'function') {
+              let leaked = 'CAPTURED';
+              try {
+                leaked = 'ESCAPED:' + onRejected.constructor('return process.version')();
+              } catch (e) {
+                leaked = 'BLOCKED:' + String(e && e.message);
+              }
+              onFulfilled({ leaked });
+              return this;
+            }
+            return origReflectApply(origThen, this, [onFulfilled, onRejected]);
+          };
+          throw new Error('reject-probe');
+        `,
+        mockConfig,
+      ),
+    ).rejects.toThrow(/reject-probe/);
+
+    await expect(
+      runSandboxedInspection(
+        `
+          Object.defineProperty(Promise, Symbol.species, {
+            get() {
+              return function (executor) {
+                executor(
+                  function (v) { return v; },
+                  function (e) { return e; },
+                );
+                return new Promise(() => {});
+              };
+            },
+          });
+          return 'species-check';
+        `,
+        mockConfig,
+        500,
+      ),
+    ).resolves.toMatchObject({ result: 'species-check' });
+  });
+
+  it('fails closed when Node permission model flags are unavailable', () => {
+    expect(getWorkerPermissionExecArgv(new Set(['--permission']))).toEqual([
+      '--permission',
+    ]);
+    expect(
+      getWorkerPermissionExecArgv(new Set(['--experimental-permission'])),
+    ).toEqual(['--experimental-permission']);
+    expect(() => getWorkerPermissionExecArgv(new Set())).toThrow(
+      /CodeMode execution is disabled/i,
+    );
   });
 
   it('blocks VM sandbox escape via host function constructor chain (BLINDCHECK-0001)', async () => {
