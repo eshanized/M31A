@@ -5,6 +5,28 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTeam, loadTeam, TeamService } from './service.js';
 import type { TeamRunRecord } from './types.js';
 
+describe('durable team: live observability', () => {
+  it('delivers task and run events to subscribers', () => {
+    const team = createTeam({ teamName: 'live-events' });
+    const events: string[] = [];
+    const unsubscribe = team.subscribe((event) => events.push(event.type));
+
+    team.spawnTeammate({ id: 'alice' });
+    const task = team.addTask({
+      title: 'observe',
+      description: 'Exercise live events',
+      createdBy: 'lead',
+      assignee: 'alice',
+    });
+    team.startRun({ agentId: 'alice', taskId: task.id, message: 'work' });
+
+    unsubscribe();
+    expect(events).toContain('member_spawned');
+    expect(events).toContain('task_created');
+    expect(events).toContain('run_queued');
+  });
+});
+
 describe('durable team: task dependencies', () => {
   it('refuses to claim a task until every dependency is completed', () => {
     const team = createTeam({ teamName: 'deps' });

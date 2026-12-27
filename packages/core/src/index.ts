@@ -295,6 +295,8 @@ export * from './context/types.js';
 export { SnapshotGenerator } from './context/utils/snapshotGenerator.js';
 export * from './context/graph/types.js';
 
+export * from './agents/team/index.js';
+
 export { generalistProfile as legacyGeneralistProfile } from './context/profiles.js';
 export {
   generalistProfile,
