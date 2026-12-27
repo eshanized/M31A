@@ -431,5 +431,147 @@ describe('AcpFileSystemService', () => {
       expect(result.totalLineCount).toBe(4);
       expect(mockFallback.readTextFile).not.toHaveBeenCalled();
     });
+
+    it('uses ACP client terminal for authorized read-only glob discovery when enabled', async () => {
+      const { execFile } = await import('node:child_process');
+      const { promisify } = await import('node:util');
+      const fsPromises = await import('node:fs/promises');
+      const realOs = await vi.importActual<typeof import('node:os')>('node:os');
+      const pathMod = await import('node:path');
+      const execFileAsync = promisify(execFile);
+
+      const tmpDir = await fsPromises.realpath(
+        await fsPromises.mkdtemp(
+          pathMod.join(realOs.tmpdir(), 'm31a-acp-term-'),
+        ),
+      );
+      try {
+        const target = pathMod.join(tmpDir, 'hello.ts');
+        await fsPromises.writeFile(target, 'export const hi = true;');
+        await fsPromises.writeFile(pathMod.join(tmpDir, 'ignore.md'), 'md');
+
+        const release = vi.fn().mockResolvedValue(undefined);
+        const kill = vi.fn().mockResolvedValue(undefined);
+        let runPromise:
+          Promise<{ exitCode: number; output: string }> | undefined;
+        const createTerminal = vi.fn(
+          async (params: {
+            command: string;
+            args?: string[];
+            cwd?: string | null;
+          }) => {
+            runPromise = execFileAsync(params.command, params.args ?? [], {
+              cwd: params.cwd ?? tmpDir,
+            }).then(
+              ({ stdout }) => ({ exitCode: 0, output: stdout }),
+              (err: { code?: number; stdout?: string; stderr?: string }) => ({
+                exitCode: typeof err.code === 'number' ? err.code : 1,
+                output: err.stderr || err.stdout || '',
+              }),
+            );
+            return {
+              id: 'term-1',
+              waitForExit: async () => ({
+                exitCode: (await runPromise!).exitCode,
+              }),
+              currentOutput: async () => ({
+                output: (await runPromise!).output,
+                truncated: false,
+              }),
+              kill,
+              release,
+            };
+          },
+        );
+        const authorizeTerminalDiscovery = vi.fn().mockResolvedValue(true);
+        const fullFallback: FileSystemService = {
+          ...mockFallback,
+          glob: vi.fn(),
+        };
+
+        const acpConn = Object.assign(Object.create(null), mockConnection, {
+          createTerminal,
+        }) as Mocked<AgentSideConnection>;
+
+        service = new AcpFileSystemService(
+          acpConn,
+          'session-1',
+          { readTextFile: true, writeTextFile: true },
+          fullFallback,
+          tmpDir,
+          {
+            terminal: true,
+            authorizeTerminalDiscovery,
+            terminalNodeCommand: process.execPath,
+          },
+        );
+
+        expect(service.getCapabilities(tmpDir).glob).toBe(true);
+        const matches = await service.glob('**/*.ts', {
+          cwd: tmpDir,
+          dot: true,
+          nocase: false,
+          nodir: true,
+          follow: false,
+        });
+
+        expect(authorizeTerminalDiscovery).toHaveBeenCalledTimes(1);
+        expect(createTerminal).toHaveBeenCalledTimes(1);
+        expect(release).toHaveBeenCalledTimes(1);
+        expect(fullFallback.glob).not.toHaveBeenCalled();
+        expect(matches.map((m) => m.fullPath)).toEqual([target]);
+
+        // Denied authorization never calls createTerminal or fallback
+        authorizeTerminalDiscovery.mockResolvedValueOnce(false);
+        await expect(
+          service.glob('**/*.ts', { cwd: tmpDir }),
+        ).rejects.toMatchObject({ code: 'EACCES' });
+        expect(createTerminal).toHaveBeenCalledTimes(1);
+        expect(fullFallback.glob).not.toHaveBeenCalled();
+
+        // Cancellation kills and releases the terminal
+        const abortController = new AbortController();
+        createTerminal.mockImplementationOnce(async () => ({
+          id: 'term-2',
+          waitForExit: () =>
+            new Promise((resolve) => {
+              setTimeout(() => resolve({ exitCode: 0 }), 5000);
+            }),
+          currentOutput: async () => ({ output: '', truncated: false }),
+          kill,
+          release,
+        }));
+        const pending = service.glob('**/*.ts', {
+          cwd: tmpDir,
+          signal: abortController.signal,
+        });
+        setImmediate(() => abortController.abort());
+        await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+        expect(kill).toHaveBeenCalledTimes(1);
+        expect(release).toHaveBeenCalledTimes(2);
+      } finally {
+        await fsPromises.rm(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it('keeps glob unsupported when client advertises terminal without authorization callback', async () => {
+      const createTerminal = vi.fn();
+      const acpConn = Object.assign(Object.create(null), mockConnection, {
+        createTerminal,
+      }) as Mocked<AgentSideConnection>;
+      service = new AcpFileSystemService(
+        acpConn,
+        'session-1',
+        { readTextFile: true, writeTextFile: true },
+        mockFallback,
+        '/path/to',
+        { terminal: true },
+      );
+      expect(service.getCapabilities('/path/to').glob).toBe(false);
+      await expect(
+        service.glob('**/*', { cwd: '/path/to' }),
+      ).rejects.toMatchObject({ code: 'ENOTSUP' });
+      expect(createTerminal).not.toHaveBeenCalled();
+    });
   });
 });

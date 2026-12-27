@@ -41,6 +41,83 @@ export class AcpSessionManager {
     this.clientCapabilities = capabilities;
   }
 
+  private createAcpFileSystemService(
+    sessionId: string,
+    config: Config,
+    cwd: string,
+  ): AcpFileSystemService | undefined {
+    const fsCaps = this.clientCapabilities?.fs;
+    if (!fsCaps) {
+      return undefined;
+    }
+    const canUseTerminal =
+      Boolean(fsCaps.readTextFile) &&
+      Boolean(this.clientCapabilities?.terminal);
+    let alwaysAllowDiscovery = false;
+    return new AcpFileSystemService(
+      this.connection,
+      sessionId,
+      fsCaps,
+      config.getFileSystemService(),
+      cwd,
+      canUseTerminal
+        ? {
+            terminal: true,
+            authorizeTerminalDiscovery: async (req) => {
+              if (alwaysAllowDiscovery) {
+                return true;
+              }
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+              const response: acp.RequestPermissionResponse =
+                await this.connection.requestPermission({
+                  sessionId,
+                  toolCall: {
+                    toolCallId: randomUUID(),
+                    title: `Discover files in ${req.cwd}`,
+                    kind: 'search',
+                    status: 'pending',
+                    content: [
+                      {
+                        type: 'content',
+                        content: {
+                          type: 'text',
+                          text: `Run read-only file discovery for patterns: ${req.patterns.join(', ')}`,
+                        },
+                      },
+                    ],
+                  },
+                  options: [
+                    {
+                      optionId: 'allow_once',
+                      name: 'Allow once',
+                      kind: 'allow_once',
+                    },
+                    {
+                      optionId: 'allow_always',
+                      name: 'Always allow in this session',
+                      kind: 'allow_always',
+                    },
+                    {
+                      optionId: 'reject_once',
+                      name: 'Reject',
+                      kind: 'reject_once',
+                    },
+                  ],
+                });
+              if (response.outcome.outcome !== 'selected') {
+                return false;
+              }
+              if (response.outcome.optionId === 'allow_always') {
+                alwaysAllowDiscovery = true;
+                return true;
+              }
+              return response.outcome.optionId === 'allow_once';
+            },
+          }
+        : {},
+    );
+  }
+
   getSession(sessionId: string): Session | undefined {
     return this.sessions.get(sessionId);
   }
@@ -124,14 +201,12 @@ export class AcpSessionManager {
 
     let session: Session | undefined;
     try {
-      if (this.clientCapabilities?.fs) {
-        const acpFileSystemService = new AcpFileSystemService(
-          this.connection,
-          sessionId,
-          this.clientCapabilities.fs,
-          config.getFileSystemService(),
-          cwd,
-        );
+      const acpFileSystemService = this.createAcpFileSystemService(
+        sessionId,
+        config,
+        cwd,
+      );
+      if (acpFileSystemService) {
         config.setFileSystemService(acpFileSystemService);
       }
 
@@ -356,14 +431,12 @@ export class AcpSessionManager {
 
     // 3. Set the ACP FileSystemService (if supported) before config initialization
     try {
-      if (this.clientCapabilities?.fs) {
-        const acpFileSystemService = new AcpFileSystemService(
-          this.connection,
-          sessionId,
-          this.clientCapabilities.fs,
-          config.getFileSystemService(),
-          cwd,
-        );
+      const acpFileSystemService = this.createAcpFileSystemService(
+        sessionId,
+        config,
+        cwd,
+      );
+      if (acpFileSystemService) {
         config.setFileSystemService(acpFileSystemService);
       }
     } catch (e) {

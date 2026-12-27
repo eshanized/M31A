@@ -4,8 +4,10 @@ import { escape } from 'glob';
 import {
   createUnsupportedCapabilityError,
   getFileSystemCapabilities,
+  isUnsupportedCapabilityError,
   StandardFileSystemService,
 } from '../services/fileSystemService.js';
+import { DEFAULT_MAX_GLOB_RESULTS } from '../sandbox/utils/sandboxGlob.js';
 import {
   BaseDeclarativeTool,
   BaseToolInvocation,
@@ -226,7 +228,7 @@ class GlobToolInvocation extends BaseToolInvocation<
               'Error: Filesystem backend does not support glob search.',
             error: {
               message: err.message,
-              type: ToolErrorType.GLOB_EXECUTION_ERROR,
+              type: ToolErrorType.UNSUPPORTED_BACKEND_CAPABILITY,
             },
           };
         }
@@ -366,13 +368,18 @@ class GlobToolInvocation extends BaseToolInvocation<
         oneDayInMs,
       );
 
-      const sortedAbsolutePaths = sortedEntries.map(
+      const totalCount = sortedEntries.length;
+      const truncated = totalCount > DEFAULT_MAX_GLOB_RESULTS;
+      const displayedEntries = truncated
+        ? sortedEntries.slice(0, DEFAULT_MAX_GLOB_RESULTS)
+        : sortedEntries;
+
+      const sortedAbsolutePaths = displayedEntries.map(
         (entry) => resolvedPathMap.get(entry) ?? entry.fullpath(),
       );
       const fileListDescription = sortedAbsolutePaths.join('\n');
-      const fileCount = sortedAbsolutePaths.length;
 
-      let resultMessage = `Found ${fileCount} file(s) matching "${this.params.pattern}"`;
+      let resultMessage = `Found ${totalCount} file(s) matching "${this.params.pattern}"`;
       if (searchDirectories.length === 1) {
         resultMessage += ` within ${searchDirectories[0]}`;
       } else {
@@ -381,15 +388,31 @@ class GlobToolInvocation extends BaseToolInvocation<
       if (ignoredCount > 0) {
         resultMessage += ` (${ignoredCount} additional files were ignored)`;
       }
+      if (truncated) {
+        resultMessage += ` (showing first ${DEFAULT_MAX_GLOB_RESULTS} of ${totalCount}; refine pattern or dir_path to see more)`;
+      }
       resultMessage += `, sorted by modification time (newest first):\n${fileListDescription}`;
 
       return {
         llmContent: resultMessage,
-        returnDisplay: `Found ${fileCount} matching file(s)`,
+        returnDisplay: truncated
+          ? `Found ${totalCount} matching file(s) (showing ${DEFAULT_MAX_GLOB_RESULTS})`
+          : `Found ${totalCount} matching file(s)`,
       };
     } catch (error) {
       debugLogger.warn(`GlobLogic execute Error`, error);
       const errorMessage = getErrorMessage(error);
+      if (isUnsupportedCapabilityError(error)) {
+        return {
+          llmContent: errorMessage,
+          returnDisplay:
+            'Error: Filesystem backend does not support glob search.',
+          error: {
+            message: errorMessage,
+            type: ToolErrorType.UNSUPPORTED_BACKEND_CAPABILITY,
+          },
+        };
+      }
       const rawError = `Error during glob search operation: ${errorMessage}`;
       return {
         llmContent: rawError,

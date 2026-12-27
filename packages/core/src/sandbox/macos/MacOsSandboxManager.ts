@@ -36,6 +36,7 @@ import {
   type SandboxDenialCache,
 } from '../utils/sandboxDenialUtils.js';
 import { handleReadWriteCommands } from '../utils/sandboxReadWriteUtils.js';
+import { getSandboxNodeExecutable } from '../utils/sandboxGlob.js';
 
 export class MacOsSandboxManager implements SandboxManager {
   private readonly denialCache: SandboxDenialCache = createSandboxDenialCache();
@@ -64,6 +65,16 @@ export class MacOsSandboxManager implements SandboxManager {
     return this.options;
   }
 
+  supportsVirtualCommand(command: string): boolean {
+    if (command === '__read' || command === '__write') {
+      return true;
+    }
+    if (command === '__glob') {
+      return getSandboxNodeExecutable() !== undefined;
+    }
+    return false;
+  }
+
   async prepareCommand(req: SandboxRequest): Promise<SandboxedCommand> {
     await initializeShellParsers();
     const sanitizationConfig = getSecureSanitizationConfig(
@@ -80,6 +91,7 @@ export class MacOsSandboxManager implements SandboxManager {
 
     let command = req.command;
     let args = req.args;
+    const isVirtualGlob = req.command === '__glob';
 
     // Translate virtual commands for sandboxed file system access
     if (command === '__read') {
@@ -92,23 +104,29 @@ export class MacOsSandboxManager implements SandboxManager {
     const currentReq = { ...req, command, args };
 
     // If not in readonly mode OR it's a strictly approved pipeline, allow workspace writes
-    const isApproved = allowOverrides
-      ? await isStrictlyApproved(
-          currentReq,
-          this.options.modeConfig?.approvedTools,
-        )
-      : false;
+    const isApproved =
+      !isVirtualGlob && allowOverrides
+        ? await isStrictlyApproved(
+            currentReq,
+            this.options.modeConfig?.approvedTools,
+          )
+        : false;
 
     const isYolo = this.options.modeConfig?.yolo ?? false;
-    const workspaceWrite = !isReadonlyMode || isApproved || isYolo;
+    const workspaceWrite =
+      !isVirtualGlob && (!isReadonlyMode || isApproved || isYolo);
     const defaultNetwork =
-      this.options.modeConfig?.network || req.policy?.networkAccess || isYolo;
+      !isVirtualGlob &&
+      (this.options.modeConfig?.network || req.policy?.networkAccess || isYolo);
 
     // Fetch persistent approvals for this command
-    const commandName = await getFullCommandName(currentReq);
-    const persistentPermissions = allowOverrides
-      ? this.options.policyManager?.getCommandPermissions(commandName)
-      : undefined;
+    const commandName = isVirtualGlob
+      ? '__glob'
+      : await getFullCommandName(currentReq);
+    const persistentPermissions =
+      !isVirtualGlob && allowOverrides
+        ? this.options.policyManager?.getCommandPermissions(commandName)
+        : undefined;
 
     const mergedAdditional: SandboxPermissions = {
       fileSystem: {
@@ -116,31 +134,36 @@ export class MacOsSandboxManager implements SandboxManager {
           ...(persistentPermissions?.fileSystem?.read ?? []),
           ...(req.policy?.additionalPermissions?.fileSystem?.read ?? []),
         ],
-        write: [
-          ...(persistentPermissions?.fileSystem?.write ?? []),
-          ...(req.policy?.additionalPermissions?.fileSystem?.write ?? []),
-        ],
+        write: isVirtualGlob
+          ? []
+          : [
+              ...(persistentPermissions?.fileSystem?.write ?? []),
+              ...(req.policy?.additionalPermissions?.fileSystem?.write ?? []),
+            ],
       },
-      network:
-        defaultNetwork ||
-        persistentPermissions?.network ||
-        req.policy?.additionalPermissions?.network ||
-        false,
+      network: isVirtualGlob
+        ? false
+        : defaultNetwork ||
+          persistentPermissions?.network ||
+          req.policy?.additionalPermissions?.network ||
+          false,
     };
 
     // If the workspace is writable and we're running a git command,
     // automatically allow write access to the .git directory.
-    const fullCmd = [command, ...args].join(' ');
-    const stripped = stripShellWrapper(fullCmd);
-    const roots = getCommandRoots(stripped).filter(
-      (r) => r !== 'shopt' && r !== 'set',
-    );
-    const isGitCommand = roots.includes('git');
+    if (!isVirtualGlob) {
+      const fullCmd = [command, ...args].join(' ');
+      const stripped = stripShellWrapper(fullCmd);
+      const roots = getCommandRoots(stripped).filter(
+        (r) => r !== 'shopt' && r !== 'set',
+      );
+      const isGitCommand = roots.includes('git');
 
-    if (workspaceWrite && isGitCommand) {
-      const gitDir = path.join(this.options.workspace, '.git');
-      if (!mergedAdditional.fileSystem!.write!.includes(gitDir)) {
-        mergedAdditional.fileSystem!.write!.push(gitDir);
+      if (workspaceWrite && isGitCommand) {
+        const gitDir = path.join(this.options.workspace, '.git');
+        if (!mergedAdditional.fileSystem!.write!.includes(gitDir)) {
+          mergedAdditional.fileSystem!.write!.push(gitDir);
+        }
       }
     }
 
@@ -150,6 +173,7 @@ export class MacOsSandboxManager implements SandboxManager {
       this.options.workspace,
       [
         ...(req.policy?.allowedPaths || []),
+        ...(req.policy?.additionalPermissions?.fileSystem?.read || []),
         ...(this.options.includeDirectories || []),
       ],
     );

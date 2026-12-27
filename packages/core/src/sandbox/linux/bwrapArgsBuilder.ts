@@ -90,12 +90,15 @@ export async function buildBwrapArgs(
   }
 
   for (const allowedPath of resolvedPaths.policyAllowed) {
+    const allowedFlag: MountType = isReadOnlyCommand
+      ? '--ro-bind-try'
+      : '--bind-try';
     if (fs.existsSync(allowedPath)) {
-      mounts.push({ type: '--bind-try', src: allowedPath, dest: allowedPath });
+      mounts.push({ type: allowedFlag, src: allowedPath, dest: allowedPath });
     } else {
       const parent = dirname(allowedPath);
       mounts.push({
-        type: isReadOnlyCommand ? '--ro-bind-try' : '--bind-try',
+        type: allowedFlag,
         src: parent,
         dest: parent,
       });
@@ -178,6 +181,7 @@ export async function buildBwrapArgs(
     resolvedPaths.workspace.original,
     resolvedPaths.workspace.resolved,
     ...resolvedPaths.policyAllowed,
+    ...resolvedPaths.policyRead,
     ...resolvedPaths.globalIncludes,
   ]);
   const findPatterns = getSecretFileFindArgs();

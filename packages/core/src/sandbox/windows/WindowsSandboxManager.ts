@@ -90,6 +90,10 @@ export class WindowsSandboxManager implements SandboxManager {
     return this.options;
   }
 
+  supportsVirtualCommand(command: string): boolean {
+    return command === '__read' || command === '__write';
+  }
+
   private ensureGovernanceFilesExist(workspace: string): void {
     if (this.governanceFilesInitialized) return;
 

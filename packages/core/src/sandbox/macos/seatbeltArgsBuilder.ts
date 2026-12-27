@@ -236,6 +236,7 @@ export function buildSeatbeltProfile(options: SeatbeltArgsOptions): string {
     resolvedPaths.workspace.resolved,
     resolvedPaths.workspace.original,
     ...resolvedPaths.policyAllowed,
+    ...resolvedPaths.policyRead,
     ...resolvedPaths.globalIncludes,
   ];
 

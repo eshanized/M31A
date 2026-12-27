@@ -4,6 +4,10 @@ import {
   type SandboxRequest,
 } from '../../services/sandboxManager.js';
 import { isValidPathString } from '../../utils/paths.js';
+import {
+  getSandboxNodeExecutable,
+  SANDBOX_GLOB_SCRIPT,
+} from './sandboxGlob.js';
 
 /**
  * Validates if the requested paths are within the allowed workspace or allowed paths.
@@ -74,6 +78,24 @@ export function handleReadWriteCommands(
         );
       }
     }
+  } else if (req.command === '__glob') {
+    if (
+      req.args.length !== 1 ||
+      !validatePaths(req.args, workspace, allowedPaths)
+    ) {
+      throw new Error(
+        `Sandbox Error: Path traversal or unauthorized access attempt detected in __glob: ${req.args.join(', ')}`,
+      );
+    }
+    const nodeExecutable = getSandboxNodeExecutable();
+    if (!nodeExecutable) {
+      throw new Error(
+        'Sandbox Error: Node.js runtime is unavailable for sandbox-native glob discovery.',
+      );
+    }
+    mergedAdditional.fileSystem!.read!.push(req.args[0]);
+    finalCommand = nodeExecutable;
+    finalArgs = ['-e', SANDBOX_GLOB_SCRIPT];
   }
 
   return { command: finalCommand, args: finalArgs };

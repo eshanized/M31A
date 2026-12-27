@@ -7,6 +7,7 @@ import {
   getFileSystemCapabilities,
   StandardFileSystemService,
 } from '../services/fileSystemService.js';
+import { canExecuteCliSearchOnBackend } from './tool-capabilities.js';
 import {
   BaseDeclarativeTool,
   BaseToolInvocation,
@@ -217,7 +218,7 @@ class GrepToolInvocation extends BaseToolInvocation<
         };
       }
 
-      if (!dirCaps.execute && !this.config.sandboxManager) {
+      if (!canExecuteCliSearchOnBackend(this.config, fsService, searchDirAbs)) {
         const err = createUnsupportedCapabilityError('execute', searchDirAbs);
         return {
           llmContent: err.message,
@@ -225,7 +226,7 @@ class GrepToolInvocation extends BaseToolInvocation<
             'Error: Filesystem backend does not support ripgrep execution.',
           error: {
             message: err.message,
-            type: ToolErrorType.GREP_EXECUTION_ERROR,
+            type: ToolErrorType.UNSUPPORTED_BACKEND_CAPABILITY,
           },
         };
       }

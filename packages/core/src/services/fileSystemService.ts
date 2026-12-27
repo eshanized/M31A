@@ -34,6 +34,8 @@ export interface FileSystemGlobOptions {
   follow?: boolean;
   absolute?: boolean;
   signal?: AbortSignal;
+  maxEntries?: number;
+  maxDepth?: number;
 }
 
 export interface FileSystemGlobEntry {
