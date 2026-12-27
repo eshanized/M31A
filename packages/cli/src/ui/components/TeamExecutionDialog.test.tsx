@@ -101,6 +101,40 @@ describe('buildTeamTimeline', () => {
       [...timeline.map((entry) => entry.ts)].sort(),
     );
   });
+
+  it('deduplicates live run_started and mission_log events against persisted state', () => {
+    const timeline = buildTeamTimeline(state, [
+      {
+        type: 'run_started',
+        run: state.runs[0]!,
+      },
+      {
+        type: 'mission_log',
+        entry: state.missionLog[0]!,
+      },
+    ]);
+    expect(
+      timeline.filter((entry) =>
+        entry.label.startsWith('run started run_0001'),
+      ),
+    ).toHaveLength(1);
+    expect(
+      timeline.filter((entry) => entry.label.startsWith('report alice:')),
+    ).toHaveLength(1);
+  });
+
+  it('preserves distinct events that share identical timestamps and labels', () => {
+    const sameTsState: TeamState = {
+      ...state,
+      mailbox: [state.mailbox[0]!, { ...state.mailbox[0]!, id: 'msg_0002' }],
+    };
+    const timeline = buildTeamTimeline(sameTsState);
+    expect(
+      timeline.filter((entry) =>
+        entry.label.startsWith('message lead -> alice: Status'),
+      ),
+    ).toHaveLength(2);
+  });
 });
 
 describe('applyTeamEvent', () => {
@@ -228,6 +262,74 @@ describe('TeamExecutionDialog interactions', () => {
     });
     await waitFor(() => {
       expect(lastFrame()).toContain('Message sent to alice.');
+    });
+    unmount();
+  });
+
+  it('cancels the active run on x and surfaces synchronous errors', async () => {
+    const activeRunState: TeamState = {
+      ...renderState,
+      runs: [
+        {
+          ...state.runs[0]!,
+          id: 'run_active',
+          status: 'running',
+          endedAt: undefined,
+        },
+      ],
+    };
+    const onCancelRun = vi.fn(() => {
+      throw new Error('cancel denied');
+    });
+    const { lastFrame, stdin, unmount } = await renderWithProviders(
+      <TeamExecutionDialog
+        teamState={activeRunState}
+        onClose={vi.fn()}
+        onCancelRun={onCancelRun}
+      />,
+      { width: 140 },
+    );
+
+    await act(async () => {
+      stdin.write('x');
+    });
+
+    await waitFor(() => {
+      expect(onCancelRun).toHaveBeenCalledWith('run_active');
+      expect(lastFrame()).toContain(
+        'Failed to cancel run run_active: cancel denied',
+      );
+    });
+    unmount();
+  });
+
+  it('surfaces synchronous errors when sending a message fails', async () => {
+    const onSendMessage = vi.fn(() => {
+      throw new Error('mailbox locked');
+    });
+    const { lastFrame, stdin, unmount } = await renderWithProviders(
+      <TeamExecutionDialog
+        teamState={renderState}
+        onClose={vi.fn()}
+        onSendMessage={onSendMessage}
+      />,
+      { width: 140 },
+    );
+
+    await act(async () => {
+      stdin.write('m');
+    });
+    await act(async () => {
+      stdin.write('hello');
+    });
+    await act(async () => {
+      stdin.write('\r');
+    });
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain(
+        'Failed to send message to alice: mailbox locked',
+      );
     });
     unmount();
   });

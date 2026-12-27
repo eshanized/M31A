@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Box, Text, useStdout } from 'ink';
 import type { TeamEvent, TeamState, TeamTask } from '@m31a/core';
 import { useKeypress } from '../hooks/useKeypress.js';
+import { Icon } from '../icons/Icon.js';
 import { theme } from '../semantic-colors.js';
 
 export interface TeamExecutionDialogProps {
@@ -92,9 +93,10 @@ export interface TeamTimelineEntry {
 
 /**
  * Builds a consistently ordered timeline from persisted state plus any live
- * events. Live events already applied to the persisted state are de-duplicated
- * by timestamp+label; ordering is by timestamp with stable insertion order as
- * the tie-breaker, so out-of-order event delivery still renders chronologically.
+ * events. Persisted records and live events share stable per-entity keys so
+ * already-applied live events do not duplicate persisted entries while distinct
+ * events with matching timestamps and labels are preserved. Ordering is by
+ * timestamp with stable insertion order as the tie-breaker.
  */
 export function buildTeamTimeline(
   state: TeamState | undefined,
@@ -103,41 +105,94 @@ export function buildTeamTimeline(
   if (!state) return [];
   const entries: TeamTimelineEntry[] = [];
   const seen = new Set<string>();
-  const push = (ts: string, label: string) => {
-    const key = `${ts} ${label}`;
+  const push = (key: string, ts: string, label: string) => {
     if (seen.has(key)) return;
     seen.add(key);
     entries.push({ ts, label });
   };
 
   for (const task of state.tasks) {
-    push(task.createdAt, `task created ${task.id} ${task.title}`);
+    push(
+      `task:${task.id}:created`,
+      task.createdAt,
+      `task created ${task.id} ${task.title}`,
+    );
   }
   for (const message of state.mailbox) {
     push(
+      `msg:${message.id}`,
       message.sentAt,
       `message ${message.from} -> ${message.to}: ${message.subject}`,
     );
   }
   for (const log of state.missionLog) {
     push(
+      `log:${log.id}`,
       log.ts,
       `report ${log.agentId}: ${log.summary}${log.evidence?.length ? ` [${log.evidence.length} evidence item(s)]` : ''}`,
     );
   }
   for (const run of state.runs) {
-    if (run.createdAt)
-      push(run.createdAt, `run queued ${run.id} ${run.agentId}`);
-    if (run.startedAt) push(run.startedAt, `run started ${run.id}`);
+    if (run.createdAt) {
+      push(
+        `run:${run.id}:queued`,
+        run.createdAt,
+        `run queued ${run.id} ${run.agentId}`,
+      );
+    }
+    if (run.startedAt) {
+      push(
+        `run:${run.id}:started`,
+        run.startedAt,
+        `run started ${run.id} ${run.agentId}`,
+      );
+    }
     if (run.endedAt) {
       push(
+        `run:${run.id}:ended`,
         run.endedAt,
         `run ${run.status} ${run.id}${run.error ? `: ${run.error}` : ''}`,
       );
     }
   }
   for (const event of events) {
-    push(teamEventTimestamp(event), teamEventLabel(event));
+    let key: string;
+    switch (event.type) {
+      case 'member_spawned':
+        key = `member:${event.member.id}:spawned`;
+        break;
+      case 'member_shutdown':
+        key = `member:${event.agentId}:stopped`;
+        break;
+      case 'task_created':
+        key = `task:${event.task.id}:created`;
+        break;
+      case 'task_updated':
+        key = `task:${event.task.id}:updated:${event.task.updatedAt}:${event.task.status}`;
+        break;
+      case 'message_sent':
+        key = `msg:${event.message.id}`;
+        break;
+      case 'mission_log':
+        key = `log:${event.entry.id}`;
+        break;
+      case 'run_queued':
+        key = `run:${event.run.id}:queued`;
+        break;
+      case 'run_started':
+        key = `run:${event.run.id}:started`;
+        break;
+      case 'run_completed':
+      case 'run_failed':
+      case 'run_cancelled':
+        key = `run:${event.run.id}:ended`;
+        break;
+      default: {
+        const exhaustive: never = event;
+        key = exhaustive;
+      }
+    }
+    push(key, teamEventTimestamp(event), teamEventLabel(event));
   }
   return entries.sort((a, b) => a.ts.localeCompare(b.ts));
 }
@@ -276,8 +331,11 @@ export const TeamExecutionDialog = ({
     );
   }, [liveState, filter, collapseCompleted]);
 
-  const selectedTask =
-    visibleTasks[Math.min(selectedIndex, Math.max(0, visibleTasks.length - 1))];
+  const clampedSelectedIndex = Math.min(
+    selectedIndex,
+    Math.max(0, visibleTasks.length - 1),
+  );
+  const selectedTask = visibleTasks[clampedSelectedIndex];
 
   const selectedWorkspace = selectedTask?.assignee
     ? liveState?.members.find((m) => m.id === selectedTask.assignee)
@@ -323,11 +381,14 @@ export const TeamExecutionDialog = ({
           if (body && to && onSendMessage) {
             const subject = `Update on ${selectedTask?.title ?? 'task'}`;
             setNotice(`Sending message to ${to} via agent_team…`);
-            void Promise.resolve(
-              onSendMessage(to, subject, body, selectedTask?.id),
-            )
+            void Promise.resolve()
+              .then(() => onSendMessage(to, subject, body, selectedTask?.id))
               .then(() => setNotice(`Message sent to ${to}.`))
-              .catch(() => setNotice(`Failed to send message to ${to}.`));
+              .catch((error: unknown) => {
+                const detail =
+                  error instanceof Error ? `: ${error.message}` : '.';
+                setNotice(`Failed to send message to ${to}${detail}`);
+              });
           }
           setComposing(false);
           setMessageDraft('');
@@ -373,9 +434,13 @@ export const TeamExecutionDialog = ({
         );
         if (activeRun) {
           setNotice(`Cancelling run ${activeRun.id} via agent_team…`);
-          void Promise.resolve(onCancelRun(activeRun.id)).catch(() => {
-            setNotice(`Failed to cancel run ${activeRun.id}.`);
-          });
+          void Promise.resolve()
+            .then(() => onCancelRun(activeRun.id))
+            .catch((error: unknown) => {
+              const detail =
+                error instanceof Error ? `: ${error.message}` : '.';
+              setNotice(`Failed to cancel run ${activeRun.id}${detail}`);
+            });
         } else {
           setNotice('No queued or running run for the selected task.');
         }
@@ -465,10 +530,15 @@ export const TeamExecutionDialog = ({
       </Box>
       {visibleTasks.map((task, index) => {
         const unresolved = unresolvedDependencies(liveState, task);
-        const marker = index === selectedIndex ? '▸' : '•';
+        const isSelected = index === clampedSelectedIndex;
         return (
           <Text key={task.id}>
-            {marker} {task.id} [{task.status}] {task.title}
+            <Icon
+              name={isSelected ? 'forward' : 'bullet'}
+              decorative
+              trailingSpace
+            />
+            {task.id} [{task.status}] {task.title}
             {task.assignee ? ` -> ${task.assignee}` : ''}
             {unresolved.length
               ? ` | blocked by: ${unresolved.map((d) => `${d.id} (${d.reason})`).join(', ')}`

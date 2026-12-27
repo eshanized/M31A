@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import {
   AGENT_TEAM_TOOL_NAME,
@@ -42,6 +43,35 @@ function hasTeamToolShape(value: unknown): value is TeamToolLike {
   );
 }
 
+function isInsideRoot(root: string, candidate: string): boolean {
+  const relative = path.relative(root, candidate);
+  return (
+    Boolean(relative) &&
+    relative !== '..' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+}
+
+function assertToolSucceeded(result: unknown, fallbackMessage: string): void {
+  if (
+    typeof result === 'object' &&
+    result !== null &&
+    'error' in result &&
+    result.error !== undefined &&
+    result.error !== null
+  ) {
+    const err = result.error;
+    const msg =
+      typeof err === 'object' &&
+      'message' in err &&
+      typeof err.message === 'string'
+        ? err.message
+        : fallbackMessage;
+    throw new Error(msg);
+  }
+}
+
 /**
  * Resolves a teammate workspace only when it stays inside the project's
  * worktrees directory, mirroring the guard used by the team run handler.
@@ -51,15 +81,21 @@ export function resolveProjectWorktree(
   projectRoot: string,
 ): string | undefined {
   const worktreesRoot = path.resolve(projectRoot, '.m31a', 'worktrees');
-  const resolved = path.resolve(workspacePath);
-  const relative = path.relative(worktreesRoot, resolved);
-  if (
-    !relative ||
-    relative === '..' ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative)
-  ) {
+  const resolved = path.resolve(projectRoot, workspacePath);
+  if (!isInsideRoot(worktreesRoot, resolved)) {
     return undefined;
+  }
+  if (fs.existsSync(worktreesRoot) && fs.existsSync(resolved)) {
+    try {
+      const realRoot = fs.realpathSync(worktreesRoot);
+      const realResolved = fs.realpathSync(resolved);
+      if (!isInsideRoot(realRoot, realResolved)) {
+        return undefined;
+      }
+      return realResolved;
+    } catch {
+      return undefined;
+    }
   }
   return resolved;
 }
@@ -131,22 +167,30 @@ export const teamsCommand: SlashCommand = {
           onCancelRun={
             tool
               ? async (runId) => {
-                  await tool.build({ action: 'run_cancel', runId }).execute();
+                  const result = await tool
+                    .build({ action: 'run_cancel', teamName, runId })
+                    .execute();
+                  assertToolSucceeded(result, `Failed to cancel run ${runId}.`);
                 }
               : undefined
           }
           onSendMessage={
             tool
               ? async (to, subject, body, taskId) => {
-                  await tool
+                  const result = await tool
                     .build({
                       action: 'message_send',
+                      teamName,
                       to,
                       subject,
                       body,
                       taskId,
                     })
                     .execute();
+                  assertToolSucceeded(
+                    result,
+                    `Failed to send message to ${to}.`,
+                  );
                 }
               : undefined
           }
