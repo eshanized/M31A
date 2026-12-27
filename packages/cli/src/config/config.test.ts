@@ -28,6 +28,7 @@ import {
 } from './settings.js';
 import { createMockSettings } from '../test-utils/settings.js';
 import * as ServerConfig from '@m31a/core';
+import { loadSandboxConfig } from './sandboxConfig.js';
 
 import { isWorkspaceTrusted } from './trustedFolders.js';
 import { RESUME_LATEST } from '../utils/sessionUtils.js';
@@ -4090,6 +4091,122 @@ describe('loadCliConfig settings persistence callbacks', () => {
       enabled: true,
       name: 'M31A Bot',
       email: 'm31a-bot@example.com',
+    });
+  });
+
+  describe('toolSandboxing and sandboxNetworkAccess plumbing', () => {
+    it('preserves sandboxNetworkAccess and sandboxAllowedPaths when toolSandboxing is enabled without loadSandboxConfig', async () => {
+      process.argv = ['node', 'script.js'];
+      const argv = await parseArguments(createTestMergedSettings());
+      vi.mocked(loadSandboxConfig).mockResolvedValueOnce(undefined);
+
+      const settingsWithToolSandbox = createMockSettings({
+        security: {
+          toolSandboxing: true,
+        },
+        tools: {
+          sandboxNetworkAccess: true,
+          sandboxAllowedPaths: ['/extra/bin', '/extra/bin'],
+        },
+      });
+
+      const config = await loadCliConfig(
+        settingsWithToolSandbox.merged,
+        'tool-sandbox-network-session',
+        argv,
+        { loadedSettings: settingsWithToolSandbox },
+      );
+
+      expect(config.getSandbox()).toMatchObject({
+        enabled: true,
+        networkAccess: true,
+        allowedPaths: ['/extra/bin'],
+      });
+    });
+
+    it('defaults toolSandboxing networkAccess to false when sandboxNetworkAccess is unset', async () => {
+      process.argv = ['node', 'script.js'];
+      const argv = await parseArguments(createTestMergedSettings());
+      vi.mocked(loadSandboxConfig).mockResolvedValueOnce(undefined);
+
+      const settingsWithToolSandbox = createMockSettings({
+        security: {
+          toolSandboxing: true,
+        },
+      });
+
+      const config = await loadCliConfig(
+        settingsWithToolSandbox.merged,
+        'tool-sandbox-default-network-session',
+        argv,
+        { loadedSettings: settingsWithToolSandbox },
+      );
+
+      expect(config.getSandbox()).toMatchObject({
+        enabled: true,
+        networkAccess: false,
+        allowedPaths: [],
+      });
+    });
+
+    it('allows sandboxNetworkAccess: false to disable networkAccess on a loaded sandboxConfig', async () => {
+      process.argv = ['node', 'script.js'];
+      const argv = await parseArguments(createTestMergedSettings());
+      vi.mocked(loadSandboxConfig).mockResolvedValueOnce({
+        enabled: true,
+        command: 'docker',
+        allowedPaths: [],
+        networkAccess: true,
+      });
+
+      const settingsDisableNetwork = createMockSettings({
+        tools: {
+          sandboxNetworkAccess: false,
+        },
+      });
+
+      const config = await loadCliConfig(
+        settingsDisableNetwork.merged,
+        'sandbox-disable-network-session',
+        argv,
+        { loadedSettings: settingsDisableNetwork },
+      );
+
+      expect(config.getSandbox()).toMatchObject({
+        enabled: true,
+        command: 'docker',
+        networkAccess: false,
+      });
+    });
+
+    it('preserves explicit networkAccess: false on a loaded sandboxConfig even when sandboxNetworkAccess is true', async () => {
+      process.argv = ['node', 'script.js'];
+      const argv = await parseArguments(createTestMergedSettings());
+      vi.mocked(loadSandboxConfig).mockResolvedValueOnce({
+        enabled: true,
+        command: 'docker',
+        allowedPaths: [],
+        networkAccess: false,
+      });
+
+      const settingsEnableNetwork = createMockSettings({
+        tools: {
+          sandboxNetworkAccess: true,
+        },
+      });
+
+      const config = await loadCliConfig(
+        settingsEnableNetwork.merged,
+        'sandbox-explicit-deny-session',
+        argv,
+        { loadedSettings: settingsEnableNetwork },
+      );
+
+      expect(config.getSandbox()).toMatchObject({
+        enabled: true,
+        command: 'docker',
+        networkAccess: false,
+      });
     });
   });
 });

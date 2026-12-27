@@ -432,7 +432,10 @@ export class VerifyToolInvocation extends BaseToolInvocation<
           () => {},
           options.abortSignal,
           false,
-          options.shellExecutionConfig,
+          {
+            ...options.shellExecutionConfig,
+            discoverLoginShellPath: true,
+          },
         );
         const execResult = await handle.result;
         const exitCode = execResult.exitCode ?? (execResult.error ? 1 : 0);
