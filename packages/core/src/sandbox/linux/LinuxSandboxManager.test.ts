@@ -159,5 +159,24 @@ describe('LinuxSandboxManager', () => {
         }),
       ).rejects.toThrow(/Cannot override/);
     });
+
+    it('does not let fileSystem.read permissions authorize __write', async () => {
+      const outsideFile = '/tmp/outside-read-only/file.txt';
+      await expect(
+        manager.prepareCommand({
+          command: '__write',
+          args: [outsideFile],
+          cwd: workspace,
+          env: {},
+          policy: {
+            additionalPermissions: {
+              fileSystem: {
+                read: [outsideFile],
+              },
+            },
+          },
+        }),
+      ).rejects.toThrow(/Path traversal or unauthorized access attempt/);
+    });
   });
 });

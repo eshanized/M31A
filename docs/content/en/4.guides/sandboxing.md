@@ -100,6 +100,26 @@ process. `tools.sandbox`, `tools.sandboxAllowedPaths`, and
 `tools.sandboxNetworkAccess` configure the legacy process-level mechanism.
 `security.enableConseca` enables an experimental context-aware security checker.
 
+## File discovery support and limitations
+
+M31A exposes `glob`, `list_directory`, and `grep_search` based on the active
+filesystem backend's effective capabilities rather than the configured tool
+name list alone, and never silently falls back to the host filesystem for
+sandbox- or ACP-managed paths:
+
+- **Standard local filesystem:** supports `glob`, `list_directory`, and `grep_search`.
+- **Linux (`bwrap`) and macOS (Seatbelt) sandboxes:** support read-only,
+  sandbox-native `glob` via the internal `__glob` virtual command (zero-dependency
+  Node walker, JSON over `stdin`, canonical `realpath` containment, symlink
+  escape blocking, `follow: false`, `maxDepth` 64, `maxEntries` 10,000, `8 MiB`
+  output limit, and `30s` default execution timeout). Running inside a Node SEA
+  binary disables `__glob` because no standalone `node` binary is guaranteed.
+- **Windows-native sandbox (`M31aSandbox.exe`), `LocalSandboxManager`, and `NoopSandboxManager`:**
+  report `glob: false`; `glob` is withheld from the model and returns
+  `UNSUPPORTED_BACKEND_CAPABILITY` (`ENOTSUP`) if invoked directly.
+- **Directory listing (`list_directory`):** sandbox backends do not yet expose
+  `stat`/`readdir`, so `list_directory` is withheld when unavailable.
+
 ## Recommendations
 
 - Keep `default` approval mode in untrusted repositories.

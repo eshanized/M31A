@@ -365,6 +365,64 @@ describe('AcpSessionManager', () => {
     );
 
     expect(mockConfig.setFileSystemService).toHaveBeenCalled();
+    const configuredFs = mockConfig.setFileSystemService.mock.calls[0][0];
+    expect(configuredFs.getCapabilities?.('/tmp').glob).toBe(false);
+  });
+
+  it('should wire permission-gated terminal glob discovery when client supports fs.readTextFile and terminal', async () => {
+    mockConfig.getContentGeneratorConfig = vi.fn().mockReturnValue({
+      apiKey: 'test-key',
+    });
+    const release = vi.fn().mockResolvedValue(undefined);
+    const kill = vi.fn().mockResolvedValue(undefined);
+    const createTerminal = vi.fn().mockResolvedValue({
+      id: 'term-1',
+      waitForExit: async () => ({ exitCode: 0 }),
+      currentOutput: async () => ({
+        output: JSON.stringify({
+          entries: [{ fullPath: '/tmp/found.ts', mtimeMs: 42 }],
+          truncated: false,
+        }),
+        truncated: false,
+      }),
+      kill,
+      release,
+    });
+    Object.assign(mockConnection, { createTerminal });
+    mockConnection.requestPermission
+      .mockResolvedValueOnce({
+        outcome: { outcome: 'selected', optionId: 'reject_once' },
+      })
+      .mockResolvedValueOnce({
+        outcome: { outcome: 'selected', optionId: 'allow_always' },
+      });
+
+    manager.setClientCapabilities({
+      fs: { readTextFile: true, writeTextFile: true },
+      terminal: true,
+    });
+
+    await manager.newSession({ cwd: '/tmp', mcpServers: [] }, {});
+
+    const configuredFs = mockConfig.setFileSystemService.mock.calls[0][0];
+    expect(configuredFs.getCapabilities?.('/tmp').glob).toBe(true);
+
+    // Rejected permission denies discovery without calling createTerminal
+    await expect(
+      configuredFs.glob!('**/*.ts', { cwd: '/tmp' }),
+    ).rejects.toMatchObject({ code: 'EACCES' });
+    expect(createTerminal).not.toHaveBeenCalled();
+
+    // allow_always authorizes this and subsequent calls without re-prompting
+    await expect(
+      configuredFs.glob!('**/*.ts', { cwd: '/tmp' }),
+    ).resolves.toEqual([{ fullPath: '/tmp/found.ts', mtimeMs: 42 }]);
+    await expect(
+      configuredFs.glob!('**/*.ts', { cwd: '/tmp' }),
+    ).resolves.toEqual([{ fullPath: '/tmp/found.ts', mtimeMs: 42 }]);
+
+    expect(mockConnection.requestPermission).toHaveBeenCalledTimes(2);
+    expect(createTerminal).toHaveBeenCalledTimes(2);
   });
 
   it('should start auto memory for new ACP sessions', async () => {

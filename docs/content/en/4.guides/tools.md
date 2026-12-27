@@ -25,6 +25,14 @@ Built-in tool names are declared in
 | `git_status` | Inspect concise `git status --short --branch` output for the workspace. |
 | `git_diff` | Inspect working tree or staged `git diff` (optionally `--stat` or scoped to a path). |
 
+Discovery tools (`glob`, `list_directory`, and `grep_search`) are gated by the
+active filesystem backend's effective capabilities across all workspace roots.
+When a backend cannot execute a tool, it is omitted from tool declarations and
+prompt instructions, and direct invocations return
+`UNSUPPORTED_BACKEND_CAPABILITY` (distinct from runtime execution errors). See
+[Sandboxing and trust](/en/guides/sandboxing#file-discovery-support-and-limitations)
+and [ACP](/en/guides/acp#capabilities) for backend-specific details.
+
 ## Native LSP
 
 The built-in `lsp` tool gives the agent direct access to semantic code intelligence from installed stdio language servers (definitions, references, hover types, symbols, implementations, type definitions, call hierarchies, diagnostics, completions, code-action previews, and rename previews) without requiring an IDE or external MCP server.

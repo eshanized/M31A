@@ -51,14 +51,16 @@ export function handleReadWriteCommands(
   mergedAdditional: SandboxPermissions,
   workspace: string,
   allowedPaths: string[] = [],
+  allowedReadPaths: string[] = [],
 ): { command: string; args: string[] } {
   let finalCommand = req.command;
   let finalArgs = req.args;
+  const readAllowedPaths = [...allowedPaths, ...allowedReadPaths];
 
   if (req.command === '__read') {
     finalCommand = '/bin/cat';
     if (req.args.length > 0) {
-      if (validatePaths(req.args, workspace, allowedPaths)) {
+      if (validatePaths(req.args, workspace, readAllowedPaths)) {
         mergedAdditional.fileSystem!.read!.push(...req.args);
       } else {
         throw new Error(
@@ -81,7 +83,7 @@ export function handleReadWriteCommands(
   } else if (req.command === '__glob') {
     if (
       req.args.length !== 1 ||
-      !validatePaths(req.args, workspace, allowedPaths)
+      !validatePaths(req.args, workspace, readAllowedPaths)
     ) {
       throw new Error(
         `Sandbox Error: Path traversal or unauthorized access attempt detected in __glob: ${req.args.join(', ')}`,

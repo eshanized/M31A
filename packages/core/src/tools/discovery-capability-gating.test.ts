@@ -347,4 +347,23 @@ describe('discovery tool capability gating and error classification', () => {
     expect(result.llmContent).toContain('file-0000.ts');
     expect(result.llmContent).not.toContain(`file-${total - 1}.ts`);
   });
+
+  it('surfaces backend truncation metadata in GlobTool output', async () => {
+    const root = await makeTempDir('m31a-glob-backend-trunc-');
+    const keptFile = path.join(root, 'kept.ts');
+    const backend = createGlobOnlyBackend(async (_patterns, opts) => {
+      opts.onResultMetadata?.({ truncated: true });
+      return [{ fullPath: keptFile, mtimeMs: Date.now() }];
+    });
+    const config = createTestConfig([root], backend);
+
+    const result = await new GlobTool(config, createMockMessageBus())
+      .build({ pattern: '*.ts' })
+      .execute({ abortSignal });
+
+    expect(result.error).toBeUndefined();
+    expect(result.llmContent).toContain(keptFile);
+    expect(result.llmContent).toContain('backend discovery limit was reached');
+    expect(result.returnDisplay).toContain('backend truncated');
+  });
 });
