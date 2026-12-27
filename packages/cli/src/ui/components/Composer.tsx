@@ -18,7 +18,6 @@ import { QueuedMessageDisplay } from './QueuedMessageDisplay.js';
 import { QueuedPrompts } from './QueuedPrompts.js';
 import { OverflowProvider } from '../contexts/OverflowContext.js';
 import { ConfigInitDisplay } from './ConfigInitDisplay.js';
-import { TodoTray } from './messages/Todo.js';
 import { useComposerStatus } from '../hooks/useComposerStatus.js';
 import { appEvents, AppEvent } from '../../utils/events.js';
 
@@ -105,8 +104,6 @@ export const Composer = ({ isFocused = true }: { isFocused?: boolean }) => {
       )}
 
       {showUiDetails && <QueuedPrompts />}
-
-      {showUiDetails && !hasSidebar && <TodoTray />}
 
       {showShortcutsHelp && <ShortcutsHelp />}
 

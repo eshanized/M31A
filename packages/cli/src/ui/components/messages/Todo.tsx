@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useMemo } from 'react';
-import { type TodoList } from '@m31a/core';
+import { type TodoList, type TodoStatus } from '@m31a/core';
 import { useUIState } from '../../contexts/UIStateContext.js';
 import type { HistoryItemToolGroup } from '../../types.js';
 import { Checklist } from '../Checklist.js';
@@ -8,25 +8,55 @@ import type { ChecklistItemData } from '../ChecklistItem.js';
 import { formatCommand } from '../../key/keybindingUtils.js';
 import { Command } from '../../key/keyBindings.js';
 
+const TODO_STATUSES: readonly TodoStatus[] = [
+  'pending',
+  'in_progress',
+  'completed',
+  'cancelled',
+  'blocked',
+];
+
+function isTodoList(value: unknown): value is TodoList {
+  if (typeof value !== 'object' || value === null || !('todos' in value)) {
+    return false;
+  }
+  const todos = (value as { todos: unknown }).todos;
+  if (!Array.isArray(todos)) {
+    return false;
+  }
+  return todos.every(
+    (todo) =>
+      typeof todo === 'object' &&
+      todo !== null &&
+      'description' in todo &&
+      typeof todo.description === 'string' &&
+      'status' in todo &&
+      typeof todo.status === 'string' &&
+      (TODO_STATUSES as readonly string[]).includes(todo.status),
+  );
+}
+
 export const TodoTray: React.FC = () => {
   const uiState = useUIState();
 
   const todos: TodoList | null = useMemo(() => {
-    // Find the most recent todo list written by tools that output a TodoList (e.g., WriteTodosTool or Tracker tools)
+    // Find the most recent todo list written by tools that output a TodoList
+    // (e.g., WriteTodosTool or Tracker tools). Both the history scan and the
+    // scan within a tool group run newest-first, so the latest update wins —
+    // including an explicitly cleared (empty) list. Malformed results are
+    // skipped rather than treated as a todo update.
     for (let i = uiState.history.length - 1; i >= 0; i--) {
       const entry = uiState.history[i];
       if (entry.type !== 'tool_group') {
         continue;
       }
       const toolGroup = entry as HistoryItemToolGroup;
-      for (const tool of toolGroup.tools) {
-        if (
-          typeof tool.resultDisplay !== 'object' ||
-          !('todos' in tool.resultDisplay)
-        ) {
+      for (let j = toolGroup.tools.length - 1; j >= 0; j--) {
+        const resultDisplay: unknown = toolGroup.tools[j].resultDisplay;
+        if (!isTodoList(resultDisplay)) {
           continue;
         }
-        return tool.resultDisplay;
+        return resultDisplay;
       }
     }
     return null;

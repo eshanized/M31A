@@ -133,7 +133,7 @@ export const AUTOMATIC_SIDEBAR_SECTIONS: readonly AutomaticSidebarSection[] = [
     id: 'status-and-todos',
     label: 'Session status and todos',
     description:
-      'Context summary and todo tray in the full layout (toggle: showSessionStatus)',
+      'Context summary (full layout) and todo tray; when this toggle is off or no sidebar is shown, the todo tray falls back above the composer (toggle: showSessionStatus)',
   },
   {
     id: 'transient-indicators',

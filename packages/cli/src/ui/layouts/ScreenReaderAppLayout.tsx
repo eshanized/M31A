@@ -11,6 +11,7 @@ import { useUIState } from '../contexts/UIStateContext.js';
 import { useInputState } from '../contexts/InputContext.js';
 import { useFlickerDetector } from '../hooks/useFlickerDetector.js';
 import { StreamingState } from '../types.js';
+import { TodoTray } from '../components/messages/Todo.js';
 import {
   SCREEN_READER_WIDTH_PERCENT,
   getScreenReaderContentWidth,
@@ -63,6 +64,8 @@ export const ScreenReaderAppLayout: React.FC = () => {
         height={copyModeEnabled ? uiState.stableControlsHeight : undefined}
       >
         {copyModeEnabled && <CopyModeWarning />}
+        {/* No sidebar in this layout; the tray renders here instead. */}
+        <TodoTray />
         {uiState.customDialog ? (
           uiState.customDialog
         ) : uiState.dialogsVisible ? (

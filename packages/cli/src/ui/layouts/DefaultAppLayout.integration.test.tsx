@@ -4,7 +4,8 @@ import { AuthType, type Config } from '@m31a/core';
 import { renderWithProviders } from '../../test-utils/render.js';
 import { createMockSettings } from '../../test-utils/settings.js';
 import { DefaultAppLayout } from './DefaultAppLayout.js';
-import { StreamingState } from '../types.js';
+import { CoreToolCallStatus } from '@m31a/core';
+import { StreamingState, type HistoryItem } from '../types.js';
 import { useAlternateBuffer } from '../hooks/useAlternateBuffer.js';
 
 // Keep non-Sidebar layout slots deterministic so the real Sidebar integration
@@ -203,6 +204,85 @@ describe('<DefaultAppLayout /> with real <Sidebar />', () => {
     expect(frame).toContain('Main conversation content');
     await expect(renderResult).toMatchSvgSnapshot();
     renderResult.unmount();
+  });
+
+  describe('TodoTray visibility across layouts', () => {
+    const todoHistory: HistoryItem[] = [
+      {
+        type: 'tool_group',
+        id: 'todo-group',
+        tools: [
+          {
+            name: 'write_todos',
+            callId: 'todo-call-1',
+            status: CoreToolCallStatus.Success,
+            resultDisplay: {
+              todos: [{ description: 'TodoAlpha', status: 'in_progress' }],
+            },
+          },
+        ],
+      },
+    ] as unknown as HistoryItem[];
+
+    const settingsWithoutSessionStatus = () =>
+      createMockSettings({
+        ui: {
+          showUserIdentity: false,
+          sidebar: {
+            items: ['workspace', 'git-branch', 'model-name', 'context-used'],
+            showSessionStatus: false,
+          },
+        },
+      });
+
+    const countTodoOccurrences = (frame: string) =>
+      (frame.match(/TodoAlpha/g) ?? []).length;
+
+    it.each([
+      ['alternate buffer, sidebar enabled', true, 30, settings, 1],
+      ['inline buffer, compact sidebar enabled', false, 30, settings, 1],
+      ['alternate buffer, sidebar disabled', true, 0, settings, 1],
+      ['inline buffer, sidebar disabled', false, 0, settings, 1],
+      [
+        'alternate buffer, session status hidden',
+        true,
+        30,
+        settingsWithoutSessionStatus(),
+        1,
+      ],
+      [
+        'inline buffer, session status hidden',
+        false,
+        30,
+        settingsWithoutSessionStatus(),
+        1,
+      ],
+    ])(
+      'shows todos exactly once: %s',
+      async (_label, alternate, sidebarWidth, layoutSettings, expected) => {
+        vi.mocked(useAlternateBuffer).mockReturnValue(alternate);
+
+        const renderResult = await renderWithProviders(<DefaultAppLayout />, {
+          config: createMockConfig(),
+          settings: layoutSettings,
+          width: 100,
+          uiState: {
+            ...baseUiState,
+            history: todoHistory,
+            // Expanded tray: at sidebar width 30 the collapsed title row
+            // truncates the in-progress item out of view.
+            showFullTodos: true,
+            terminalWidth: 100,
+            terminalHeight: 24,
+            mainAreaWidth: sidebarWidth > 0 ? 69 : 100,
+            sidebarWidth,
+          },
+        });
+
+        expect(countTodoOccurrences(renderResult.lastFrame())).toBe(expected);
+        renderResult.unmount();
+      },
+    );
   });
 
   it('renders active dialog beside full real Sidebar', async () => {
