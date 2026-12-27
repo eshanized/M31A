@@ -138,6 +138,40 @@ can run interactively, from scripts, or through the Agent Client Protocol (ACP).
 - **A model provider account:** M31A uses NVIDIA NIM by default. You can use
   another built-in provider or configure a compatible endpoint.
 
+### Install with the official installer (no Node.js required)
+
+Linux, macOS, and WSL:
+
+```bash
+curl -fsSL https://m31a.tonmoyinfrastructure.org/install.sh | bash
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://m31a.tonmoyinfrastructure.org/install.ps1 | iex
+```
+
+Windows Command Prompt (CMD):
+
+```cmd
+curl -fsSL https://m31a.tonmoyinfrastructure.org/install.cmd -o install.cmd && install.cmd && del install.cmd
+```
+
+See
+[m31a.tonmoyinfrastructure.org/install](https://m31a.tonmoyinfrastructure.org/install)
+for platform details, checksum verification, custom install directories,
+download-first inspection, and native package options.
+
+| Platform                       | Target                      | Native installer / package          | Standalone archive |
+| ------------------------------ | --------------------------- | ----------------------------------- | ------------------ |
+| Linux x86_64 (`glibc >= 2.28`) | `linux-x64`                 | `.deb`, `.rpm`, `.pkg.tar.zst`      | `.tar.gz`          |
+| Linux ARM64 (`glibc >= 2.28`)  | `linux-arm64`               | `.deb`, `.rpm`                      | `.tar.gz`          |
+| macOS Apple Silicon            | `darwin-arm64`              | `.pkg`, `.dmg`                      | `.tar.gz`          |
+| macOS Intel                    | `darwin-x64`                | `.pkg`, `.dmg`                      | `.tar.gz`          |
+| Windows x64                    | `win32-x64`                 | `.msi` (stable), `.exe`, Chocolatey | `.zip`             |
+| WSL / WSL2                     | `linux-x64` / `linux-arm64` | Linux glibc artifacts               | `.tar.gz`          |
+
 ### Run without installing globally
 
 ```bash

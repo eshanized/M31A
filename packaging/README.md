@@ -55,7 +55,7 @@ M31A builds standalone executables via
     complete `dist/<target>/` payload** into a dedicated application directory
     rather than only copying the binary.
 - **No external Node.js requirement:** All SEA executables embed Node.js 22.
-  External Node.js `>=20.0.0` is only required for `npm install -g m31a`,
+  External Node.js `>=22.0.0` is only required for `npm install -g m31a`,
   `npx m31a`, and source builds.
 
 ---

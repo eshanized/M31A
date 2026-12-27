@@ -795,6 +795,17 @@ jobs:
           (
             cd release-assets
             sha256sum -- * > SHA256SUMS.txt
+            # Validate manifest completeness: every non-checksum file must have
+            # exactly one valid lowercase SHA-256 entry.
+            for f in *; do
+              [[ "${f}" == "SHA256SUMS.txt" ]] && continue
+              count="$(awk -v target="${f}" '$1 ~ /^[0-9a-f]{64}$/ && $2 == target { c++ } END { print c+0 }' SHA256SUMS.txt)"
+              if [[ "${count}" -ne 1 ]]; then
+                echo "Error: SHA256SUMS.txt has ${count} valid entries for '${f}' (expected 1)." >&2
+                exit 1
+              fi
+            done
+            sha256sum -c SHA256SUMS.txt
           )
           ls -lh release-assets
 
