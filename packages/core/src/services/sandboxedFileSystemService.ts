@@ -17,6 +17,7 @@ import {
   DEFAULT_MAX_SANDBOX_GLOB_OUTPUT_BYTES,
   buildSandboxGlobPayload,
   parseSandboxGlobOutput,
+  resolveSandboxGlobTimeoutMs,
 } from '../sandbox/utils/sandboxGlob.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { isNodeError } from '../utils/errors.js';
@@ -178,9 +179,10 @@ export class SandboxedFileSystemService implements FileSystemService {
     }
 
     const safeCwd = this.sanitizeAndValidatePath(options.cwd, 'read');
+    const timeoutMs = resolveSandboxGlobTimeoutMs(options.timeoutMs);
     const payload = buildSandboxGlobPayload(
       patterns,
-      { ...options, cwd: safeCwd },
+      { ...options, cwd: safeCwd, timeoutMs },
       [safeCwd],
     );
     const prepared = await this.sandboxManager.prepareCommand({
@@ -203,6 +205,7 @@ export class SandboxedFileSystemService implements FileSystemService {
         let outputBytes = 0;
         const stdoutChunks: Buffer[] = [];
         let stderrOutput = '';
+        let timeoutId: NodeJS.Timeout | undefined;
 
         const child = spawn(prepared.program, prepared.args, {
           cwd: safeCwd,
@@ -210,7 +213,11 @@ export class SandboxedFileSystemService implements FileSystemService {
           stdio: ['pipe', 'pipe', 'pipe'],
         });
 
-        const cleanupAbort = () => {
+        const cleanupTimersAndListeners = () => {
+          if (timeoutId !== undefined) {
+            clearTimeout(timeoutId);
+            timeoutId = undefined;
+          }
           if (options.signal && onAbort) {
             options.signal.removeEventListener('abort', onAbort);
           }
@@ -219,7 +226,7 @@ export class SandboxedFileSystemService implements FileSystemService {
         const finishReject = (err: Error) => {
           if (settled) return;
           settled = true;
-          cleanupAbort();
+          cleanupTimersAndListeners();
           reject(err);
         };
 
@@ -231,6 +238,18 @@ export class SandboxedFileSystemService implements FileSystemService {
           abortErr.name = 'AbortError';
           finishReject(abortErr);
         };
+
+        timeoutId = setTimeout(() => {
+          if (typeof child.kill === 'function') {
+            child.kill('SIGKILL');
+          }
+          const timeoutErr = new Error(
+            `Sandbox Error: glob timed out after ${timeoutMs}ms for '${safeCwd}'. Refine the pattern or dir_path.`,
+          ) as NodeJS.ErrnoException;
+          timeoutErr.code = 'ETIMEDOUT';
+          finishReject(timeoutErr);
+        }, timeoutMs);
+        timeoutId.unref?.();
 
         if (options.signal) {
           if (options.signal.aborted) {
@@ -284,7 +303,7 @@ export class SandboxedFileSystemService implements FileSystemService {
         child.on('close', (code) => {
           if (settled) return;
           settled = true;
-          cleanupAbort();
+          cleanupTimersAndListeners();
           if (code !== 0) {
             reject(
               new Error(
@@ -297,6 +316,7 @@ export class SandboxedFileSystemService implements FileSystemService {
             const parsed = parseSandboxGlobOutput(
               Buffer.concat(stdoutChunks).toString('utf8'),
             );
+            options.onResultMetadata?.({ truncated: parsed.truncated });
             resolve(parsed.entries);
           } catch (err) {
             reject(

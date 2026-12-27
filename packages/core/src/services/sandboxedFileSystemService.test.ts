@@ -494,4 +494,72 @@ describe('SandboxedFileSystemService', () => {
     await expect(abortedPromise).rejects.toMatchObject({ name: 'AbortError' });
     expect(abortKill).toHaveBeenCalled();
   });
+
+  it('reports backend truncation metadata and enforces execution timeout for glob', async () => {
+    const globCapableManager: SandboxManager = {
+      prepareCommand: sandboxManager.prepareCommand,
+      isKnownSafeCommand: () => false,
+      isDangerousCommand: () => false,
+      parseDenials: () => undefined,
+      getWorkspace: () => path.resolve('/workspace'),
+      getOptions: () => sandboxManager.getOptions(),
+      supportsVirtualCommand: (cmd: string) =>
+        cmd === '__read' || cmd === '__write' || cmd === '__glob',
+    };
+    const globService = new SandboxedFileSystemService(globCapableManager, cwd);
+
+    const truncatedChild = new EventEmitter() as unknown as ChildProcess;
+    Object.assign(truncatedChild, {
+      stdin: Object.assign(new EventEmitter(), {
+        write: vi.fn(),
+        end: vi.fn(),
+      }),
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      kill: vi.fn(() => true),
+    });
+    vi.mocked(spawn).mockReturnValueOnce(truncatedChild);
+
+    const onResultMetadata = vi.fn();
+    const matchedPath = path.resolve('/test/cwd/file.ts');
+    const truncatedPromise = globService.glob('**/*.ts', {
+      cwd,
+      onResultMetadata,
+    });
+    setImmediate(() => {
+      truncatedChild.stdout!.emit(
+        'data',
+        Buffer.from(
+          JSON.stringify({
+            entries: [{ fullPath: matchedPath, mtimeMs: 1234 }],
+            truncated: true,
+          }),
+        ),
+      );
+      truncatedChild.emit('close', 0);
+    });
+
+    await expect(truncatedPromise).resolves.toEqual([
+      { fullPath: matchedPath, mtimeMs: 1234 },
+    ]);
+    expect(onResultMetadata).toHaveBeenCalledWith({ truncated: true });
+
+    const slowChild = new EventEmitter() as unknown as ChildProcess;
+    const slowKill = vi.fn(() => true);
+    Object.assign(slowChild, {
+      stdin: Object.assign(new EventEmitter(), {
+        write: vi.fn(),
+        end: vi.fn(),
+      }),
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      kill: slowKill,
+    });
+    vi.mocked(spawn).mockReturnValueOnce(slowChild);
+
+    await expect(
+      globService.glob('**/*.ts', { cwd, timeoutMs: 25 }),
+    ).rejects.toMatchObject({ code: 'ETIMEDOUT' });
+    expect(slowKill).toHaveBeenCalledWith('SIGKILL');
+  });
 });

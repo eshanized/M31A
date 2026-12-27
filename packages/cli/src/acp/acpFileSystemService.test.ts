@@ -573,5 +573,60 @@ describe('AcpFileSystemService', () => {
       ).rejects.toMatchObject({ code: 'ENOTSUP' });
       expect(createTerminal).not.toHaveBeenCalled();
     });
+
+    it('reports backend truncation metadata and enforces execution timeout in ACP terminal glob', async () => {
+      const kill = vi.fn().mockResolvedValue(undefined);
+      const release = vi.fn().mockResolvedValue(undefined);
+      const createTerminal = vi
+        .fn()
+        .mockResolvedValueOnce({
+          id: 'term-trunc',
+          waitForExit: async () => ({ exitCode: 0 }),
+          currentOutput: async () => ({
+            output: JSON.stringify({
+              entries: [{ fullPath: '/path/to/a.ts', mtimeMs: 100 }],
+              truncated: true,
+            }),
+            truncated: false,
+          }),
+          kill,
+          release,
+        })
+        .mockResolvedValueOnce({
+          id: 'term-slow',
+          waitForExit: () => new Promise(() => {}),
+          currentOutput: async () => ({ output: '', truncated: false }),
+          kill,
+          release,
+        });
+      const acpConn = Object.assign(Object.create(null), mockConnection, {
+        createTerminal,
+      }) as Mocked<AgentSideConnection>;
+      service = new AcpFileSystemService(
+        acpConn,
+        'session-1',
+        { readTextFile: true, writeTextFile: true },
+        mockFallback,
+        '/path/to',
+        {
+          terminal: true,
+          authorizeTerminalDiscovery: vi.fn().mockResolvedValue(true),
+        },
+      );
+
+      const onResultMetadata = vi.fn();
+      const entries = await service.glob('**/*.ts', {
+        cwd: '/path/to',
+        onResultMetadata,
+      });
+      expect(entries).toEqual([{ fullPath: '/path/to/a.ts', mtimeMs: 100 }]);
+      expect(onResultMetadata).toHaveBeenCalledWith({ truncated: true });
+
+      await expect(
+        service.glob('**/*.ts', { cwd: '/path/to', timeoutMs: 25 }),
+      ).rejects.toMatchObject({ code: 'ETIMEDOUT' });
+      expect(kill).toHaveBeenCalledTimes(1);
+      expect(release).toHaveBeenCalledTimes(2);
+    });
   });
 });

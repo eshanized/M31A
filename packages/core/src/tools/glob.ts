@@ -218,6 +218,7 @@ class GlobToolInvocation extends BaseToolInvocation<
 
       // Collect entries from all search directories
       const allEntries: GlobPath[] = [];
+      let backendTruncated = false;
       for (const searchDir of searchDirectories) {
         const searchCaps = getFileSystemCapabilities(fsService, searchDir);
         if (!searchCaps.glob || typeof fsService.glob !== 'function') {
@@ -251,6 +252,11 @@ class GlobToolInvocation extends BaseToolInvocation<
           ignore: this.config.getFileExclusions().getGlobExcludes(),
           follow: false,
           signal,
+          onResultMetadata: ({ truncated }) => {
+            if (truncated) {
+              backendTruncated = true;
+            }
+          },
         });
 
         const entries: GlobPath[] = rawEntries.map((entry) => ({
@@ -351,9 +357,15 @@ class GlobToolInvocation extends BaseToolInvocation<
         if (ignoredCount > 0) {
           message += ` (${ignoredCount} files were ignored)`;
         }
+        if (backendTruncated) {
+          message +=
+            ' (backend discovery limit was reached before filtering; refine pattern or dir_path to search more thoroughly)';
+        }
         return {
           llmContent: message,
-          returnDisplay: `No files found`,
+          returnDisplay: backendTruncated
+            ? `No files found (backend truncated)`
+            : `No files found`,
         };
       }
 
@@ -391,13 +403,19 @@ class GlobToolInvocation extends BaseToolInvocation<
       if (truncated) {
         resultMessage += ` (showing first ${DEFAULT_MAX_GLOB_RESULTS} of ${totalCount}; refine pattern or dir_path to see more)`;
       }
+      if (backendTruncated) {
+        resultMessage +=
+          ' (backend discovery limit was reached; results may be incomplete and recency ordering applies only to returned entries)';
+      }
       resultMessage += `, sorted by modification time (newest first):\n${fileListDescription}`;
 
       return {
         llmContent: resultMessage,
         returnDisplay: truncated
-          ? `Found ${totalCount} matching file(s) (showing ${DEFAULT_MAX_GLOB_RESULTS})`
-          : `Found ${totalCount} matching file(s)`,
+          ? `Found ${totalCount} matching file(s) (showing ${DEFAULT_MAX_GLOB_RESULTS}${backendTruncated ? ', backend truncated' : ''})`
+          : backendTruncated
+            ? `Found ${totalCount} matching file(s) (backend truncated)`
+            : `Found ${totalCount} matching file(s)`,
       };
     } catch (error) {
       debugLogger.warn(`GlobLogic execute Error`, error);

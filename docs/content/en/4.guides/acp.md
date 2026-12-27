@@ -40,6 +40,22 @@ The ACP implementation lives in `packages/cli/src/acp/`:
 - Multiple concurrent sessions with isolated state.
 - Streaming updates back to the client as the agent works.
 - Workspace-boundary enforcement for filesystem reads and writes.
+- Capability-aware file discovery: the pinned `@agentclientprotocol/sdk`
+  exposes `fs.readTextFile` and `fs.writeTextFile` only (no native directory
+  listing or glob RPC). For ACP-managed workspace roots:
+  - When the client advertises both `fs.readTextFile` and `terminal`, M31A
+    enables `glob` through permission-gated read-only execution on the client
+    terminal (`connection.requestPermission` + `connection.createTerminal`),
+    requiring `node` on the client host. Discovery is bounded by depth (`64`),
+    entries (`10,000`), output size (`8 MiB`), execution timeout (`30s`
+    default), and `AbortSignal`.
+  - When `terminal` is unavailable (or `fs.readTextFile` is enabled without
+    terminal authorization), `glob` is withheld from tool declarations and
+    prompts and returns `UNSUPPORTED_BACKEND_CAPABILITY` (`ENOTSUP`) rather
+    than falling back to the M31A host filesystem.
+  - `list_directory` (`stat`/`readdir`) is withheld for ACP-managed paths.
+  - Out-of-root and `~/.m31a` application-owned paths continue to route to the
+    configured local fallback backend.
 - Slash commands sent through ACP prompts: `/about`, `/help`,
   `/init`, `/memory`, and `/restore`.
 - Session resume and load.

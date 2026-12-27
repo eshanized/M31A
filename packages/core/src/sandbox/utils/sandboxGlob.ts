@@ -11,6 +11,19 @@ export const DEFAULT_MAX_SANDBOX_GLOB_ENTRIES = 10_000;
 export const DEFAULT_MAX_SANDBOX_GLOB_DEPTH = 64;
 export const DEFAULT_MAX_SANDBOX_GLOB_OUTPUT_BYTES = 8 * 1024 * 1024;
 export const DEFAULT_MAX_SANDBOX_GLOB_INPUT_BYTES = 1024 * 1024;
+export const DEFAULT_SANDBOX_GLOB_TIMEOUT_MS = 30_000;
+export const MAX_SANDBOX_GLOB_TIMEOUT_MS = 120_000;
+
+export function resolveSandboxGlobTimeoutMs(timeoutMs?: number): number {
+  if (
+    typeof timeoutMs !== 'number' ||
+    !Number.isFinite(timeoutMs) ||
+    timeoutMs <= 0
+  ) {
+    return DEFAULT_SANDBOX_GLOB_TIMEOUT_MS;
+  }
+  return Math.min(Math.floor(timeoutMs), MAX_SANDBOX_GLOB_TIMEOUT_MS);
+}
 
 export interface CompiledRegex {
   source: string;
@@ -29,6 +42,7 @@ export interface SandboxGlobPayload {
   absolute: boolean;
   maxEntries: number;
   maxDepth: number;
+  timeoutMs: number;
   allowedRoots: string[];
 }
 
@@ -137,6 +151,7 @@ export function buildSandboxGlobPayload(
     absolute: options.absolute ?? true,
     maxEntries,
     maxDepth,
+    timeoutMs: resolveSandboxGlobTimeoutMs(options.timeoutMs),
     allowedRoots: allowedRoots.map((r) => path.resolve(r)),
   };
 }
@@ -186,6 +201,18 @@ function runDiscovery(req) {
   );
   const maxEntries = Math.max(1, Number(req.maxEntries) || 10000);
   const maxDepth = Math.max(1, Number(req.maxDepth) || 64);
+  const timeoutMs =
+    typeof req.timeoutMs === 'number' &&
+    Number.isFinite(req.timeoutMs) &&
+    req.timeoutMs > 0
+      ? Math.min(Math.floor(req.timeoutMs), 120000)
+      : 30000;
+  const deadlineMs = Date.now() + timeoutMs;
+  const checkDeadline = () => {
+    if (Date.now() > deadlineMs) {
+      throw new Error('Glob search timed out after ' + timeoutMs + 'ms.');
+    }
+  };
 
   const isIgnored = (relPosix, isDir) => {
     for (const re of ignoreMatchers) {
@@ -249,6 +276,7 @@ function runDiscovery(req) {
 
   const walk = (dirPath, depth) => {
     if (truncated || depth > maxDepth) return;
+    checkDeadline();
     let realDir;
     try {
       realDir = fs.realpathSync(dirPath);
@@ -268,6 +296,7 @@ function runDiscovery(req) {
 
     for (const dirent of dirents) {
       if (truncated) return;
+      checkDeadline();
       const name = dirent.name;
       if (!req.dot && name.startsWith('.')) continue;
 

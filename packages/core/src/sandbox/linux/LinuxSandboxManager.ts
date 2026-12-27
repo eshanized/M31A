@@ -318,9 +318,9 @@ export class LinuxSandboxManager implements SandboxManager {
       this.options.workspace,
       [
         ...(req.policy?.allowedPaths || []),
-        ...(req.policy?.additionalPermissions?.fileSystem?.read || []),
         ...(this.options.includeDirectories || []),
       ],
+      req.policy?.additionalPermissions?.fileSystem?.read || [],
     );
 
     const sanitizationConfig = getSecureSanitizationConfig(

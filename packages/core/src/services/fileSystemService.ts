@@ -36,6 +36,15 @@ export interface FileSystemGlobOptions {
   signal?: AbortSignal;
   maxEntries?: number;
   maxDepth?: number;
+  /**
+   * Optional maximum execution time in milliseconds for backend discovery.
+   */
+  timeoutMs?: number;
+  /**
+   * Optional callback invoked when a backend reports discovery metadata
+   * (such as backend-side result truncation before filtering/sorting).
+   */
+  onResultMetadata?: (metadata: { truncated: boolean }) => void;
 }
 
 export interface FileSystemGlobEntry {

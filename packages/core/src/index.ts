@@ -141,8 +141,11 @@ export {
   DEFAULT_MAX_SANDBOX_GLOB_DEPTH,
   DEFAULT_MAX_SANDBOX_GLOB_ENTRIES,
   DEFAULT_MAX_SANDBOX_GLOB_OUTPUT_BYTES,
+  DEFAULT_SANDBOX_GLOB_TIMEOUT_MS,
+  MAX_SANDBOX_GLOB_TIMEOUT_MS,
   buildSandboxGlobPayload,
   parseSandboxGlobOutput,
+  resolveSandboxGlobTimeoutMs,
 } from './sandbox/utils/sandboxGlob.js';
 export {
   canExecuteCliSearchOnBackend,

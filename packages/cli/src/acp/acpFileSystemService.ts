@@ -6,6 +6,7 @@ import {
   getFileSystemCapabilities,
   isWithinRoot,
   parseSandboxGlobOutput,
+  resolveSandboxGlobTimeoutMs,
   sliceTextContent,
   type FileSystemGlobEntry,
   type FileSystemGlobOptions,
@@ -262,7 +263,12 @@ export class AcpFileSystemService implements FileSystemService {
 
     const patternList = Array.isArray(patterns) ? patterns : [patterns];
     const nodeCmd = this.options.terminalNodeCommand ?? 'node';
-    const payload = buildSandboxGlobPayload(patternList, options, [this.root]);
+    const timeoutMs = resolveSandboxGlobTimeoutMs(options.timeoutMs);
+    const payload = buildSandboxGlobPayload(
+      patternList,
+      { ...options, timeoutMs },
+      [this.root],
+    );
     const payloadBase64 = Buffer.from(JSON.stringify(payload), 'utf8').toString(
       'base64',
     );
@@ -298,10 +304,11 @@ export class AcpFileSystemService implements FileSystemService {
         DEFAULT_MAX_SANDBOX_GLOB_OUTPUT_BYTES,
     });
 
-    let aborted = false;
-    let rejectAbort: ((err: Error) => void) | undefined;
-    const abortPromise = new Promise<never>((_resolve, reject) => {
-      rejectAbort = reject;
+    let cancelled = false;
+    let timeoutId: NodeJS.Timeout | undefined;
+    let rejectCancel: ((err: Error) => void) | undefined;
+    const cancelPromise = new Promise<never>((_resolve, reject) => {
+      rejectCancel = reject;
     });
     const makeAbortError = () => {
       const abortErr = new Error('Glob search aborted');
@@ -309,12 +316,30 @@ export class AcpFileSystemService implements FileSystemService {
       return abortErr;
     };
     const onAbort = () => {
-      aborted = true;
+      if (cancelled) return;
+      cancelled = true;
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+        timeoutId = undefined;
+      }
       void terminal.kill().catch(() => {});
-      rejectAbort?.(makeAbortError());
+      rejectCancel?.(makeAbortError());
     };
 
     try {
+      timeoutId = setTimeout(() => {
+        if (cancelled) return;
+        cancelled = true;
+        options.signal?.removeEventListener('abort', onAbort);
+        void terminal.kill().catch(() => {});
+        const timeoutErr = new Error(
+          `ACP terminal glob discovery timed out after ${timeoutMs}ms for '${options.cwd}'. Refine the pattern or dir_path.`,
+        ) as NodeJS.ErrnoException;
+        timeoutErr.code = 'ETIMEDOUT';
+        rejectCancel?.(timeoutErr);
+      }, timeoutMs);
+      timeoutId.unref?.();
+
       if (options.signal) {
         if (options.signal.aborted) {
           onAbort();
@@ -324,11 +349,16 @@ export class AcpFileSystemService implements FileSystemService {
       }
 
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      const exitStatus: acp.WaitForTerminalExitResponse = options.signal
-        ? await Promise.race([terminal.waitForExit(), abortPromise])
-        : await terminal.waitForExit();
-      if (aborted || options.signal?.aborted) {
+      const exitStatus: acp.WaitForTerminalExitResponse = await Promise.race([
+        terminal.waitForExit(),
+        cancelPromise,
+      ]);
+      if (cancelled || options.signal?.aborted) {
         throw makeAbortError();
+      }
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+        timeoutId = undefined;
       }
 
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
@@ -345,8 +375,14 @@ export class AcpFileSystemService implements FileSystemService {
         );
       }
 
-      return parseSandboxGlobOutput(outputResult.output).entries;
+      const parsed = parseSandboxGlobOutput(outputResult.output);
+      options.onResultMetadata?.({ truncated: parsed.truncated });
+      return parsed.entries;
     } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+        timeoutId = undefined;
+      }
       options.signal?.removeEventListener('abort', onAbort);
       await terminal.release().catch(() => {});
     }
