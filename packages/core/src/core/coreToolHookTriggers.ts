@@ -69,6 +69,10 @@ export async function executeToolWithHooks(
   config?: Config,
   originalRequestName?: string,
   skipBeforeHook?: boolean,
+  reauthorize?: (
+    invocation: AnyToolInvocation,
+    nextParams: Record<string, unknown>,
+  ) => Promise<ToolResult | null>,
 ): Promise<ToolResult> {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
   const toolInput = (invocation.params || {}) as Record<string, unknown>;
@@ -117,9 +121,21 @@ export async function executeToolWithHooks(
     if (beforeOutput instanceof BeforeToolHookOutput) {
       const modifiedInput = beforeOutput.getModifiedToolInput();
       if (modifiedInput) {
-        // We modify the toolInput object in-place, which should be the same reference as invocation.params
-        // We use Object.assign to update properties
-        Object.assign(invocation.params, modifiedInput);
+        // Clone rather than mutating invocation.params in place so a failed
+        // tool.build() never leaves partially mutated parameters behind.
+        const nextParams: Record<string, unknown> = {};
+        if (
+          typeof invocation.params === 'object' &&
+          invocation.params !== null &&
+          !Array.isArray(invocation.params)
+        ) {
+          for (const [k, v] of Object.entries(invocation.params)) {
+            nextParams[k] = v;
+          }
+        }
+        for (const [k, v] of Object.entries(modifiedInput)) {
+          nextParams[k] = v;
+        }
         debugLogger.debug(`Tool input modified by hook for ${toolName}`);
         inputWasModified = true;
         modifiedKeys = Object.keys(modifiedInput);
@@ -129,7 +145,7 @@ export async function executeToolWithHooks(
         try {
           // We use the tool's build method to validate and create the invocation
           // This ensures consistent behavior with the initial creation
-          invocation = tool.build(invocation.params);
+          invocation = tool.build(nextParams);
         } catch (error) {
           return {
             llmContent: `Tool parameter modification by hook failed validation: ${
@@ -141,6 +157,12 @@ export async function executeToolWithHooks(
               message: String(error),
             },
           };
+        }
+        if (reauthorize) {
+          const authError = await reauthorize(invocation, nextParams);
+          if (authError) {
+            return authError;
+          }
         }
       }
     }

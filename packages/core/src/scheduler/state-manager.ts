@@ -13,13 +13,13 @@ import {
   type ExecutingToolCall,
   type ToolCallResponseInfo,
 } from './types.js';
-import type {
+import {
   ToolConfirmationOutcome,
-  ToolResultDisplay,
-  AnyToolInvocation,
-  ToolDisplay,
-  ToolCallConfirmationDetails,
-  AnyDeclarativeTool,
+  type ToolResultDisplay,
+  type AnyToolInvocation,
+  type ToolDisplay,
+  type ToolCallConfirmationDetails,
+  type AnyDeclarativeTool,
 } from '../tools/tools.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import {
@@ -229,7 +229,10 @@ export class SchedulerStateManager {
         this.onTerminalCall?.(queuedCall);
         continue;
       }
-      const cancelledCall = this.toCancelled(queuedCall, reason);
+      const cancelledCall: CancelledToolCall = {
+        ...this.toCancelled(queuedCall, reason),
+        outcome: ToolConfirmationOutcome.Cancel,
+      };
       this._completedBatch.push(cancelledCall);
       this.onTerminalCall?.(cancelledCall);
     }
@@ -279,6 +282,15 @@ export class SchedulerStateManager {
     newStatus: Status,
     auxiliaryData?: unknown,
   ): ToolCall {
+    // Prevent late streaming/PID callbacks from reverting a finalized call
+    // back to a non-terminal state (e.g. Executing).
+    const isTargetTerminal =
+      newStatus === CoreToolCallStatus.Success ||
+      newStatus === CoreToolCallStatus.Error ||
+      newStatus === CoreToolCallStatus.Cancelled;
+    if (this.isTerminalCall(call) && !isTargetTerminal) {
+      return call;
+    }
     switch (newStatus) {
       case CoreToolCallStatus.Success: {
         if (!isToolCallResponseInfo(auxiliaryData)) {

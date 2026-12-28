@@ -15,6 +15,9 @@ import { EventEmitter } from 'node:events';
  * Fix: Parse the text content as JSON and populate `structuredContent` if it's missing.
  */
 export class McpComplianceTransport extends EventEmitter implements Transport {
+  private readonly pendingToolCallIds = new Set<string | number>();
+  private readonly pendingNonToolCallIds = new Set<string | number>();
+
   constructor(readonly transport: Transport) {
     super();
 
@@ -46,12 +49,27 @@ export class McpComplianceTransport extends EventEmitter implements Transport {
   }
 
   async send(message: JSONRPCMessage): Promise<void> {
+    if ('id' in message && message.id !== undefined && 'method' in message) {
+      if (message.method === 'tools/call') {
+        this.pendingToolCallIds.add(message.id);
+      } else {
+        this.pendingNonToolCallIds.add(message.id);
+      }
+    }
     await this.transport.send(message);
   }
 
   private handleMessage(message: JSONRPCMessage) {
     if (this.isJsonResponse(message)) {
-      this.fixStructuredContent(message);
+      const id = 'id' in message ? message.id : undefined;
+      if (id !== undefined && this.pendingNonToolCallIds.delete(id)) {
+        // Never mutate non-tools/call JSON-RPC responses (e.g. tools/list, resources/read).
+      } else {
+        if (id !== undefined) {
+          this.pendingToolCallIds.delete(id);
+        }
+        this.fixStructuredContent(message);
+      }
     }
     this.onmessage?.(message);
   }

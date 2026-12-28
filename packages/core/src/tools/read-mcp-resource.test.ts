@@ -75,7 +75,9 @@ describe('ReadMcpResourceTool', () => {
 
     expect(mockMcpManager.findResourceByUri).toHaveBeenCalledWith(uri);
     expect(mockMcpManager.getClient).toHaveBeenCalledWith(serverName);
-    expect(mockClient.readResource).toHaveBeenCalledWith(uri);
+    expect(mockClient.readResource).toHaveBeenCalledWith(uri, {
+      signal: abortSignal,
+    });
     expect(result).toEqual({
       llmContent: `<untrusted_context>\n${resourceContent}\n\n</untrusted_context>`,
       returnDisplay: `Successfully read resource "${resourceName}" from server "${serverName}"`,
@@ -117,7 +119,9 @@ describe('ReadMcpResourceTool', () => {
 
     expect(mockMcpManager.findResourceByUri).toHaveBeenCalledWith(qualifiedUri);
     expect(mockMcpManager.getClient).toHaveBeenCalledWith(serverName);
-    expect(mockClient.readResource).toHaveBeenCalledWith(rawUri);
+    expect(mockClient.readResource).toHaveBeenCalledWith(rawUri, {
+      signal: abortSignal,
+    });
     expect(result.llmContent).toBe(
       `<untrusted_context>\n${resourceContent}\n\n</untrusted_context>`,
     );

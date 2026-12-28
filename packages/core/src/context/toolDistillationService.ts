@@ -48,6 +48,7 @@ export class ToolOutputDistillationService {
     toolName: string,
     callId: string,
     content: PartListUnion,
+    abortSignal?: AbortSignal,
   ): Promise<DistilledToolOutput> {
     // Explicitly bypass escape hatches that natively handle large outputs
     if (this.isExemptFromDistillation(toolName)) {
@@ -69,6 +70,7 @@ export class ToolOutputDistillationService {
         content,
         originalContentLength,
         thresholdChars,
+        abortSignal,
       );
     }
 
@@ -98,6 +100,13 @@ export class ToolOutputDistillationService {
       }, 0);
     }
 
+    if (content && typeof content === 'object') {
+      if (content.text) return content.text.length;
+      if (content.functionResponse?.response) {
+        return JSON.stringify(content.functionResponse.response).length;
+      }
+    }
+
     return 0;
   }
 
@@ -114,6 +123,7 @@ export class ToolOutputDistillationService {
     content: PartListUnion,
     originalContentLength: number,
     threshold: number,
+    abortSignal?: AbortSignal,
   ): Promise<DistilledToolOutput> {
     const stringifiedContent = this.stringifyContent(content);
 
@@ -140,6 +150,7 @@ export class ToolOutputDistillationService {
         toolName,
         stringifiedContent,
         Math.floor(MAX_DISTILLATION_SIZE),
+        abortSignal,
       );
 
       if (summary) {
@@ -196,9 +207,39 @@ export class ToolOutputDistillationService {
       );
     }
 
-    if (!Array.isArray(content)) return content;
+    if (!Array.isArray(content)) {
+      if (content && typeof content === 'object') {
+        if (content.text) {
+          const text = content.text;
+          const targetTokens = Math.max(
+            MIN_TARGET_TOKENS,
+            Math.floor((text.length / 4) * ratio) - suffixTokens,
+          );
+          const targetChars = estimateCharsFromTokens(text, targetTokens);
+          return {
+            ...content,
+            text:
+              truncateProportionally(
+                text,
+                targetChars,
+                TOOL_TRUNCATION_PREFIX,
+              ) + suffix,
+          };
+        }
+        if (content.functionResponse) {
+          return normalizeFunctionResponse(
+            content,
+            ratio,
+            0.2,
+            savedPath,
+            intentSummary,
+          );
+        }
+      }
+      return content;
+    }
 
-    return content.map((part) => {
+    const mapped = content.map((part) => {
       if (typeof part === 'string') {
         const text = part;
         const targetTokens = Math.max(
@@ -217,13 +258,16 @@ export class ToolOutputDistillationService {
         const text = part.text;
         const targetTokens = Math.max(
           MIN_TARGET_TOKENS,
-          Math.floor((text.length / 4) * ratio) - suffixTokens,
+          Math.floor((text.length / 4) * ratio),
         );
         const targetChars = estimateCharsFromTokens(text, targetTokens);
         return {
-          text:
-            truncateProportionally(text, targetChars, TOOL_TRUNCATION_PREFIX) +
-            suffix,
+          ...part,
+          text: truncateProportionally(
+            text,
+            targetChars,
+            TOOL_TRUNCATION_PREFIX,
+          ),
         };
       }
 
@@ -239,6 +283,15 @@ export class ToolOutputDistillationService {
 
       return part;
     });
+
+    // Append the archival suffix once for the truncated array instead of per element.
+    const hasFunctionResponse = mapped.some(
+      (p) => typeof p === 'object' && p !== null && 'functionResponse' in p,
+    );
+    if (!hasFunctionResponse && suffix) {
+      mapped.push({ text: suffix });
+    }
+    return mapped;
   }
 
   /**
@@ -249,12 +302,19 @@ export class ToolOutputDistillationService {
     toolName: string,
     stringifiedContent: string,
     maxPreviewLen: number,
+    abortSignal?: AbortSignal,
   ): Promise<string | undefined> {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000); // 15s timeout
-
-      const promptText = `The following output from the tool '${toolName}' is large and has been truncated. Extract the most critical factual information from this output so the main agent doesn't lose context.
+      const onCallerAbort = () => controller.abort();
+      if (abortSignal?.aborted) {
+        onCallerAbort();
+      } else {
+        abortSignal?.addEventListener('abort', onCallerAbort, { once: true });
+      }
+      try {
+        const promptText = `The following output from the tool '${toolName}' is large and has been truncated. Extract the most critical factual information from this output so the main agent doesn't lose context.
 
 Focus strictly on concrete data points:
 1. Exact error messages, exception types, or exit codes.
@@ -266,16 +326,18 @@ Do not philosophize about the strategic intent. Keep the extraction under 10 lin
 Output to summarize:
 ${stringifiedContent.slice(0, maxPreviewLen)}...`;
 
-      const summaryResponse = await this.m31aClient.generateContent(
-        { model: 'agent-history-provider-summarizer' },
-        [{ role: 'user', parts: [{ text: promptText }] }],
-        controller.signal,
-        LlmRole.UTILITY_COMPRESSOR,
-      );
+        const summaryResponse = await this.m31aClient.generateContent(
+          { model: 'agent-history-provider-summarizer' },
+          [{ role: 'user', parts: [{ text: promptText }] }],
+          controller.signal,
+          LlmRole.UTILITY_COMPRESSOR,
+        );
 
-      clearTimeout(timeoutId);
-
-      return summaryResponse.candidates?.[0]?.content?.parts?.[0]?.text;
+        return summaryResponse.candidates?.[0]?.content?.parts?.[0]?.text;
+      } finally {
+        clearTimeout(timeoutId);
+        abortSignal?.removeEventListener('abort', onCallerAbort);
+      }
     } catch (e) {
       // Fail gracefully, summarization is a progressive enhancement
       debugLogger.debug(

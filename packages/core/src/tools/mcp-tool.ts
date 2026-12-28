@@ -45,7 +45,10 @@ export function isMcpToolName(name: string): boolean {
  * @returns An object containing the extracted `serverName` and `toolName`, or
  *          `undefined` properties if the name doesn't match the expected format.
  */
-export function parseMcpToolName(name: string): {
+export function parseMcpToolName(
+  name: string,
+  knownServerNames?: Iterable<string>,
+): {
   serverName?: string;
   toolName?: string;
 } {
@@ -54,8 +57,40 @@ export function parseMcpToolName(name: string): {
   }
   // Remove the prefix
   const withoutPrefix = name.slice(MCP_TOOL_PREFIX.length);
-  // The first segment is the server name, the rest is the tool name
-  // Must be strictly `server_tool` where neither are empty
+  // If known server names are provided, prefer the longest matching prefix so
+  // server names containing underscores resolve unambiguously.
+  if (knownServerNames) {
+    let bestServer: string | undefined;
+    for (const candidate of knownServerNames) {
+      if (
+        candidate &&
+        withoutPrefix.startsWith(`${candidate}_`) &&
+        withoutPrefix.length > candidate.length + 1 &&
+        (!bestServer || candidate.length > bestServer.length)
+      ) {
+        bestServer = candidate;
+      }
+    }
+    if (bestServer) {
+      return {
+        serverName: bestServer,
+        toolName: withoutPrefix.slice(bestServer.length + 1),
+      };
+    }
+  }
+  // Handle unambiguous server wildcard patterns (e.g. `mcp_my_server_*`)
+  // even when the server name itself contains underscores.
+  if (withoutPrefix.endsWith('_*') && withoutPrefix.length > 2) {
+    const serverName = withoutPrefix.slice(0, -2);
+    if (!serverName.startsWith('_')) {
+      return {
+        serverName,
+        toolName: '*',
+      };
+    }
+  }
+  // For non-wildcard names, the first segment is the server name and the rest
+  // is the tool name (must be strictly `server_tool` where neither are empty).
   const match = withoutPrefix.match(/^([^_]+)_(.+)$/);
   if (match) {
     return {
@@ -293,7 +328,20 @@ export class DiscoveredMCPToolInvocation extends BaseToolInvocation<
   ToolParams,
   ToolResult
 > {
-  private static readonly allowlist: Set<string> = new Set();
+  // Scope in-memory MCP allowlists per config/session (or messageBus fallback)
+  // rather than a process-global Set shared across unrelated sessions.
+  private static readonly allowlists: WeakMap<object, Set<string>> =
+    new WeakMap();
+
+  getAllowlist(): Set<string> {
+    const scopeKey: object = this.cliConfig ?? this.messageBus ?? this;
+    let list = DiscoveredMCPToolInvocation.allowlists.get(scopeKey);
+    if (!list) {
+      list = new Set<string>();
+      DiscoveredMCPToolInvocation.allowlists.set(scopeKey, list);
+    }
+    return list;
+  }
 
   constructor(
     private readonly mcpTool: CallableTool,
@@ -344,10 +392,8 @@ export class DiscoveredMCPToolInvocation extends BaseToolInvocation<
       return false; // server is trusted, no confirmation needed
     }
 
-    if (
-      DiscoveredMCPToolInvocation.allowlist.has(serverAllowListKey) ||
-      DiscoveredMCPToolInvocation.allowlist.has(toolAllowListKey)
-    ) {
+    const allowlist = this.getAllowlist();
+    if (allowlist.has(serverAllowListKey) || allowlist.has(toolAllowListKey)) {
       return false; // server and/or tool already allowlisted
     }
 
@@ -362,11 +408,11 @@ export class DiscoveredMCPToolInvocation extends BaseToolInvocation<
       toolParameterSchema: this.toolParameterSchema,
       onConfirm: async (outcome: ToolConfirmationOutcome) => {
         if (outcome === ToolConfirmationOutcome.ProceedAlwaysServer) {
-          DiscoveredMCPToolInvocation.allowlist.add(serverAllowListKey);
+          allowlist.add(serverAllowListKey);
         } else if (outcome === ToolConfirmationOutcome.ProceedAlwaysTool) {
-          DiscoveredMCPToolInvocation.allowlist.add(toolAllowListKey);
+          allowlist.add(toolAllowListKey);
         } else if (outcome === ToolConfirmationOutcome.ProceedAlwaysAndSave) {
-          DiscoveredMCPToolInvocation.allowlist.add(toolAllowListKey);
+          allowlist.add(toolAllowListKey);
           // Persistent policy updates are now handled centrally by the scheduler
         }
       },
@@ -432,8 +478,14 @@ export class DiscoveredMCPToolInvocation extends BaseToolInvocation<
       signal.addEventListener('abort', onAbort, { once: true });
 
       this.cliConfig?.recordMcpToolInvocation?.(this.serverName);
-      this.mcpTool
-        .callTool(functionCalls)
+      const callable = this.mcpTool as CallableTool & {
+        callTool: (
+          calls: FunctionCall[],
+          options?: { signal?: AbortSignal },
+        ) => Promise<Part[]>;
+      };
+      callable
+        .callTool(functionCalls, { signal })
         .then((res) => {
           cleanup();
           resolve(res);
@@ -446,6 +498,7 @@ export class DiscoveredMCPToolInvocation extends BaseToolInvocation<
 
     // Ensure the response is not an error
     if (this.isMCPToolError(rawResponseParts)) {
+      const errorDetail = getStringifiedResultForDisplay(rawResponseParts);
       const errorMessage = `MCP tool '${
         this.serverToolName
       }' reported tool error for function call: ${safeJsonStringify(
@@ -453,7 +506,10 @@ export class DiscoveredMCPToolInvocation extends BaseToolInvocation<
       )} with response: ${safeJsonStringify(rawResponseParts)}`;
       return {
         llmContent: errorMessage,
-        returnDisplay: `Error: MCP tool '${this.serverToolName}' reported an error.`,
+        returnDisplay:
+          errorDetail && errorDetail.trim().length > 0
+            ? `Error: MCP tool '${this.serverToolName}' reported an error.\n${errorDetail}`
+            : `Error: MCP tool '${this.serverToolName}' reported an error.`,
         error: {
           message: errorMessage,
           type: ToolErrorType.MCP_TOOL_ERROR,
@@ -631,16 +687,27 @@ function transformResourceLinkBlock(block: McpResourceLinkBlock): Part {
  */
 function transformMcpContentToParts(sdkResponse: Part[]): Part[] {
   const funcResponse = sdkResponse?.[0]?.functionResponse;
+  const responseRecord = funcResponse?.response;
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-  const mcpContent = funcResponse?.response?.['content'] as McpContentBlock[];
+  const mcpContent = responseRecord?.['content'] as McpContentBlock[];
+  const structuredContent = responseRecord?.['structuredContent'];
   const toolName = funcResponse?.name || 'unknown tool';
 
-  if (!Array.isArray(mcpContent)) {
-    return [{ text: '[Error: Could not parse tool response]' }];
+  if (!Array.isArray(mcpContent) || mcpContent.length === 0) {
+    if (structuredContent !== undefined) {
+      return [{ text: safeJsonStringify(structuredContent) }];
+    }
+    if (!Array.isArray(mcpContent)) {
+      return [{ text: '[Error: Could not parse tool response]' }];
+    }
+    return [];
   }
 
   const transformed = mcpContent.flatMap(
     (block: McpContentBlock): Part | Part[] | null => {
+      if (!block || typeof block !== 'object') {
+        return null;
+      }
       switch (block.type) {
         case 'text':
           return transformTextBlock(block);
@@ -657,7 +724,11 @@ function transformMcpContentToParts(sdkResponse: Part[]): Part[] {
     },
   );
 
-  return transformed.filter((part): part is Part => part !== null);
+  const filtered = transformed.filter((part): part is Part => part !== null);
+  if (filtered.length === 0 && structuredContent !== undefined) {
+    return [{ text: safeJsonStringify(structuredContent) }];
+  }
+  return filtered;
 }
 
 /**
@@ -669,16 +740,25 @@ function transformMcpContentToParts(sdkResponse: Part[]): Part[] {
  * @returns A formatted string representing the tool's output.
  */
 function getStringifiedResultForDisplay(rawResponse: Part[]): string {
+  const responseRecord = rawResponse?.[0]?.functionResponse?.response;
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-  const mcpContent = rawResponse?.[0]?.functionResponse?.response?.[
-    'content'
-  ] as McpContentBlock[];
+  const mcpContent = responseRecord?.['content'] as McpContentBlock[];
+  const structuredContent = responseRecord?.['structuredContent'];
 
-  if (!Array.isArray(mcpContent)) {
-    return '```json\n' + JSON.stringify(rawResponse, null, 2) + '\n```';
+  if (!Array.isArray(mcpContent) || mcpContent.length === 0) {
+    if (structuredContent !== undefined) {
+      return '```json\n' + safeJsonStringify(structuredContent, 2) + '\n```';
+    }
+    if (!Array.isArray(mcpContent)) {
+      return '```json\n' + safeJsonStringify(rawResponse, 2) + '\n```';
+    }
+    return '';
   }
 
   const displayParts = mcpContent.map((block: McpContentBlock): string => {
+    if (!block || typeof block !== 'object') {
+      return '';
+    }
     switch (block.type) {
       case 'text':
         return block.text;

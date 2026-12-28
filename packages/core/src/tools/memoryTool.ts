@@ -1,6 +1,5 @@
 import * as path from 'node:path';
 import { Storage } from '../config/storage.js';
-import { resolveToRealPath } from '../utils/paths.js';
 
 export const DEFAULT_CONTEXT_FILENAME = 'M31A.md';
 export const PROJECT_MEMORY_INDEX_FILENAME = 'MEMORY.md';
@@ -29,10 +28,12 @@ function sanitizeContextFilename(raw: string): string | null {
   ) {
     return null;
   }
-  if (!ALLOWED_CONTEXT_EXTENSIONS.has(path.extname(normalized).toLowerCase())) {
+  // Context filenames must be plain filenames (or single-level safe names)
+  // without directory separators so they cannot escape into ~/.m31a subdirs.
+  if (/[\\/]/.test(normalized)) {
     return null;
   }
-  if (!resolveToRealPath(normalized)) {
+  if (!ALLOWED_CONTEXT_EXTENSIONS.has(path.extname(normalized).toLowerCase())) {
     return null;
   }
   return normalized;

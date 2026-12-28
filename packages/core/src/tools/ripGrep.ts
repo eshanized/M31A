@@ -236,9 +236,14 @@ class GrepToolInvocation extends BaseToolInvocation<
         try {
           const stats = await fsService.stat(searchDirAbs);
           if (!stats.isDirectory && !stats.isFile) {
+            const msg = `Path is not a valid directory or file: ${searchDirAbs}`;
             return {
-              llmContent: `Path is not a valid directory or file: ${searchDirAbs}`,
+              llmContent: msg,
               returnDisplay: 'Error: Path is not a valid directory or file.',
+              error: {
+                message: msg,
+                type: ToolErrorType.INVALID_TOOL_PARAMS,
+              },
             };
           }
         } catch (error: unknown) {
@@ -252,9 +257,14 @@ class GrepToolInvocation extends BaseToolInvocation<
               },
             };
           }
+          const msg = `Failed to access path stats for ${searchDirAbs}: ${getErrorMessage(error)}`;
           return {
-            llmContent: `Failed to access path stats for ${searchDirAbs}: ${getErrorMessage(error)}`,
+            llmContent: msg,
             returnDisplay: 'Error: Failed to access path.',
+            error: {
+              message: msg,
+              type: ToolErrorType.EXECUTION_FAILED,
+            },
           };
         }
       }
@@ -290,6 +300,7 @@ class GrepToolInvocation extends BaseToolInvocation<
       }
 
       let allMatches: GrepMatch[];
+      let effectiveContext: number | undefined;
       try {
         allMatches = await this.performRipgrepSearch({
           pattern: this.params.pattern,
@@ -322,13 +333,15 @@ class GrepToolInvocation extends BaseToolInvocation<
         }
 
         const matchCount = allMatches.filter((m) => !m.isContext).length;
-        allMatches = await this.enrichWithRipgrepAutoContext(
+        const enriched = await this.enrichWithRipgrepAutoContext(
           allMatches,
           matchCount,
           totalMaxMatches,
           searchDirAbs,
           timeoutController.signal,
         );
+        allMatches = enriched.matches;
+        effectiveContext = enriched.effectiveContext;
       } catch (error) {
         if (timeoutController.signal.aborted && !signal.aborted) {
           throw new Error(
@@ -345,7 +358,9 @@ class GrepToolInvocation extends BaseToolInvocation<
 
       const result = await formatGrepResults(
         allMatches,
-        this.params,
+        effectiveContext !== undefined
+          ? { ...this.params, context: effectiveContext }
+          : this.params,
         searchLocationDescription,
         totalMaxMatches,
         fsService,
@@ -368,6 +383,10 @@ class GrepToolInvocation extends BaseToolInvocation<
       return {
         llmContent: `Error during grep search operation: ${errorMessage}`,
         returnDisplay: `Error: ${errorMessage}`,
+        error: {
+          message: errorMessage,
+          type: ToolErrorType.EXECUTION_FAILED,
+        },
       };
     }
   }
@@ -378,7 +397,7 @@ class GrepToolInvocation extends BaseToolInvocation<
     totalMaxMatches: number,
     searchDirAbs: string,
     signal: AbortSignal,
-  ): Promise<GrepMatch[]> {
+  ): Promise<{ matches: GrepMatch[]; effectiveContext?: number }> {
     if (
       matchCount >= 1 &&
       matchCount <= 3 &&
@@ -415,12 +434,10 @@ class GrepToolInvocation extends BaseToolInvocation<
         );
       }
 
-      // Set context to prevent grep-utils from doing the JS fallback auto-context
-      this.params.context = contextLines;
-      return enrichedMatches;
+      return { matches: enrichedMatches, effectiveContext: contextLines };
     }
 
-    return allMatches;
+    return { matches: allMatches };
   }
 
   private async performRipgrepSearch(options: {

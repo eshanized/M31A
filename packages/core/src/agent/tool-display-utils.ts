@@ -4,6 +4,7 @@ import type {
   ToolResult,
   ToolResultDisplay,
 } from '../tools/tools.js';
+import { safeJsonStringify } from '../utils/safeJsonStringify.js';
 import type { ToolDisplay, DisplayContent, DisplayDiff } from './types.js';
 
 /**
@@ -24,9 +25,9 @@ export function populateToolDisplay({
   display?: ToolDisplay;
 }): ToolDisplay {
   const display: ToolDisplay = {
-    name: displayName || name,
-    description: invocation?.getDescription?.(),
     ...prevDisplay,
+    name: prevDisplay?.name ?? (displayName || name),
+    description: prevDisplay?.description ?? invocation?.getDescription?.(),
   };
 
   if (resultDisplay !== undefined && display.result === undefined) {
@@ -51,12 +52,17 @@ export function toolResultDisplayToDisplayContent(
     typeof resultDisplay === 'object' &&
     resultDisplay !== null &&
     'fileDiff' in resultDisplay &&
-    'newContent' in resultDisplay
+    'newContent' in resultDisplay &&
+    typeof resultDisplay.fileDiff === 'string' &&
+    typeof resultDisplay.newContent === 'string'
   ) {
     return {
       type: 'diff',
       path: resultDisplay.filePath || resultDisplay.fileName,
-      beforeText: resultDisplay.originalContent ?? '',
+      beforeText:
+        typeof resultDisplay.originalContent === 'string'
+          ? resultDisplay.originalContent
+          : '',
       afterText: resultDisplay.newContent,
     };
   }
@@ -65,7 +71,7 @@ export function toolResultDisplayToDisplayContent(
   // These will be fully migrated in Step 5.
   return {
     type: 'text',
-    text: JSON.stringify(resultDisplay),
+    text: safeJsonStringify(resultDisplay),
   };
 }
 
@@ -99,5 +105,5 @@ export function displayContentToString(
   if (display.type === 'diff') {
     return renderDisplayDiff(display);
   }
-  return JSON.stringify(display);
+  return safeJsonStringify(display);
 }

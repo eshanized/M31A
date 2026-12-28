@@ -289,9 +289,19 @@ class DelegateInvocation extends BaseToolInvocation<
       };
       return this.continuationInputsCache;
     }
+    const requestId = this.params.clarification_request_id ?? '';
+    const pending = clarificationHandoffRegistry.get(
+      this.delegationId,
+      requestId,
+    );
+    if (pending && pending.agentName !== this.definition.name) {
+      throw new Error(
+        `Clarification request ${pending.requestId} belongs to agent '${pending.agentName}', not '${this.definition.name}'; refusing to deliver the answer to the wrong subagent.`,
+      );
+    }
     const entry = clarificationHandoffRegistry.answerPending({
       delegationId: this.delegationId,
-      requestId: this.params.clarification_request_id ?? '',
+      requestId,
       answer: this.params.clarification_answer,
     });
     if (entry.agentName !== this.definition.name) {

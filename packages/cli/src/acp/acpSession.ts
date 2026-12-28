@@ -895,12 +895,17 @@ export class Session {
           await this.connection.requestPermission(params),
         );
 
-        const outcome =
+        const parsedOption =
           output.outcome.outcome === 'cancelled'
-            ? ToolConfirmationOutcome.Cancel
+            ? { success: true as const, data: ToolConfirmationOutcome.Cancel }
             : z
                 .nativeEnum(ToolConfirmationOutcome)
-                .parse(output.outcome.optionId);
+                .safeParse(output.outcome.optionId);
+        const outcome = abortSignal.aborted
+          ? ToolConfirmationOutcome.Cancel
+          : parsedOption.success
+            ? parsedOption.data
+            : ToolConfirmationOutcome.Cancel;
 
         await confirmationDetails.onConfirm(outcome);
 
@@ -931,15 +936,58 @@ export class Session {
               ],
               kind: toAcpToolKind(tool.kind),
             });
-            return errorResponse(cancelError);
+            const cancelledResponse = errorResponse(cancelError);
+            this.chat.recordCompletedToolCalls(
+              this.context.config.getActiveModel(),
+              [
+                {
+                  status: CoreToolCallStatus.Cancelled,
+                  request: {
+                    callId,
+                    name: fc.name,
+                    args,
+                    isClientInitiated: false,
+                    prompt_id: promptId,
+                  },
+                  tool,
+                  invocation,
+                  response: {
+                    callId,
+                    responseParts: cancelledResponse,
+                    resultDisplay: cancelError.message,
+                    error: undefined,
+                    errorType: undefined,
+                  },
+                  outcome: ToolConfirmationOutcome.Cancel,
+                },
+              ],
+            );
+            return cancelledResponse;
           }
           case ToolConfirmationOutcome.ProceedOnce:
           case ToolConfirmationOutcome.ProceedAlways:
           case ToolConfirmationOutcome.ProceedAlwaysAndSave:
           case ToolConfirmationOutcome.ProceedAlwaysServer:
           case ToolConfirmationOutcome.ProceedAlwaysTool:
-          case ToolConfirmationOutcome.ModifyWithEditor:
             break;
+          case ToolConfirmationOutcome.ModifyWithEditor: {
+            const modifyError = new Error(
+              `Modifying arguments with an external editor is not supported in ACP for "${fc.name}".`,
+            );
+            await this.sendUpdate({
+              sessionUpdate: 'tool_call_update',
+              toolCallId: callId,
+              status: 'failed',
+              content: [
+                {
+                  type: 'content',
+                  content: { type: 'text', text: modifyError.message },
+                },
+              ],
+              kind: toAcpToolKind(tool.kind),
+            });
+            return errorResponse(modifyError);
+          }
           default: {
             const resultOutcome: never = outcome;
             throw new Error(`Unexpected: ${resultOutcome}`);
@@ -976,7 +1024,7 @@ export class Session {
       await this.sendUpdate({
         sessionUpdate: 'tool_call_update',
         toolCallId: callId,
-        status: 'completed',
+        status: toolResult.error ? 'failed' : 'completed',
         title: displayTitle,
         content: updateContent,
         locations: invocation.toolLocations(),

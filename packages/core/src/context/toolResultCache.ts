@@ -132,6 +132,16 @@ interface CacheEntry {
   lastReadIteration: number;
 }
 
+function sanitizeNonNegative(
+  value: number | undefined,
+  fallback: number,
+): number {
+  if (value === undefined || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.max(0, value);
+}
+
 const MISS_INSTRUCTION =
   'Cached tool result is unavailable. Read the file with read_file if it still exists, or refetch the tool result; no tool is retried automatically.';
 
@@ -139,6 +149,8 @@ export class ToolResultCache {
   private readonly sessionToken: string;
   private readonly sessionDir: string;
   private readonly entries = new Map<string, CacheEntry>();
+  private readonly expiredIds = new Set<string>();
+  private opChain: Promise<void> = Promise.resolve();
   private readonly maxBytes: number;
   private readonly maxIdleIterations: number;
   private readonly defaultThreshold: number;
@@ -153,18 +165,21 @@ export class ToolResultCache {
     }
     this.sessionToken = encodeSessionIdForUri(options.sessionId);
     this.sessionDir = path.join(options.cacheDir, this.sessionToken);
-    this.maxBytes = Math.max(0, options.maxBytes ?? DEFAULT_MAX_CACHE_BYTES);
-    this.maxIdleIterations = Math.max(
-      0,
-      options.maxIdleIterations ?? DEFAULT_MAX_IDLE_ITERATIONS,
+    this.maxBytes = sanitizeNonNegative(
+      options.maxBytes,
+      DEFAULT_MAX_CACHE_BYTES,
     );
-    this.defaultThreshold = Math.max(
-      0,
-      options.admissionThresholdBytes ?? DEFAULT_ADMISSION_THRESHOLD_BYTES,
+    this.maxIdleIterations = sanitizeNonNegative(
+      options.maxIdleIterations,
+      DEFAULT_MAX_IDLE_ITERATIONS,
     );
-    this.defaultPreviewBytes = Math.max(
-      0,
-      options.previewBytes ?? DEFAULT_PREVIEW_BYTES,
+    this.defaultThreshold = sanitizeNonNegative(
+      options.admissionThresholdBytes,
+      DEFAULT_ADMISSION_THRESHOLD_BYTES,
+    );
+    this.defaultPreviewBytes = sanitizeNonNegative(
+      options.previewBytes,
+      DEFAULT_PREVIEW_BYTES,
     );
   }
 
@@ -186,6 +201,15 @@ export class ToolResultCache {
     return this.pruneExpired();
   }
 
+  private withLock<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.opChain.then(fn, fn);
+    this.opChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
   /**
    * Store a result if it is oversized but individually smaller than the budget.
    * Returns a bounded preview and, when cached, a recovery URI.
@@ -194,104 +218,109 @@ export class ToolResultCache {
     text: string,
     options: StoreResultOptions = {},
   ): Promise<StoredToolResult> {
-    const sizeBytes = Buffer.byteLength(text, 'utf8');
-    const threshold = Math.max(
-      0,
-      options.admissionThresholdBytes ?? this.defaultThreshold,
-    );
-    const previewBytes = Math.max(
-      0,
-      options.previewBytes ?? this.defaultPreviewBytes,
-    );
-    const preview = buildResultPreview(text, previewBytes);
+    return this.withLock(async () => {
+      const sizeBytes = Buffer.byteLength(text, 'utf8');
+      const threshold = sanitizeNonNegative(
+        options.admissionThresholdBytes,
+        this.defaultThreshold,
+      );
+      const previewBytes = sanitizeNonNegative(
+        options.previewBytes,
+        this.defaultPreviewBytes,
+      );
+      const preview = buildResultPreview(text, previewBytes);
 
-    if (sizeBytes <= threshold) {
+      if (sizeBytes <= threshold) {
+        return {
+          cached: false,
+          sizeBytes,
+          preview: text,
+          reason: 'below-threshold',
+        };
+      }
+      if (sizeBytes > this.maxBytes) {
+        return {
+          cached: false,
+          sizeBytes,
+          preview,
+          reason: 'individually-too-large',
+        };
+      }
+
+      await this.pruneExpired();
+      await fsPromises.mkdir(this.sessionDir, { recursive: true });
+
+      const id = this.nextEntryId();
+      this.expiredIds.delete(id);
+      const filePath = path.join(this.sessionDir, `${id}${CACHE_FILE_SUFFIX}`);
+      await fsPromises.writeFile(filePath, text, 'utf8');
+
+      this.entries.set(id, {
+        id,
+        bytes: sizeBytes,
+        path: filePath,
+        lastReadIteration: this.iteration,
+      });
+      this.totalBytes += sizeBytes;
+      await this.enforceByteLimit();
+
+      // The entry may have been evicted if the budget changed between checks.
+      if (!this.entries.has(id)) {
+        return {
+          cached: false,
+          sizeBytes,
+          preview,
+          reason: 'individually-too-large',
+        };
+      }
+
       return {
-        cached: false,
-        sizeBytes,
-        preview: text,
-        reason: 'below-threshold',
-      };
-    }
-    if (sizeBytes > this.maxBytes) {
-      return {
-        cached: false,
+        cached: true,
         sizeBytes,
         preview,
-        reason: 'individually-too-large',
+        uri: formatCacheUri(this.options.sessionId, id),
       };
-    }
-
-    await this.pruneExpired();
-    await fsPromises.mkdir(this.sessionDir, { recursive: true });
-
-    const id = this.nextEntryId();
-    const filePath = path.join(this.sessionDir, `${id}${CACHE_FILE_SUFFIX}`);
-    await fsPromises.writeFile(filePath, text, 'utf8');
-
-    this.entries.set(id, {
-      id,
-      bytes: sizeBytes,
-      path: filePath,
-      lastReadIteration: this.iteration,
     });
-    this.totalBytes += sizeBytes;
-    await this.enforceByteLimit();
-
-    // The entry may have been evicted if the budget changed between checks.
-    if (!this.entries.has(id)) {
-      return {
-        cached: false,
-        sizeBytes,
-        preview,
-        reason: 'individually-too-large',
-      };
-    }
-
-    return {
-      cached: true,
-      sizeBytes,
-      preview,
-      uri: formatCacheUri(this.options.sessionId, id),
-    };
   }
 
   /** Read a cached result. A read refreshes both LRU order and iteration age. */
   async resolve(uri: string): Promise<CacheResolution> {
-    const parsed = this.parseOwnedUri(uri);
-    if (!parsed.ok) {
-      return {
-        found: false,
-        uri,
-        reason: parsed.reason,
-        refetchInstruction: MISS_INSTRUCTION,
-      };
-    }
+    return this.withLock(async () => {
+      const parsed = this.parseOwnedUri(uri);
+      if (!parsed.ok) {
+        return {
+          found: false,
+          uri,
+          reason: parsed.reason,
+          refetchInstruction: MISS_INSTRUCTION,
+        };
+      }
 
-    await this.pruneExpired();
-    const entry = this.entries.get(parsed.id);
-    if (!entry) {
-      return {
-        found: false,
-        uri,
-        reason: 'evicted',
-        refetchInstruction: MISS_INSTRUCTION,
-      };
-    }
+      await this.pruneExpired();
+      const entry = this.entries.get(parsed.id);
+      if (!entry) {
+        return {
+          found: false,
+          uri,
+          reason: this.expiredIds.has(parsed.id) ? 'expired' : 'evicted',
+          refetchInstruction: MISS_INSTRUCTION,
+        };
+      }
 
-    try {
-      const content = await fsPromises.readFile(entry.path, 'utf8');
-      this.touch(entry);
-      return { found: true, uri, content, path: entry.path };
-    } catch {
-      await this.dropEntry(entry);
-      return {
-        found: false,
-        uri,
-        reason: 'missing',
-        refetchInstruction: MISS_INSTRUCTION,
-      };
-    }
+      try {
+        const content = await fsPromises.readFile(entry.path, 'utf8');
+        this.touch(entry);
+        return { found: true, uri, content, path: entry.path };
+      } catch {
+        await this.dropEntry(entry);
+        return {
+          found: false,
+          uri,
+          reason: 'missing',
+          refetchInstruction: MISS_INSTRUCTION,
+        };
+      }
+    });
   }
 
   /**
@@ -306,15 +335,18 @@ export class ToolResultCache {
 
   /** Remove every cache-owned file and reset accounting (shutdown/history reset). */
   async clear(): Promise<void> {
-    const paths = [...this.entries.values()].map((entry) => entry.path);
-    this.entries.clear();
-    this.totalBytes = 0;
-    this.iteration = 0;
-    await Promise.all(
-      paths.map((filePath) =>
-        fsPromises.unlink(filePath).catch(() => undefined),
-      ),
-    );
+    return this.withLock(async () => {
+      const paths = [...this.entries.values()].map((entry) => entry.path);
+      this.entries.clear();
+      this.expiredIds.clear();
+      this.totalBytes = 0;
+      this.iteration = 0;
+      await Promise.all(
+        paths.map((filePath) =>
+          fsPromises.unlink(filePath).catch(() => undefined),
+        ),
+      );
+    });
   }
 
   stats(): {
@@ -394,6 +426,7 @@ export class ToolResultCache {
     let pruned = 0;
     for (const entry of [...this.entries.values()]) {
       if (this.iteration - entry.lastReadIteration > this.maxIdleIterations) {
+        this.expiredIds.add(entry.id);
         await this.dropEntry(entry);
         pruned += 1;
       }

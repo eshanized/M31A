@@ -139,7 +139,7 @@ export class ToolOutputMaskingService {
   ): boolean {
     const entry = this.maskedProbeEntry(part, response);
     if (entry.outputMasked === undefined) {
-      entry.outputMasked = fastOutput.includes(MASKING_INDICATOR_OPEN);
+      entry.outputMasked = this.isAlreadyMasked(fastOutput);
     }
     return entry.outputMasked;
   }
@@ -380,8 +380,6 @@ export class ToolOutputMaskingService {
       const filePath = path.join(toolOutputsDir, fileName);
       const archiveSha256 = createHash('sha256').update(content).digest('hex');
 
-      await fsPromises.writeFile(filePath, content, 'utf-8');
-
       const originalResponse =
         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
         (part.functionResponse.response as Record<string, unknown>) || {};
@@ -438,6 +436,7 @@ export class ToolOutputMaskingService {
       const savings = tokens - newTaskTokens;
 
       if (savings > 0) {
+        await fsPromises.writeFile(filePath, content, 'utf-8');
         const newParts = [...contentRecord.parts!];
         newParts[partIndex] = maskedPart;
         newHistory[contentIndex] = { ...contentRecord, parts: newParts };
@@ -490,7 +489,7 @@ export class ToolOutputMaskingService {
   }
 
   private isAlreadyMasked(content: string): boolean {
-    return content.includes(`<${MASKING_INDICATOR_TAG}`);
+    return content.trimStart().startsWith(MASKING_INDICATOR_OPEN);
   }
 
   private formatShellPreview(response: Record<string, unknown>): string {

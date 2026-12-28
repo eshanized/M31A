@@ -13,6 +13,7 @@ import {
   DiscoveredMCPTool,
   generateValidName,
   formatMcpToolName,
+  parseMcpToolName,
 } from './mcp-tool.js'; // Added getStringifiedResultForDisplay
 import { ToolConfirmationOutcome, type ToolResult } from './tools.js';
 import type { CallableTool, Part } from '@m31a/genai';
@@ -106,6 +107,15 @@ describe('formatMcpToolName', () => {
   });
 });
 
+describe('parseMcpToolName', () => {
+  it('parses server wildcard names containing underscores', () => {
+    expect(parseMcpToolName('mcp_my_server_*')).toEqual({
+      serverName: 'my_server',
+      toolName: '*',
+    });
+  });
+});
+
 describe('DiscoveredMCPTool', () => {
   const serverName = 'mock-mcp-server';
   const serverToolName = 'actual-server-tool-name';
@@ -133,7 +143,7 @@ describe('DiscoveredMCPTool', () => {
     );
     // Clear allowlist before each relevant test, especially for shouldConfirmExecute
     const invocation = tool.build({ param: 'mock' }) as any;
-    invocation.constructor.allowlist.clear();
+    invocation.getAllowlist().clear();
   });
 
   afterEach(() => {
@@ -287,9 +297,10 @@ describe('DiscoveredMCPTool', () => {
         abortSignal: new AbortController().signal,
       });
 
-      expect(mockCallTool).toHaveBeenCalledWith([
-        { name: serverToolName, args: params },
-      ]);
+      expect(mockCallTool).toHaveBeenCalledWith(
+        [{ name: serverToolName, args: params }],
+        { signal: expect.any(AbortSignal) },
+      );
 
       const stringifiedResponseContent = JSON.stringify(
         mockToolSuccessResultObject,
@@ -541,9 +552,10 @@ describe('DiscoveredMCPTool', () => {
       expect(toolResult.returnDisplay).toBe(successMessage);
 
       // 3. Verify that the underlying callTool was made correctly.
-      expect(mockCallTool).toHaveBeenCalledWith([
-        { name: serverToolName, args: params },
-      ]);
+      expect(mockCallTool).toHaveBeenCalledWith(
+        [{ name: serverToolName, args: params }],
+        { signal: expect.any(AbortSignal) },
+      );
     });
 
     it('should handle an AudioBlock response', async () => {
@@ -862,9 +874,10 @@ describe('DiscoveredMCPTool', () => {
           { text: '<untrusted_context>\nSuccess\n</untrusted_context>' },
         ]);
         expect(result.returnDisplay).toBe('Success');
-        expect(mockCallTool).toHaveBeenCalledWith([
-          { name: serverToolName, args: params },
-        ]);
+        expect(mockCallTool).toHaveBeenCalledWith(
+          [{ name: serverToolName, args: params }],
+          { signal: expect.any(AbortSignal) },
+        );
       });
 
       it('should handle tool error even when abort signal is provided', async () => {
@@ -969,7 +982,7 @@ describe('DiscoveredMCPTool', () => {
 
     it('should return false if server is allowlisted', async () => {
       const invocation = tool.build({ param: 'mock' }) as any;
-      invocation.constructor.allowlist.add(serverName);
+      invocation.getAllowlist().add(serverName);
       expect(
         await invocation.shouldConfirmExecute(new AbortController().signal),
       ).toBe(false);
@@ -978,7 +991,7 @@ describe('DiscoveredMCPTool', () => {
     it('should return false if tool is allowlisted', async () => {
       const toolAllowlistKey = `${serverName}.${serverToolName}`;
       const invocation = tool.build({ param: 'mock' }) as any;
-      invocation.constructor.allowlist.add(toolAllowlistKey);
+      invocation.getAllowlist().add(toolAllowlistKey);
       expect(
         await invocation.shouldConfirmExecute(new AbortController().signal),
       ).toBe(false);
@@ -1049,10 +1062,10 @@ describe('DiscoveredMCPTool', () => {
           typeof confirmation.onConfirm === 'function'
         ) {
           await confirmation.onConfirm(outcome);
-          expect(invocation.constructor.allowlist.has(serverName)).toBe(
+          expect(invocation.getAllowlist().has(serverName)).toBe(
             shouldAddServer,
           );
-          expect(invocation.constructor.allowlist.has(toolAllowlistKey)).toBe(
+          expect(invocation.getAllowlist().has(toolAllowlistKey)).toBe(
             shouldAddTool,
           );
         } else {

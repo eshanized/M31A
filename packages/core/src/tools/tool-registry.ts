@@ -3,6 +3,7 @@ import {
   Kind,
   BaseDeclarativeTool,
   BaseToolInvocation,
+  ensureWaitForPreviousParameter,
   type AnyDeclarativeTool,
   type ToolResult,
   type ToolInvocation,
@@ -76,7 +77,7 @@ class DiscoveredToolInvocation extends BaseToolInvocation<
   }
 
   async execute({
-    abortSignal: _signal,
+    abortSignal: abortSignal,
     updateOutput: _updateOutput,
   }: ExecuteOptions): Promise<ToolResult> {
     const callCommand = this.config.getToolCallCommand()!;
@@ -111,10 +112,29 @@ class DiscoveredToolInvocation extends BaseToolInvocation<
       const child = spawn(finalCommand, finalArgs, {
         env: finalEnv,
       });
-      child.stdin.write(JSON.stringify(this.params));
-      child.stdin.end();
+      const onStdinError = (err: Error) => {
+        if (!error) error = err;
+      };
+      child.stdin.on?.('error', onStdinError);
+      try {
+        child.stdin.write(JSON.stringify(this.params));
+        child.stdin.end();
+      } catch (err) {
+        error = err instanceof Error ? err : new Error(String(err));
+      }
 
       await new Promise<void>((resolve) => {
+        const onAbort = () => {
+          if (!error) {
+            const abortErr = new Error('Operation aborted');
+            abortErr.name = 'AbortError';
+            error = abortErr;
+          }
+          if (!child.killed) {
+            child.kill('SIGTERM');
+          }
+        };
+
         const onStdout = (data: Buffer) => {
           stdout += data?.toString();
         };
@@ -138,6 +158,8 @@ class DiscoveredToolInvocation extends BaseToolInvocation<
         };
 
         const cleanup = () => {
+          abortSignal.removeEventListener('abort', onAbort);
+          child.stdin.removeListener?.('error', onStdinError);
           child.stdout.removeListener('data', onStdout);
           child.stderr.removeListener('data', onStderr);
           child.removeListener('error', onError);
@@ -147,6 +169,11 @@ class DiscoveredToolInvocation extends BaseToolInvocation<
           }
         };
 
+        if (abortSignal.aborted) {
+          onAbort();
+        } else {
+          abortSignal.addEventListener('abort', onAbort, { once: true });
+        }
         child.stdout.on('data', onStdout);
         child.stderr.on('data', onStderr);
         child.on('error', onError);
@@ -156,8 +183,9 @@ class DiscoveredToolInvocation extends BaseToolInvocation<
       cleanupFunc?.();
     }
 
-    // if there is any error, non-zero exit code, signal, or stderr, return error details instead of stdout
-    if (error || code !== 0 || signal || stderr) {
+    // Fail on spawn error, non-zero exit code, or signal termination.
+    // Benign warnings on stderr with exit code 0 should not fail the tool.
+    if (error || code !== 0 || signal) {
       const llmContent = [
         `Stdout: ${stdout || '(empty)'}`,
         `Stderr: ${stderr || '(empty)'}`,
@@ -752,6 +780,14 @@ export class ToolRegistry {
       seenNames.add(toolName);
 
       let schema = tool.getSchema(modelId);
+      if (schema.parametersJsonSchema !== undefined) {
+        schema = {
+          ...schema,
+          parametersJsonSchema: ensureWaitForPreviousParameter(
+            schema.parametersJsonSchema,
+          ),
+        };
+      }
 
       // Ensure the schema name matches the qualified name for MCP tools
       if (tool instanceof DiscoveredMCPTool) {
@@ -786,23 +822,54 @@ export class ToolRegistry {
     toolNames: string[],
     modelId?: string,
   ): FunctionDeclaration[] {
+    const isPlanMode = this.config.getApprovalMode() === ApprovalMode.PLAN;
     const askUserAvailable = toolCallingCapabilityAllowsAskUser(
       this.getToolCallingCapabilityForModel(modelId),
     );
     const declarations: FunctionDeclaration[] = [];
+    const seenNames = new Set<string>();
     for (const name of toolNames) {
       if (!askUserAvailable && name === ASK_USER_TOOL_NAME) {
         continue;
       }
       const tool = this.getTool(name);
       if (tool) {
+        const canonicalName =
+          tool instanceof DiscoveredMCPTool
+            ? tool.getFullyQualifiedName()
+            : tool.name;
+        if (seenNames.has(canonicalName)) {
+          continue;
+        }
+        seenNames.add(canonicalName);
+
         let schema = tool.getSchema(modelId);
+        if (schema.parametersJsonSchema !== undefined) {
+          schema = {
+            ...schema,
+            parametersJsonSchema: ensureWaitForPreviousParameter(
+              schema.parametersJsonSchema,
+            ),
+          };
+        }
 
         // Ensure the schema name matches the qualified name for MCP tools
         if (tool instanceof DiscoveredMCPTool) {
           schema = {
             ...schema,
-            name: tool.getFullyQualifiedName(),
+            name: canonicalName,
+          };
+        }
+
+        if (
+          isPlanMode &&
+          (canonicalName === WRITE_FILE_TOOL_NAME ||
+            canonicalName === EDIT_TOOL_NAME)
+        ) {
+          const plansDir = this.config.storage.getPlansDir();
+          schema = {
+            ...schema,
+            description: `ONLY FOR PLANS: ${schema.description}. You are currently in Plan Mode and may ONLY use this tool to write or update plans (.md files) in the plans directory: ${plansDir}/. You cannot use this tool to modify source code directly.`,
           };
         }
 

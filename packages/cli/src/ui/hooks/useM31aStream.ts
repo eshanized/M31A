@@ -2593,14 +2593,13 @@ export const useM31aStream = (
             (toolCall) => toolCall.response.responseParts,
           );
           if (combinedParts.length > 0) {
-            // eslint-disable-next-line @typescript-eslint/no-floating-promises
-            m31aClient.addHistory({
+            await m31aClient.addHistory({
               role: 'user',
               parts: combinedParts,
             });
           }
         }
-        const callIdsToMarkAsSubmitted = toolCalls.map(
+        const callIdsToMarkAsSubmitted = completedAndReadyToSubmitTools.map(
           (toolCall) => toolCall.request.callId,
         );
         markToolsAsSubmitted(callIdsToMarkAsSubmitted);
@@ -2806,7 +2805,6 @@ export const useM31aStream = (
       maybeAddSuppressedToolErrorNote,
       maybeAddLowVerbosityFailureNote,
       setIsResponding,
-      toolCalls,
     ],
   );
 
