@@ -261,6 +261,18 @@ describe('fileUtils', () => {
       expect(await isEmpty(testFile)).toBe(false);
     });
 
+    it('finds content after more than 1 KiB of whitespace', async () => {
+      const testFile = path.join(tempRootDir, 'leading-spaces.txt');
+      actualNodeFs.writeFileSync(testFile, ' '.repeat(1500) + 'real content');
+      expect(await isEmpty(testFile)).toBe(false);
+    });
+
+    it('recognizes Unicode whitespace split across reads', async () => {
+      const testFile = path.join(tempRootDir, 'whitespace.txt');
+      actualNodeFs.writeFileSync(testFile, ' '.repeat(1023) + '\u3000');
+      expect(await isEmpty(testFile)).toBe(true);
+    });
+
     it('should return true for an empty file', async () => {
       const testFile = path.join(tempRootDir, 'empty.txt');
       actualNodeFs.writeFileSync(testFile, '   ');
@@ -335,7 +347,7 @@ describe('fileUtils', () => {
       );
 
       it.each(encodings)(
-        'should return true for a $name file that is larger than the sampled prefix and contains only whitespace',
+        'should return true for a $name file that contains multiple chunks of whitespace',
         async ({ bom, encode }) => {
           const testFile = writeBomFile(bom, encode(' '.repeat(3000)));
           expect(await isEmpty(testFile)).toBe(true);
@@ -345,7 +357,7 @@ describe('fileUtils', () => {
       it.each(encodings)(
         'should return false for a $name file that contains text',
         async ({ bom, encode }) => {
-          const testFile = writeBomFile(bom, encode('  plan'));
+          const testFile = writeBomFile(bom, encode(' '.repeat(1500) + 'plan'));
           expect(await isEmpty(testFile)).toBe(false);
         },
       );

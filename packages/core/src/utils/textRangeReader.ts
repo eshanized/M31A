@@ -160,7 +160,7 @@ export interface StreamTextRangeResult {
   linesWereTruncatedInLength: boolean;
 }
 
-class StreamingEncodingDecoder {
+export class StreamingEncodingDecoder {
   private headerBuf = Buffer.alloc(0);
   private headerResolved = false;
   private encoding: UnicodeEncoding = 'utf8';

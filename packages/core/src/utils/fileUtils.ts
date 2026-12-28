@@ -22,6 +22,7 @@ import {
   detectBOM,
   decodeBOMContent,
   sliceTextContent,
+  StreamingEncodingDecoder,
 } from './textRangeReader.js';
 
 import {
@@ -280,7 +281,7 @@ export function getRealPath(filePath: string): string {
 
 /**
  * Checks if a file's content is empty or contains only whitespace.
- * Efficiently checks file size first, and only samples the beginning of the file.
+ * Reads in chunks until it finds non-whitespace content or reaches EOF.
  * Honors Unicode BOM encodings.
  */
 export async function isEmpty(filePath: string): Promise<boolean> {
@@ -288,25 +289,15 @@ export async function isEmpty(filePath: string): Promise<boolean> {
     const stats = await fsPromises.stat(filePath);
     if (stats.size === 0) return true;
 
-    // Sample up to 1KB to check for non-whitespace content.
-    // If a file is larger than 1KB and contains only whitespace,
-    // it's an extreme edge case we can afford to read slightly more of if needed,
-    // but for most valid plans/files, this is sufficient.
     const fd = await fsPromises.open(filePath, 'r');
     try {
-      const { buffer } = await fd.read({
-        buffer: Buffer.alloc(Math.min(1024, stats.size)),
-        offset: 0,
-        length: Math.min(1024, stats.size),
-        position: 0,
-      });
-
-      const bom = detectBOM(buffer);
-      const content = bom
-        ? decodeBOMContent(buffer, bom)
-        : buffer.toString('utf8');
-
-      return content.trim().length === 0;
+      const decoder = new StreamingEncodingDecoder();
+      const buffer = Buffer.alloc(Math.min(1024, stats.size));
+      while (true) {
+        const { bytesRead } = await fd.read(buffer);
+        if (bytesRead === 0) return decoder.end().trim().length === 0;
+        if (decoder.write(buffer.subarray(0, bytesRead)).trim()) return false;
+      }
     } finally {
       await fd.close();
     }
