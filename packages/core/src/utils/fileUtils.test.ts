@@ -255,21 +255,29 @@ describe('fileUtils', () => {
   });
 
   describe('isEmpty', () => {
+    const chunkSize = 64 * 1024;
+
     it('should return false for a non-empty file', async () => {
       const testFile = path.join(tempRootDir, 'full.txt');
       actualNodeFs.writeFileSync(testFile, 'some content');
       expect(await isEmpty(testFile)).toBe(false);
     });
 
-    it('finds content after more than 1 KiB of whitespace', async () => {
+    it('finds content after a full chunk of whitespace', async () => {
       const testFile = path.join(tempRootDir, 'leading-spaces.txt');
-      actualNodeFs.writeFileSync(testFile, ' '.repeat(1500) + 'real content');
+      actualNodeFs.writeFileSync(
+        testFile,
+        ' '.repeat(chunkSize) + 'real content',
+      );
       expect(await isEmpty(testFile)).toBe(false);
     });
 
     it('recognizes Unicode whitespace split across reads', async () => {
       const testFile = path.join(tempRootDir, 'whitespace.txt');
-      actualNodeFs.writeFileSync(testFile, ' '.repeat(1023) + '\u3000');
+      actualNodeFs.writeFileSync(
+        testFile,
+        ' '.repeat(chunkSize - 1) + '\u3000',
+      );
       expect(await isEmpty(testFile)).toBe(true);
     });
 
@@ -349,7 +357,7 @@ describe('fileUtils', () => {
       it.each(encodings)(
         'should return true for a $name file that contains multiple chunks of whitespace',
         async ({ bom, encode }) => {
-          const testFile = writeBomFile(bom, encode(' '.repeat(3000)));
+          const testFile = writeBomFile(bom, encode(' '.repeat(chunkSize * 2)));
           expect(await isEmpty(testFile)).toBe(true);
         },
       );
@@ -357,7 +365,10 @@ describe('fileUtils', () => {
       it.each(encodings)(
         'should return false for a $name file that contains text',
         async ({ bom, encode }) => {
-          const testFile = writeBomFile(bom, encode(' '.repeat(1500) + 'plan'));
+          const testFile = writeBomFile(
+            bom,
+            encode(' '.repeat(chunkSize) + 'plan'),
+          );
           expect(await isEmpty(testFile)).toBe(false);
         },
       );
