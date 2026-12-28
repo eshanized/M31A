@@ -160,7 +160,7 @@ export interface StreamTextRangeResult {
   linesWereTruncatedInLength: boolean;
 }
 
-class StreamingEncodingDecoder {
+export class StreamingEncodingDecoder {
   private headerBuf = Buffer.alloc(0);
   private headerResolved = false;
   private encoding: UnicodeEncoding = 'utf8';
@@ -300,23 +300,49 @@ export async function streamTextRangeFromBytes(
     if (
       currentLineNum < effectiveStart ||
       currentLineNum > effectiveEnd ||
-      currentLineTruncated ||
       segment.length === 0
     ) {
       return;
     }
+    // Leading whitespace must not consume the whole per-line budget: if the
+    // line so far is all whitespace and this segment's first non-whitespace
+    // character would land at/after maxLineLength, drop the whitespace prefix
+    // so the actual content is retained. Must run before the truncated check
+    // below, since an all-whitespace overflow may have set the flag already;
+    // clearing it lets the content that follows be kept instead. The global
+    // linesWereTruncatedInLength flag is only set when a line is finished
+    // still-truncated (see finishCurrentLine / EOF flush), so a dropped
+    // whitespace prefix alone does not mark the result truncated.
+    // Mirrors sliceTextContent below.
+    let toAppend = segment;
+    if (currentLineBuf.trim() === '') {
+      const firstNonWhitespace = segment.search(/\S/);
+      if (
+        firstNonWhitespace !== -1 &&
+        currentLineBuf.length + firstNonWhitespace >= maxLineLength
+      ) {
+        currentLineBuf = '';
+        currentLineTruncated = false;
+        toAppend = segment.slice(firstNonWhitespace);
+      }
+    }
+    if (currentLineTruncated) {
+      return;
+    }
     const remaining = maxLineLength - currentLineBuf.length;
-    if (segment.length <= remaining) {
-      currentLineBuf += segment;
+    if (toAppend.length <= remaining) {
+      currentLineBuf += toAppend;
     } else {
-      currentLineBuf += segment.slice(0, remaining);
+      currentLineBuf += toAppend.slice(0, remaining);
       currentLineTruncated = true;
-      linesWereTruncatedInLength = true;
     }
   };
 
   const finishCurrentLine = (): boolean => {
     if (currentLineNum >= effectiveStart && currentLineNum <= effectiveEnd) {
+      if (currentLineTruncated) {
+        linesWereTruncatedInLength = true;
+      }
       selectedLines.push(
         currentLineTruncated
           ? `${currentLineBuf}... [truncated]`
@@ -413,6 +439,9 @@ export async function streamTextRangeFromBytes(
       pendingCR = false;
     }
     if (currentLineNum >= effectiveStart && currentLineNum <= effectiveEnd) {
+      if (currentLineTruncated) {
+        linesWereTruncatedInLength = true;
+      }
       selectedLines.push(
         currentLineTruncated
           ? `${currentLineBuf}... [truncated]`
@@ -486,8 +515,20 @@ export function sliceTextContent(
   let linesWereTruncatedInLength = false;
   const formattedLines = selected.map((line) => {
     if (line.length > maxLineLength) {
-      linesWereTruncatedInLength = true;
-      return `${line.substring(0, maxLineLength)}... [truncated]`;
+      // Don't let a whitespace-only retained head crowd out the content:
+      // if the first non-whitespace character is at/after the limit, start
+      // the retained slice there. Mirrors streamTextRangeFromBytes above.
+      // The truncated marker/flag only apply when retained content itself
+      // was cut, matching the streaming path.
+      const firstNonWhitespace = line.search(/\S/);
+      const start =
+        firstNonWhitespace >= maxLineLength ? firstNonWhitespace : 0;
+      const retained = line.slice(start, start + maxLineLength);
+      if (start + maxLineLength < line.length) {
+        linesWereTruncatedInLength = true;
+        return `${retained}... [truncated]`;
+      }
+      return retained;
     }
     return line;
   });

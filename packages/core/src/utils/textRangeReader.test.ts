@@ -135,4 +135,58 @@ describe('textRangeReader', () => {
     ]);
     expect(result.linesWereTruncatedInLength).toBe(true);
   });
+
+  it('does not let leading whitespace consume the whole line budget (streaming)', async () => {
+    // 8-byte chunks force the whitespace overflow to happen in earlier
+    // segments than the content segment.
+    const payload = Buffer.from(`${' '.repeat(25)}hello\n`, 'utf8');
+    const result = await streamTextRangeFromBytes(chunkBuffer(payload, 8), {
+      maxLineLength: 20,
+    });
+
+    expect(result.lines).toEqual(['hello', '']);
+    expect(result.linesWereTruncatedInLength).toBe(false);
+  });
+
+  it('truncates long content that follows a long whitespace prefix (streaming)', async () => {
+    const payload = Buffer.from(`${' '.repeat(25)}${'x'.repeat(30)}\n`, 'utf8');
+    const result = await streamTextRangeFromBytes(chunkBuffer(payload, 8), {
+      maxLineLength: 20,
+    });
+
+    expect(result.lines).toEqual([`${'x'.repeat(20)}... [truncated]`, '']);
+    expect(result.linesWereTruncatedInLength).toBe(true);
+  });
+
+  it('preserves short indented lines and truncates whitespace-only lines (streaming)', async () => {
+    const payload = Buffer.from(`  indented\n${' '.repeat(30)}\n`, 'utf8');
+    const result = await streamTextRangeFromBytes(chunkBuffer(payload, 8), {
+      maxLineLength: 20,
+    });
+
+    expect(result.lines).toEqual([
+      '  indented',
+      `${' '.repeat(20)}... [truncated]`,
+      '',
+    ]);
+    expect(result.linesWereTruncatedInLength).toBe(true);
+  });
+
+  it('does not let leading whitespace consume the whole line budget (sliceTextContent)', () => {
+    const kept = sliceTextContent(`${' '.repeat(25)}hello`, {
+      maxLineLength: 20,
+    });
+    expect(kept.lines).toEqual(['hello']);
+    expect(kept.linesWereTruncatedInLength).toBe(false);
+
+    const truncated = sliceTextContent(`${' '.repeat(25)}${'x'.repeat(30)}`, {
+      maxLineLength: 20,
+    });
+    expect(truncated.lines).toEqual([`${'x'.repeat(20)}... [truncated]`]);
+    expect(truncated.linesWereTruncatedInLength).toBe(true);
+
+    const indented = sliceTextContent('  indented', { maxLineLength: 20 });
+    expect(indented.lines).toEqual(['  indented']);
+    expect(indented.linesWereTruncatedInLength).toBe(false);
+  });
 });

@@ -261,6 +261,21 @@ describe('fileUtils', () => {
       expect(await isEmpty(testFile)).toBe(false);
     });
 
+    it('finds content after more than one scan chunk of whitespace', async () => {
+      const testFile = path.join(tempRootDir, 'leading-spaces.txt');
+      actualNodeFs.writeFileSync(testFile, ' '.repeat(70_000) + 'real content');
+      expect(await isEmpty(testFile)).toBe(false);
+    });
+
+    it('recognizes Unicode whitespace split across reads', async () => {
+      const testFile = path.join(tempRootDir, 'whitespace.txt');
+      // 65535 spaces + U+3000 (3 UTF-8 bytes): the codepoint straddles the
+      // 64 KiB scan-chunk boundary, so the streaming decoder must hold the
+      // partial byte sequence instead of emitting a replacement char.
+      actualNodeFs.writeFileSync(testFile, ' '.repeat(65535) + '\u3000');
+      expect(await isEmpty(testFile)).toBe(true);
+    });
+
     it('should return true for an empty file', async () => {
       const testFile = path.join(tempRootDir, 'empty.txt');
       actualNodeFs.writeFileSync(testFile, '   ');
@@ -335,7 +350,7 @@ describe('fileUtils', () => {
       );
 
       it.each(encodings)(
-        'should return true for a $name file that is larger than the sampled prefix and contains only whitespace',
+        'should return true for a $name file that contains multiple chunks of whitespace',
         async ({ bom, encode }) => {
           const testFile = writeBomFile(bom, encode(' '.repeat(3000)));
           expect(await isEmpty(testFile)).toBe(true);
@@ -345,7 +360,7 @@ describe('fileUtils', () => {
       it.each(encodings)(
         'should return false for a $name file that contains text',
         async ({ bom, encode }) => {
-          const testFile = writeBomFile(bom, encode('  plan'));
+          const testFile = writeBomFile(bom, encode(' '.repeat(1500) + 'plan'));
           expect(await isEmpty(testFile)).toBe(false);
         },
       );
@@ -1720,6 +1735,25 @@ describe('fileUtils', () => {
         'Read all 3 lines from test.txt (some lines were shortened)',
       );
       expect(result.isTruncated).toBe(true);
+    });
+
+    it('should not let a long whitespace prefix crowd out line content', async () => {
+      // Regression: a first line of >2000 spaces followed by content (the
+      // plan-approval display path) used to be truncated to whitespace
+      // only, hiding the actual content.
+      actualNodeFs.writeFileSync(
+        testTextFilePath,
+        `${' '.repeat(2100)}plan text`,
+      );
+
+      const result = await processSingleFileContent(
+        testTextFilePath,
+        tempRootDir,
+        new StandardFileSystemService(),
+      );
+
+      expect(result.llmContent).toBe('plan text');
+      expect(result.isTruncated).toBe(false);
     });
 
     it('should truncate when line count exceeds the default limit', async () => {
