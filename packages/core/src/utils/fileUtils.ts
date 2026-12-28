@@ -279,6 +279,11 @@ export function getRealPath(filePath: string): string {
   }
 }
 
+// Scan chunk for isEmpty's full-file read. 64 KiB matches STREAM_CHUNK_SIZE in
+// fileSystemService; a 1 KiB chunk costs ~19us/read (syscall + decode + trim),
+// i.e. 10,241 reads for a 10 MiB whitespace-only file instead of 161.
+const IS_EMPTY_SCAN_CHUNK_BYTES = 64 * 1024;
+
 /**
  * Checks if a file's content is empty or contains only whitespace.
  * Reads in chunks until it finds non-whitespace content or reaches EOF.
@@ -292,7 +297,7 @@ export async function isEmpty(filePath: string): Promise<boolean> {
     const fd = await fsPromises.open(filePath, 'r');
     try {
       const decoder = new StreamingEncodingDecoder();
-      const buffer = Buffer.alloc(Math.min(1024, stats.size));
+      const buffer = Buffer.alloc(Math.min(IS_EMPTY_SCAN_CHUNK_BYTES, stats.size));
       while (true) {
         const { bytesRead } = await fd.read(buffer);
         if (bytesRead === 0) return decoder.end().trim().length === 0;

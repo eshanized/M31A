@@ -261,15 +261,18 @@ describe('fileUtils', () => {
       expect(await isEmpty(testFile)).toBe(false);
     });
 
-    it('finds content after more than 1 KiB of whitespace', async () => {
+    it('finds content after more than one scan chunk of whitespace', async () => {
       const testFile = path.join(tempRootDir, 'leading-spaces.txt');
-      actualNodeFs.writeFileSync(testFile, ' '.repeat(1500) + 'real content');
+      actualNodeFs.writeFileSync(testFile, ' '.repeat(70_000) + 'real content');
       expect(await isEmpty(testFile)).toBe(false);
     });
 
     it('recognizes Unicode whitespace split across reads', async () => {
       const testFile = path.join(tempRootDir, 'whitespace.txt');
-      actualNodeFs.writeFileSync(testFile, ' '.repeat(1023) + '\u3000');
+      // 65535 spaces + U+3000 (3 UTF-8 bytes): the codepoint straddles the
+      // 64 KiB scan-chunk boundary, so the streaming decoder must hold the
+      // partial byte sequence instead of emitting a replacement char.
+      actualNodeFs.writeFileSync(testFile, ' '.repeat(65535) + '\u3000');
       expect(await isEmpty(testFile)).toBe(true);
     });
 
