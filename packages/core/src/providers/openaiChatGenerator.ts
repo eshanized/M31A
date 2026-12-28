@@ -515,12 +515,25 @@ function partToOpenAIContent(part: Part): OpenAIContentPart | null {
     return { type: 'text', text: part.text };
   if ('inlineData' in part && part.inlineData?.data) {
     const mime = part.inlineData.mimeType ?? 'image/png';
+    if (!mime.startsWith('image/')) {
+      return {
+        type: 'text',
+        text: `[Attached ${mime} data (${part.inlineData.data.length} base64 chars)]`,
+      };
+    }
     return {
       type: 'image_url',
       image_url: { url: `data:${mime};base64,${part.inlineData.data}` },
     };
   }
   if ('fileData' in part && part.fileData?.fileUri) {
+    const mime = part.fileData.mimeType;
+    if (mime && !mime.startsWith('image/')) {
+      return {
+        type: 'text',
+        text: `[Attached file: ${part.fileData.fileUri} (${mime})]`,
+      };
+    }
     return { type: 'image_url', image_url: { url: part.fileData.fileUri } };
   }
   return null;

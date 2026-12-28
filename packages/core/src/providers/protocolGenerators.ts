@@ -448,16 +448,75 @@ export class AnthropicContentGenerator implements ContentGenerator {
             name: p.functionCall.name ?? '',
             input: p.functionCall.args ?? {},
           });
+        } else if ('inlineData' in p && p.inlineData?.data) {
+          const mime = p.inlineData.mimeType || 'image/png';
+          if (mime.startsWith('image/')) {
+            blocks.push({
+              type: 'image',
+              source: {
+                type: 'base64',
+                media_type: mime,
+                data: p.inlineData.data,
+              },
+            });
+          } else {
+            blocks.push({
+              type: 'text',
+              text: `[Attached ${mime} data (${p.inlineData.data.length} base64 chars)]`,
+            });
+          }
+        } else if ('fileData' in p && p.fileData?.fileUri) {
+          blocks.push({
+            type: 'text',
+            text: `[Attached file: ${p.fileData.fileUri}${p.fileData.mimeType ? ` (${p.fileData.mimeType})` : ''}]`,
+          });
         } else if ('functionResponse' in p && p.functionResponse) {
           const toolUseId =
             p.functionResponse.id ||
             pendingSyntheticIds.shift() ||
             `tool_${fallbackToolIdx++}`;
-          blocks.push({
-            type: 'tool_result',
-            tool_use_id: toolUseId,
-            content: JSON.stringify(p.functionResponse.response ?? {}),
-          });
+          const nestedParts = p.functionResponse.parts;
+          if (Array.isArray(nestedParts) && nestedParts.length > 0) {
+            const contentBlocks: Array<Record<string, unknown>> = [
+              {
+                type: 'text',
+                text: JSON.stringify(p.functionResponse.response ?? {}),
+              },
+            ];
+            for (const np of nestedParts) {
+              if (np.text !== undefined) {
+                contentBlocks.push({ type: 'text', text: np.text });
+              } else if (np.inlineData?.data) {
+                const mime = np.inlineData.mimeType || 'image/png';
+                if (mime.startsWith('image/')) {
+                  contentBlocks.push({
+                    type: 'image',
+                    source: {
+                      type: 'base64',
+                      media_type: mime,
+                      data: np.inlineData.data,
+                    },
+                  });
+                } else {
+                  contentBlocks.push({
+                    type: 'text',
+                    text: `[Attached ${mime} data (${np.inlineData.data.length} base64 chars)]`,
+                  });
+                }
+              }
+            }
+            blocks.push({
+              type: 'tool_result',
+              tool_use_id: toolUseId,
+              content: contentBlocks,
+            });
+          } else {
+            blocks.push({
+              type: 'tool_result',
+              tool_use_id: toolUseId,
+              content: JSON.stringify(p.functionResponse.response ?? {}),
+            });
+          }
         }
       }
       if (blocks.length > 0) {
@@ -829,15 +888,69 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
             name: p.functionCall.name ?? '',
             arguments: JSON.stringify(p.functionCall.args ?? {}),
           });
+        } else if ('inlineData' in p && p.inlineData?.data) {
+          const mime = p.inlineData.mimeType || 'image/png';
+          if (mime.startsWith('image/')) {
+            input.push({
+              role,
+              content: [
+                {
+                  type: 'input_image',
+                  image_url: `data:${mime};base64,${p.inlineData.data}`,
+                },
+              ],
+            });
+          } else {
+            input.push({
+              role,
+              content: `[Attached ${mime} data (${p.inlineData.data.length} base64 chars)]`,
+            });
+          }
+        } else if ('fileData' in p && p.fileData?.fileUri) {
+          const mime = p.fileData.mimeType;
+          if (mime && mime.startsWith('image/')) {
+            input.push({
+              role,
+              content: [
+                {
+                  type: 'input_image',
+                  image_url: p.fileData.fileUri,
+                },
+              ],
+            });
+          } else {
+            input.push({
+              role,
+              content: `[Attached file: ${p.fileData.fileUri}${mime ? ` (${mime})` : ''}]`,
+            });
+          }
         } else if ('functionResponse' in p && p.functionResponse) {
           const callId =
             p.functionResponse.id ||
             pendingCallIds.shift() ||
             `call_${fallbackCallIdx++}`;
+          const nestedParts = p.functionResponse.parts;
+          const basePayload = p.functionResponse.response ?? {};
+          const output =
+            Array.isArray(nestedParts) && nestedParts.length > 0
+              ? JSON.stringify({
+                  ...basePayload,
+                  _parts: nestedParts.map((np) =>
+                    np.text !== undefined
+                      ? { text: np.text }
+                      : np.inlineData?.data
+                        ? {
+                            inlineData: np.inlineData.mimeType || 'binary',
+                            size: np.inlineData.data.length,
+                          }
+                        : { part: 'attached' },
+                  ),
+                })
+              : JSON.stringify(basePayload);
           input.push({
             type: 'function_call_output',
             call_id: callId,
-            output: JSON.stringify(p.functionResponse.response ?? {}),
+            output,
           });
         }
       }

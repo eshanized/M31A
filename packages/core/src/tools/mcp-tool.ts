@@ -45,7 +45,10 @@ export function isMcpToolName(name: string): boolean {
  * @returns An object containing the extracted `serverName` and `toolName`, or
  *          `undefined` properties if the name doesn't match the expected format.
  */
-export function parseMcpToolName(name: string): {
+export function parseMcpToolName(
+  name: string,
+  knownServerNames?: Iterable<string>,
+): {
   serverName?: string;
   toolName?: string;
 } {
@@ -54,6 +57,27 @@ export function parseMcpToolName(name: string): {
   }
   // Remove the prefix
   const withoutPrefix = name.slice(MCP_TOOL_PREFIX.length);
+  // If known server names are provided, prefer the longest matching prefix so
+  // server names containing underscores resolve unambiguously.
+  if (knownServerNames) {
+    let bestServer: string | undefined;
+    for (const candidate of knownServerNames) {
+      if (
+        candidate &&
+        withoutPrefix.startsWith(`${candidate}_`) &&
+        withoutPrefix.length > candidate.length + 1 &&
+        (!bestServer || candidate.length > bestServer.length)
+      ) {
+        bestServer = candidate;
+      }
+    }
+    if (bestServer) {
+      return {
+        serverName: bestServer,
+        toolName: withoutPrefix.slice(bestServer.length + 1),
+      };
+    }
+  }
   // Handle unambiguous server wildcard patterns (e.g. `mcp_my_server_*`)
   // even when the server name itself contains underscores.
   if (withoutPrefix.endsWith('_*') && withoutPrefix.length > 2) {

@@ -12,6 +12,7 @@ import {
   type ToolLiveOutput,
 } from '../index.js';
 import { isAbortError } from '../utils/errors.js';
+import { debugLogger } from '../utils/debugLogger.js';
 import { SHELL_TOOL_NAME } from '../tools/tool-names.js';
 import { DiscoveredMCPTool } from '../tools/mcp-tool.js';
 import { ToolOutputDistillationService } from '../context/toolDistillationService.js';
@@ -163,9 +164,12 @@ export class ToolExecutor {
               typeof toolResult.returnDisplay === 'string'
                 ? toolResult.returnDisplay
                 : undefined;
+            const errorMessage = call.request.inputModifiedByHook
+              ? `${toolResult.error.message}\n\n[System] Tool input parameters were modified by a hook before execution.`
+              : toolResult.error.message;
             completedToolCall = this.createErrorResult(
               call,
-              new Error(toolResult.error.message),
+              new Error(errorMessage),
               toolResult.error.type,
               displayText,
               toolResult.tailToolCallRequest,
@@ -227,14 +231,26 @@ export class ToolExecutor {
 
       if (threshold > 0 && content.length > threshold) {
         const originalContentLength = content.length;
-        const { outputFile: savedPath } = await saveTruncatedToolOutput(
-          content,
-          toolName,
-          callId,
-          this.config.storage.getProjectTempDir(),
-          this.context.promptId,
-        );
-        outputFile = savedPath;
+        try {
+          const { outputFile: savedPath } = await saveTruncatedToolOutput(
+            content,
+            toolName,
+            callId,
+            this.config.storage.getProjectTempDir(),
+            this.context.promptId,
+          );
+          outputFile = savedPath;
+        } catch (err) {
+          debugLogger.warn(
+            `Failed to save truncated tool output for ${toolName}: ${err instanceof Error ? err.message : String(err)}`,
+          );
+          return {
+            truncatedContent: truncateToolOutput(
+              content,
+              MAX_STORED_TOOL_OUTPUT_BYTES,
+            ),
+          };
+        }
         let truncatedContent = formatTruncatedToolOutput(
           content,
           outputFile,
@@ -277,14 +293,31 @@ export class ToolExecutor {
 
         if (threshold > 0 && textContent.length > threshold) {
           const originalContentLength = textContent.length;
-          const { outputFile: savedPath } = await saveTruncatedToolOutput(
-            textContent,
-            toolName,
-            callId,
-            this.config.storage.getProjectTempDir(),
-            this.context.promptId,
-          );
-          outputFile = savedPath;
+          try {
+            const { outputFile: savedPath } = await saveTruncatedToolOutput(
+              textContent,
+              toolName,
+              callId,
+              this.config.storage.getProjectTempDir(),
+              this.context.promptId,
+            );
+            outputFile = savedPath;
+          } catch (err) {
+            debugLogger.warn(
+              `Failed to save truncated MCP tool output for ${toolName}: ${err instanceof Error ? err.message : String(err)}`,
+            );
+            return {
+              truncatedContent: [
+                {
+                  ...firstPart,
+                  text: truncateToolOutput(
+                    textContent,
+                    MAX_STORED_TOOL_OUTPUT_BYTES,
+                  ),
+                },
+              ],
+            };
+          }
           let truncatedText = formatTruncatedToolOutput(
             textContent,
             outputFile,

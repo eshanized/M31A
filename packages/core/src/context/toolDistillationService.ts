@@ -98,6 +98,13 @@ export class ToolOutputDistillationService {
       }, 0);
     }
 
+    if (content && typeof content === 'object') {
+      if (content.text) return content.text.length;
+      if (content.functionResponse?.response) {
+        return JSON.stringify(content.functionResponse.response).length;
+      }
+    }
+
     return 0;
   }
 
@@ -196,9 +203,39 @@ export class ToolOutputDistillationService {
       );
     }
 
-    if (!Array.isArray(content)) return content;
+    if (!Array.isArray(content)) {
+      if (content && typeof content === 'object') {
+        if (content.text) {
+          const text = content.text;
+          const targetTokens = Math.max(
+            MIN_TARGET_TOKENS,
+            Math.floor((text.length / 4) * ratio) - suffixTokens,
+          );
+          const targetChars = estimateCharsFromTokens(text, targetTokens);
+          return {
+            ...content,
+            text:
+              truncateProportionally(
+                text,
+                targetChars,
+                TOOL_TRUNCATION_PREFIX,
+              ) + suffix,
+          };
+        }
+        if (content.functionResponse) {
+          return normalizeFunctionResponse(
+            content,
+            ratio,
+            0.2,
+            savedPath,
+            intentSummary,
+          );
+        }
+      }
+      return content;
+    }
 
-    return content.map((part) => {
+    const mapped = content.map((part) => {
       if (typeof part === 'string') {
         const text = part;
         const targetTokens = Math.max(
@@ -217,13 +254,16 @@ export class ToolOutputDistillationService {
         const text = part.text;
         const targetTokens = Math.max(
           MIN_TARGET_TOKENS,
-          Math.floor((text.length / 4) * ratio) - suffixTokens,
+          Math.floor((text.length / 4) * ratio),
         );
         const targetChars = estimateCharsFromTokens(text, targetTokens);
         return {
-          text:
-            truncateProportionally(text, targetChars, TOOL_TRUNCATION_PREFIX) +
-            suffix,
+          ...part,
+          text: truncateProportionally(
+            text,
+            targetChars,
+            TOOL_TRUNCATION_PREFIX,
+          ),
         };
       }
 
@@ -239,6 +279,15 @@ export class ToolOutputDistillationService {
 
       return part;
     });
+
+    // Append the archival suffix once for the truncated array instead of per element.
+    const hasFunctionResponse = mapped.some(
+      (p) => typeof p === 'object' && p !== null && 'functionResponse' in p,
+    );
+    if (!hasFunctionResponse && suffix) {
+      mapped.push({ text: suffix });
+    }
+    return mapped;
   }
 
   /**

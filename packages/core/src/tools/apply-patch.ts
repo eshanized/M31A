@@ -892,7 +892,7 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
                 this.config,
                 new FileOperationEvent(
                   APPLY_PATCH_TOOL_NAME,
-                  FileOperation.UPDATE,
+                  FileOperation.DELETE,
                   op.before.split('\n').length,
                   getSpecificMimeType(op.sourcePath),
                   path.extname(op.sourcePath),

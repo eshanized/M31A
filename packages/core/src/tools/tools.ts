@@ -545,43 +545,11 @@ export abstract class DeclarativeTool<
   }
 
   /**
-   * Type guard to check if an unknown value represents a ToolParameterSchema object.
-   */
-  private isParameterSchema(obj: unknown): obj is ToolParameterSchema {
-    return isRecord(obj) && 'type' in obj;
-  }
-
-  /**
    * Adds the `wait_for_previous` parameter to the tool's schema.
    * This allows the model to explicitly control parallel vs sequential execution.
    */
   private addWaitForPreviousParameter(schema: unknown): unknown {
-    if (!this.isParameterSchema(schema) || schema.type !== 'object') {
-      return schema;
-    }
-
-    const props = schema.properties;
-    let propertiesObj: Record<string, unknown> = {};
-
-    if (props !== undefined) {
-      if (!isRecord(props)) {
-        // properties exists but is not an object, so it's a malformed schema.
-        return schema;
-      }
-      propertiesObj = props;
-    }
-
-    return {
-      ...schema,
-      properties: {
-        ...propertiesObj,
-        wait_for_previous: {
-          type: 'boolean',
-          description:
-            'Set to true to wait for all previously requested tools in this turn to complete before starting. Set to false (or omit) to run in parallel. Use true when this tool depends on the output of previous tools.',
-        },
-      },
-    };
+    return ensureWaitForPreviousParameter(schema);
   }
 
   get schema(): FunctionDeclaration {
@@ -696,6 +664,42 @@ export abstract class DeclarativeTool<
  * validates parameters before deferring to a `createInvocation` method for
  * the final `ToolInvocation` object instantiation.
  */
+/**
+ * Adds the `wait_for_previous` parameter to an object tool schema if absent.
+ * Safe to call repeatedly (idempotent) so subclasses overriding `getSchema()`
+ * still expose `wait_for_previous` consistently through `ToolRegistry`.
+ */
+export function ensureWaitForPreviousParameter(schema: unknown): unknown {
+  if (!isRecord(schema) || schema['type'] !== 'object') {
+    return schema;
+  }
+
+  const props = schema['properties'];
+  let propertiesObj: Record<string, unknown> = {};
+  if (props !== undefined) {
+    if (!isRecord(props)) {
+      return schema;
+    }
+    propertiesObj = props;
+  }
+
+  if ('wait_for_previous' in propertiesObj) {
+    return schema;
+  }
+
+  return {
+    ...schema,
+    properties: {
+      ...propertiesObj,
+      wait_for_previous: {
+        type: 'boolean',
+        description:
+          'Set to true to wait for all previously requested tools in this turn to complete before starting. Set to false (or omit) to run in parallel. Use true when this tool depends on the output of previous tools.',
+      },
+    },
+  };
+}
+
 export abstract class BaseDeclarativeTool<
   TParams extends object,
   TResult extends ToolResult,

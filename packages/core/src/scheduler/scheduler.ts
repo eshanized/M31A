@@ -1030,6 +1030,24 @@ export class Scheduler {
         );
         if (this.cancelAllQueuedOnCancel) {
           this.state.cancelAllQueued(queuedReason);
+          // Also cancel sibling awaiting-approval calls in the same batch.
+          for (const sibling of this.state.allActiveCalls) {
+            if (
+              sibling.request.callId !== callId &&
+              sibling.status === CoreToolCallStatus.AwaitingApproval
+            ) {
+              this.state.setOutcome(
+                sibling.request.callId,
+                ToolConfirmationOutcome.Cancel,
+              );
+              this.state.updateStatus(
+                sibling.request.callId,
+                CoreToolCallStatus.Cancelled,
+                queuedReason,
+              );
+              this.state.finalizeCall(sibling.request.callId);
+            }
+          }
         }
         return; // Skip execution
       }
@@ -1046,6 +1064,7 @@ export class Scheduler {
   private async _execute(
     toolCall: ScheduledToolCall,
     signal: AbortSignal,
+    sandboxRetryDepth = 0,
   ): Promise<boolean> {
     const callId = toolCall.request.callId;
     if (signal.aborted) {
@@ -1161,7 +1180,7 @@ export class Scheduler {
       sandboxDetailsStr = result.response.error?.message || '';
     }
 
-    if (isSandboxError) {
+    if (isSandboxError && sandboxRetryDepth < 2) {
       try {
         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
         const parsedError = JSON.parse(sandboxDetailsStr) as {
@@ -1213,13 +1232,14 @@ export class Scheduler {
           liveOutput: undefined,
         });
 
-        // Call _execute synchronously and properly return its promise to loop internally!
+        // Call _execute with bounded retry depth to prevent unbounded recursion.
         return await this._execute(
           {
             ...activeCall,
             status: CoreToolCallStatus.Scheduled,
           } as ScheduledToolCall,
           signal,
+          sandboxRetryDepth + 1,
         );
       } catch (err) {
         if (

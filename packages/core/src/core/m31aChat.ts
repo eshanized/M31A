@@ -468,6 +468,51 @@ export class AgentExecutionBlockedError extends Error {
  * @remarks
  * The session maintains all the turns between user and model.
  */
+function canonicalSerialize(value: unknown): string {
+  const seen = new WeakSet<object>();
+  const normalize = (v: unknown): unknown => {
+    if (typeof v === 'bigint') return `__bigint__:${v.toString()}`;
+    if (v === null || typeof v !== 'object') return v;
+    if (seen.has(v)) return '[Circular]';
+    seen.add(v);
+    if (Array.isArray(v)) {
+      return v.map(normalize);
+    }
+    const sorted: Record<string, unknown> = {};
+    for (const [key, prop] of Object.entries(v).sort(([a], [b]) =>
+      a < b ? -1 : a > b ? 1 : 0,
+    )) {
+      if (prop !== undefined) {
+        sorted[key] = normalize(prop);
+      }
+    }
+    return sorted;
+  };
+  return safeJsonStringify(normalize(value));
+}
+
+function isSameTurnParts(
+  a: Part[] | undefined,
+  b: Part[] | undefined,
+): boolean {
+  const left = a ?? [];
+  const right = b ?? [];
+  if (left.length !== right.length) return false;
+  // Never deduplicate consecutive functionResponse or fileData turns because
+  // distinct invocations can legitimately produce identical payloads.
+  if (
+    right.some(
+      (p) =>
+        typeof p === 'object' &&
+        p !== null &&
+        ('functionResponse' in p || 'fileData' in p),
+    )
+  ) {
+    return false;
+  }
+  return canonicalSerialize(left) === canonicalSerialize(right);
+}
+
 export class M31aChat {
   // A promise to represent the current state of the message being sent to the
   // model.
@@ -663,8 +708,7 @@ export class M31aChat {
         if (
           !lastTurn ||
           lastTurn.content.role !== 'user' ||
-          safeJsonStringify(lastTurn.content.parts || []) !==
-            safeJsonStringify(userMessageParts)
+          !isSameTurnParts(lastTurn.content.parts, userMessageParts)
         ) {
           const id = this.chatRecordingService.recordMessage({
             model,
@@ -741,8 +785,7 @@ export class M31aChat {
         if (
           !lastTurn ||
           lastTurn.content.role !== 'user' ||
-          safeJsonStringify(lastTurn.content.parts || []) !==
-            safeJsonStringify(userContent.parts || [])
+          !isSameTurnParts(lastTurn.content.parts, userContent.parts)
         ) {
           this.agentHistory.push({ id, content: userContent });
         }
@@ -2097,7 +2140,15 @@ export class M31aChat {
       }
     } else {
       // Fallback to legacy consolidation for non-context-manager users
+      const seenLegacyCallIds = new Set<string>();
       for (const part of modelResponseParts) {
+        const legacyCallId = part.functionCall?.id;
+        if (legacyCallId) {
+          if (seenLegacyCallIds.has(legacyCallId)) {
+            continue;
+          }
+          seenLegacyCallIds.add(legacyCallId);
+        }
         const lastPart = consolidatedParts[consolidatedParts.length - 1];
         if (
           lastPart?.text &&

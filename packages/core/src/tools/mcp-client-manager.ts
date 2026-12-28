@@ -387,87 +387,84 @@ export class McpClientManager {
       return;
     }
 
-    const currentDiscoveryPromise = new Promise<void>((resolve) => {
-      void (async () => {
-        try {
-          let client = existing;
-          if (!client) {
-            client = new McpClient(
-              name,
-              finalConfig,
-              this.cliConfig.getWorkspaceContext(),
-              this.cliConfig,
-              this.cliConfig.getDebugMode(),
-              this.clientVersion,
-              async () => {
-                debugLogger.log(`Refreshing context for server '${name}'...`);
-                await this.scheduleMcpContextRefresh();
-              },
-            );
-            this.clients.set(clientKey, client);
-            this.eventEmitter?.emit('mcp-client-update', this.clients);
-          }
-
-          const targetRegistries =
-            registries ??
-            (this.mainToolRegistry &&
-            this.mainPromptRegistry &&
-            this.mainResourceRegistry
-              ? {
-                  toolRegistry: this.mainToolRegistry,
-                  promptRegistry: this.mainPromptRegistry,
-                  resourceRegistry: this.mainResourceRegistry,
-                }
-              : undefined);
-
-          try {
-            if (client.getStatus() === MCPServerStatus.DISCONNECTED) {
-              await client.connect();
-            }
-            if (targetRegistries) {
-              await client.discoverInto(this.cliConfig, targetRegistries);
-            }
-            // A successful reconnect/discovery resolves the previous error for
-            // this server; do not leave the sidebar in a stale issue state.
-            this.lastErrors.delete(name);
-            this.eventEmitter?.emit('mcp-client-update', this.clients);
-          } catch (error) {
-            this.eventEmitter?.emit('mcp-client-update', this.clients);
-            // Check if this is a 401/auth error - if so, don't show as red error
-            // (the info message was already shown in mcp-client.ts)
-            if (!isAuthenticationError(error)) {
-              // Log the error but don't let a single failed server stop the others
-              const errorMessage = getErrorMessage(error);
-              this.emitDiagnostic(
-                'error',
-                `Error during discovery for MCP server '${name}': ${errorMessage}`,
-                error,
-                name,
-              );
-            }
-          }
-        } catch (error) {
-          const errorMessage = getErrorMessage(error);
-          this.emitDiagnostic(
-            'error',
-            `Fatal error ensuring MCP server '${name}' is connected: ${errorMessage}`,
-            error,
+    const runDiscovery = async (): Promise<void> => {
+      try {
+        let client = this.clients.get(clientKey);
+        if (!client) {
+          client = new McpClient(
             name,
+            finalConfig,
+            this.cliConfig.getWorkspaceContext(),
+            this.cliConfig,
+            this.cliConfig.getDebugMode(),
+            this.clientVersion,
+            async () => {
+              debugLogger.log(`Refreshing context for server '${name}'...`);
+              await this.scheduleMcpContextRefresh();
+            },
           );
-        } finally {
-          resolve();
+          this.clients.set(clientKey, client);
+          this.eventEmitter?.emit('mcp-client-update', this.clients);
         }
-      })();
-    });
+
+        const targetRegistries =
+          registries ??
+          (this.mainToolRegistry &&
+          this.mainPromptRegistry &&
+          this.mainResourceRegistry
+            ? {
+                toolRegistry: this.mainToolRegistry,
+                promptRegistry: this.mainPromptRegistry,
+                resourceRegistry: this.mainResourceRegistry,
+              }
+            : undefined);
+
+        try {
+          if (client.getStatus() === MCPServerStatus.DISCONNECTED) {
+            await client.connect();
+          }
+          if (targetRegistries) {
+            await client.discoverInto(this.cliConfig, targetRegistries);
+          }
+          // A successful reconnect/discovery resolves the previous error for
+          // this server; do not leave the sidebar in a stale issue state.
+          this.lastErrors.delete(name);
+          this.eventEmitter?.emit('mcp-client-update', this.clients);
+        } catch (error) {
+          this.eventEmitter?.emit('mcp-client-update', this.clients);
+          // Check if this is a 401/auth error - if so, don't show as red error
+          // (the info message was already shown in mcp-client.ts)
+          if (!isAuthenticationError(error)) {
+            // Log the error but don't let a single failed server stop the others
+            const errorMessage = getErrorMessage(error);
+            this.emitDiagnostic(
+              'error',
+              `Error during discovery for MCP server '${name}': ${errorMessage}`,
+              error,
+              name,
+            );
+          }
+        }
+      } catch (error) {
+        const errorMessage = getErrorMessage(error);
+        this.emitDiagnostic(
+          'error',
+          `Fatal error ensuring MCP server '${name}' is connected: ${errorMessage}`,
+          error,
+          name,
+        );
+      }
+    };
 
     if (this.discoveryPromise) {
-      // Ensure the next discovery starts regardless of the previous one's success/failure
+      // Serialize discovery lazily so concurrent calls for the same server
+      // never race into connect() while status is already CONNECTING.
       this.discoveryPromise = this.discoveryPromise
         .catch(() => {})
-        .then(() => currentDiscoveryPromise);
+        .then(runDiscovery);
     } else {
       this.discoveryState = MCPDiscoveryState.IN_PROGRESS;
-      this.discoveryPromise = currentDiscoveryPromise;
+      this.discoveryPromise = runDiscovery();
     }
     this.eventEmitter?.emit('mcp-client-update', this.clients);
     const currentPromise = this.discoveryPromise;

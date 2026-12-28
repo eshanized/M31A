@@ -221,6 +221,20 @@ export class McpClient implements McpProgressReporter {
           );
         });
       };
+      const originalOnClose = this.client.onclose;
+      this.client.onclose = () => {
+        if (originalOnClose) originalOnClose();
+        if (this.status !== MCPServerStatus.CONNECTED) {
+          return;
+        }
+        void this.disconnect().catch((disconnectErr) => {
+          debugLogger.debug(
+            `Error disconnecting MCP server ${this.serverName} after close:`,
+            disconnectErr,
+          );
+        });
+      };
+
       this.updateStatus(MCPServerStatus.CONNECTED);
     } catch (error) {
       this.updateStatus(MCPServerStatus.DISCONNECTED);
@@ -587,7 +601,26 @@ export class McpClient implements McpProgressReporter {
                 `No resource changes detected for '${this.serverName}'. Retrying once in 500ms...`,
               );
               const retryDelay = 500;
-              await new Promise((resolve) => setTimeout(resolve, retryDelay));
+              await new Promise<void>((resolve) => {
+                if (abortController.signal.aborted) {
+                  resolve();
+                  return;
+                }
+                const delayTimer = setTimeout(() => {
+                  abortController.signal.removeEventListener('abort', onAbort);
+                  resolve();
+                }, retryDelay);
+                const onAbort = () => {
+                  clearTimeout(delayTimer);
+                  resolve();
+                };
+                abortController.signal.addEventListener('abort', onAbort, {
+                  once: true,
+                });
+              });
+              if (abortController.signal.aborted) {
+                break;
+              }
               newResources = await this.discoverResources();
             }
 
@@ -596,19 +629,18 @@ export class McpClient implements McpProgressReporter {
               registries.resourceRegistry,
             );
           }
+
+          if (this.onContextUpdated && !abortController.signal.aborted) {
+            await this.onContextUpdated(abortController.signal);
+          }
         } catch (err) {
           debugLogger.error(
             `Resource discovery failed during refresh: ${getErrorMessage(err)}`,
           );
-          clearTimeout(timeoutId);
           break;
+        } finally {
+          clearTimeout(timeoutId);
         }
-
-        if (this.onContextUpdated) {
-          await this.onContextUpdated(abortController.signal);
-        }
-
-        clearTimeout(timeoutId);
 
         this.cliConfig.emitMcpDiagnostic(
           'info',

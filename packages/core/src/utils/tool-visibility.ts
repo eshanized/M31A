@@ -1,8 +1,11 @@
 import { ApprovalMode } from '../policy/types.js';
 import { CoreToolCallStatus, type ToolCall } from '../scheduler/types.js';
 import {
+  ASK_USER_TOOL_NAME,
   ASK_USER_DISPLAY_NAME,
+  WRITE_FILE_TOOL_NAME,
   WRITE_FILE_DISPLAY_NAME,
+  EDIT_TOOL_NAME,
   EDIT_DISPLAY_NAME,
   UPDATE_TOPIC_TOOL_NAME,
   UPDATE_TOPIC_DISPLAY_NAME,
@@ -62,24 +65,29 @@ export function isRenderedInHistory(ctx: ToolVisibilityContext): boolean {
   }
 
   const displayName = ctx.displayName ?? ctx.name;
+  const isAskUser =
+    ctx.name === ASK_USER_TOOL_NAME || displayName === ASK_USER_DISPLAY_NAME;
+  const isEditTool =
+    ctx.name === WRITE_FILE_TOOL_NAME ||
+    ctx.name === EDIT_TOOL_NAME ||
+    displayName === WRITE_FILE_DISPLAY_NAME ||
+    displayName === EDIT_DISPLAY_NAME;
 
-  switch (displayName) {
-    case ASK_USER_DISPLAY_NAME:
-      // We only render AskUser in history if it errored with a result or succeeded.
-      // If it errored without a result, it was an internal validation failure.
-      if (ctx.status === CoreToolCallStatus.Error) {
-        return ctx.hasResult;
-      }
-      return ctx.status === CoreToolCallStatus.Success;
-
-    case WRITE_FILE_DISPLAY_NAME:
-    case EDIT_DISPLAY_NAME:
-      // In Plan Mode, edits are redundant because the plan shows the diffs.
-      return ctx.approvalMode !== ApprovalMode.PLAN;
-
-    default:
-      return true;
+  if (isAskUser) {
+    // We only render AskUser in history if it errored with a result or succeeded.
+    // If it errored without a result, it was an internal validation failure.
+    if (ctx.status === CoreToolCallStatus.Error) {
+      return ctx.hasResult;
+    }
+    return ctx.status === CoreToolCallStatus.Success;
   }
+
+  if (isEditTool) {
+    // In Plan Mode, edits are redundant because the plan shows the diffs.
+    return ctx.approvalMode !== ApprovalMode.PLAN;
+  }
+
+  return true;
 }
 
 /**
@@ -123,7 +131,10 @@ export function isVisibleInToolGroup(
 
   // We hide AskUser while it's in progress because it renders in its own modal.
   // We also hide terminal states that don't meet history rendering criteria (e.g. errors without results).
-  if (displayName === ASK_USER_DISPLAY_NAME) {
+  if (
+    ctx.name === ASK_USER_TOOL_NAME ||
+    displayName === ASK_USER_DISPLAY_NAME
+  ) {
     switch (ctx.status) {
       case CoreToolCallStatus.Scheduled:
       case CoreToolCallStatus.Validating:
@@ -141,7 +152,9 @@ export function isVisibleInToolGroup(
 
   // In Plan Mode, edits are redundant because the plan shows the diffs.
   if (
-    (displayName === WRITE_FILE_DISPLAY_NAME ||
+    (ctx.name === WRITE_FILE_TOOL_NAME ||
+      ctx.name === EDIT_TOOL_NAME ||
+      displayName === WRITE_FILE_DISPLAY_NAME ||
       displayName === EDIT_DISPLAY_NAME) &&
     ctx.approvalMode === ApprovalMode.PLAN
   ) {

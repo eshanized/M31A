@@ -936,7 +936,33 @@ export class Session {
               ],
               kind: toAcpToolKind(tool.kind),
             });
-            return errorResponse(cancelError);
+            const cancelledResponse = errorResponse(cancelError);
+            this.chat.recordCompletedToolCalls(
+              this.context.config.getActiveModel(),
+              [
+                {
+                  status: CoreToolCallStatus.Cancelled,
+                  request: {
+                    callId,
+                    name: fc.name,
+                    args,
+                    isClientInitiated: false,
+                    prompt_id: promptId,
+                  },
+                  tool,
+                  invocation,
+                  response: {
+                    callId,
+                    responseParts: cancelledResponse,
+                    resultDisplay: cancelError.message,
+                    error: undefined,
+                    errorType: undefined,
+                  },
+                  outcome: ToolConfirmationOutcome.Cancel,
+                },
+              ],
+            );
+            return cancelledResponse;
           }
           case ToolConfirmationOutcome.ProceedOnce:
           case ToolConfirmationOutcome.ProceedAlways:

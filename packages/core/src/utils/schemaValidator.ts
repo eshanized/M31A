@@ -55,6 +55,10 @@ function getValidator(schema: AnySchema): Ajv {
   return ajvDefault;
 }
 
+// Cap compiled schema cache size to prevent unbounded growth from dynamic schemas.
+const MAX_CACHED_SCHEMAS = 500;
+const cachedSchemaCounts = new WeakMap<Ajv, number>();
+
 /**
  * Simple utility to validate objects against JSON Schemas.
  * Supports both draft-07 (default) and draft-2020-12 schemas.
@@ -75,6 +79,12 @@ export class SchemaValidator {
     const anySchema = schema as AnySchema;
     const validator = getValidator(anySchema);
 
+    const currentCount = cachedSchemaCounts.get(validator) ?? 0;
+    if (currentCount >= MAX_CACHED_SCHEMAS) {
+      validator.removeSchema();
+      cachedSchemaCounts.set(validator, 0);
+    }
+
     // Try to compile and validate; skip validation if schema can't be compiled.
     // This handles schemas using JSON Schema versions AJV doesn't support
     // (e.g., draft-2019-09, future versions).
@@ -82,6 +92,10 @@ export class SchemaValidator {
     let validate;
     try {
       validate = validator.compile(anySchema);
+      cachedSchemaCounts.set(
+        validator,
+        (cachedSchemaCounts.get(validator) ?? 0) + 1,
+      );
     } catch (error) {
       // Schema compilation failed (unsupported version, invalid $ref, etc.)
       // Skip validation rather than blocking tool usage.
