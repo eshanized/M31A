@@ -252,7 +252,7 @@ describe('Message Bus Integration', () => {
   });
 
   describe('Error Handling', () => {
-    it('should handle message bus publish errors gracefully', async () => {
+    it('should fail closed on message bus publish errors', async () => {
       const tool = new TestTool(messageBus);
       const invocation = tool.build({ testParam: 'test-value' });
 
@@ -261,10 +261,9 @@ describe('Message Bus Integration', () => {
         throw new Error('Message bus error');
       });
 
-      const result = await invocation.shouldConfirmExecute(
-        new AbortController().signal,
-      );
-      expect(result).toBe(false); // Should gracefully fall back
+      await expect(
+        invocation.shouldConfirmExecute(new AbortController().signal),
+      ).rejects.toThrow('Tool execution denied by policy');
     });
   });
 });

@@ -1309,7 +1309,7 @@ describe('WebFetchTool', () => {
       abortController.abort();
 
       await expect(confirmationPromise).rejects.toThrow(
-        'Tool execution for "WebFetch" denied by policy.',
+        'Tool execution for "WebFetch" was aborted.',
       );
     });
 
@@ -1331,16 +1331,15 @@ describe('WebFetchTool', () => {
       vi.useRealTimers();
     });
 
-    it('should handle message bus publish errors gracefully', async () => {
+    it('should fail closed on message bus publish errors', async () => {
       const { invocation } = createToolWithMessageBus(messageBus);
       vi.spyOn(messageBus, 'publish').mockImplementation(() => {
         throw new Error('Message bus error');
       });
 
-      const result = await invocation.shouldConfirmExecute(
-        new AbortController().signal,
-      );
-      expect(result).toBe(false);
+      await expect(
+        invocation.shouldConfirmExecute(new AbortController().signal),
+      ).rejects.toThrow('Tool execution for "WebFetch" denied by policy.');
     });
 
     it('should execute normally after confirmation approval', async () => {
