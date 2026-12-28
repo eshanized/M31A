@@ -159,12 +159,16 @@ export async function resolveConfirmation(
     });
 
     onWaitingForConfirmation?.(true);
-    const response = await waitForConfirmation(
-      deps.messageBus,
-      correlationId,
-      signal,
-    );
-    onWaitingForConfirmation?.(false);
+    let response: Awaited<ReturnType<typeof waitForConfirmation>>;
+    try {
+      response = await waitForConfirmation(
+        deps.messageBus,
+        correlationId,
+        signal,
+      );
+    } finally {
+      onWaitingForConfirmation?.(false);
+    }
     outcome = response.outcome;
 
     if ('onConfirm' in details && typeof details.onConfirm === 'function') {
@@ -185,6 +189,15 @@ export async function resolveConfirmation(
     } else {
       if (outcome !== ToolConfirmationOutcome.Cancel) {
         confirmedByUser = true;
+        if (response.payload && 'newContent' in response.payload) {
+          await handleInlineModification(
+            deps,
+            toolCall,
+            response.payload,
+            signal,
+          );
+          outcome = ToolConfirmationOutcome.ProceedOnce;
+        }
       } else if (
         response.payload &&
         'reason' in response.payload &&
@@ -192,16 +205,6 @@ export async function resolveConfirmation(
         response.payload.reason.trim().length > 0
       ) {
         cancelReason = response.payload.reason.trim();
-      }
-      if (response.payload && 'newContent' in response.payload) {
-        await handleInlineModification(
-          deps,
-          toolCall,
-          response.payload,
-          signal,
-        );
-        outcome = ToolConfirmationOutcome.ProceedOnce;
-        confirmedByUser = true;
       }
     }
   }

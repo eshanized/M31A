@@ -608,9 +608,13 @@ export class AnthropicContentGenerator implements ContentGenerator {
           let args: Record<string, unknown> = {};
           try {
             const parsedArgs: unknown = JSON.parse(tb.inputJson || '{}');
-            if (isPlainRecord(parsedArgs)) args = parsedArgs;
+            if (isPlainRecord(parsedArgs)) {
+              args = parsedArgs;
+            } else {
+              args = { _raw: tb.inputJson };
+            }
           } catch {
-            // fallback empty object
+            args = { _raw: tb.inputJson };
           }
           return {
             functionCall: { id: tb.id, name: tb.name, args },
@@ -762,9 +766,13 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
         if (rawArgs !== undefined) {
           try {
             const parsed: unknown = JSON.parse(rawArgs);
-            if (isPlainRecord(parsed)) args = parsed;
+            if (isPlainRecord(parsed)) {
+              args = parsed;
+            } else {
+              args = { _raw: rawArgs };
+            }
           } catch {
-            // ignore
+            args = { _raw: rawArgs };
           }
         }
         parts.push({
@@ -923,9 +931,13 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
         let args: Record<string, unknown> = {};
         try {
           const parsed: unknown = JSON.parse(fc.args || '{}');
-          if (isPlainRecord(parsed)) args = parsed;
+          if (isPlainRecord(parsed)) {
+            args = parsed;
+          } else {
+            args = { _raw: fc.args };
+          }
         } catch {
-          // ignore
+          args = { _raw: fc.args };
         }
         return { functionCall: { id: fc.callId, name: fc.name, args } };
       });

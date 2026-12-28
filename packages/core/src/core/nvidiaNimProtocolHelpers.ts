@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   FinishReason,
   ThinkingLevel,
@@ -322,6 +323,18 @@ export function getNimModelCompatibility(
   };
 }
 
+const MISTRAL9_ALPHANUM =
+  '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+function hashToMistral9(id: string): string {
+  const digest = createHash('sha256').update(id).digest();
+  let out = '';
+  for (let i = 0; i < 9; i++) {
+    out += MISTRAL9_ALPHANUM[digest[i] % MISTRAL9_ALPHANUM.length];
+  }
+  return out;
+}
+
 /**
  * Maps tool call IDs safely for NIM-hosted models with strict ID format rules
  * (e.g., Mistral 9-char alphanumeric, Claude [a-zA-Z0-9_-]).
@@ -331,10 +344,10 @@ export function normalizeNimToolCallId(
   format: NimModelCompatibility['toolCallIdFormat'],
 ): string {
   if (format === 'mistral9') {
-    return id
-      .replace(/[^a-zA-Z0-9]/g, '')
-      .slice(0, 9)
-      .padEnd(9, '0');
+    if (/^[a-zA-Z0-9]{9}$/.test(id)) {
+      return id;
+    }
+    return hashToMistral9(id);
   }
   if (format === 'claude') {
     return id.replace(/[^a-zA-Z0-9_-]/g, '_');

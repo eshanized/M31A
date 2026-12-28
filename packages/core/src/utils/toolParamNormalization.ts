@@ -29,7 +29,7 @@ export function normalizeToolParams<T extends object>(
 
   if (
     'file_path' in properties &&
-    !('file_path' in normalized) &&
+    (!('file_path' in normalized) || normalized['file_path'] === undefined) &&
     'filePath' in normalized
   ) {
     normalized['file_path'] = normalized['filePath'];
@@ -84,7 +84,9 @@ export function normalizeToolParams<T extends object>(
         const arrayValue: unknown[] = normalized[key] as unknown[];
         if (items.type === 'number' || items.type === 'integer') {
           const coerced = arrayValue.map((item: unknown) =>
-            typeof item === 'string' && Number.isFinite(Number(item))
+            typeof item === 'string' &&
+            item.trim() !== '' &&
+            Number.isFinite(Number(item))
               ? Number(item)
               : item,
           );

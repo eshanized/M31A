@@ -536,7 +536,7 @@ class TeamToolInvocation extends BaseToolInvocation<
       operation: () => Promise<T>,
     ) => Promise<T>,
   ) {
-    super(params, messageBus);
+    super(params, messageBus, TeamTool.Name, 'Agent Team');
   }
 
   getDescription(): string {

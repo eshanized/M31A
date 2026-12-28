@@ -47,7 +47,8 @@ function getValidator(schema: AnySchema): Ajv {
     typeof schema === 'object' &&
     schema !== null &&
     '$schema' in schema &&
-    schema.$schema === DRAFT_2020_12_SCHEMA
+    (schema.$schema === DRAFT_2020_12_SCHEMA ||
+      schema.$schema === `${DRAFT_2020_12_SCHEMA}#`)
   ) {
     return ajv2020;
   }

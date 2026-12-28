@@ -118,6 +118,7 @@ export const ToolConfirmationQueue: React.FC<ToolConfirmationQueueProps> = ({
         {/* Interactive Area */}
         <Box flexDirection="column">
           <ToolConfirmationMessage
+            key={tool.callId}
             callId={tool.callId}
             confirmationDetails={tool.confirmationDetails}
             config={config}
@@ -199,6 +200,7 @@ export const ToolConfirmationQueue: React.FC<ToolConfirmationQueueProps> = ({
         flexDirection="column"
       >
         <ToolConfirmationMessage
+          key={tool.callId}
           callId={tool.callId}
           confirmationDetails={tool.confirmationDetails}
           config={config}

@@ -16,6 +16,7 @@ export { AgentChatHistory, type HistoryTurn } from './agentChatHistory.js';
 import { AgentChatHistory, type HistoryTurn } from './agentChatHistory.js';
 
 import { randomUUID } from 'node:crypto';
+import { safeJsonStringify } from '../utils/safeJsonStringify.js';
 import { toParts } from '../utils/contentConversion.js';
 import {
   retryWithBackoff,
@@ -662,8 +663,8 @@ export class M31aChat {
         if (
           !lastTurn ||
           lastTurn.content.role !== 'user' ||
-          partListUnionToString(lastTurn.content.parts || []) !==
-            userMessageContent
+          safeJsonStringify(lastTurn.content.parts || []) !==
+            safeJsonStringify(userMessageParts)
         ) {
           const id = this.chatRecordingService.recordMessage({
             model,
@@ -740,8 +741,8 @@ export class M31aChat {
         if (
           !lastTurn ||
           lastTurn.content.role !== 'user' ||
-          partListUnionToString(lastTurn.content.parts || []) !==
-            partListUnionToString(userContent.parts || [])
+          safeJsonStringify(lastTurn.content.parts || []) !==
+            safeJsonStringify(userContent.parts || [])
         ) {
           this.agentHistory.push({ id, content: userContent });
         }
@@ -1471,6 +1472,7 @@ export class M31aChat {
         contentsToUse = applyRetryNudge(contentsToUse, nudgeMessage);
       }
 
+      let toolsOverriddenByHook = false;
       const hookSystem = this.context.config.getHookSystem();
       if (hookSystem) {
         const beforeModelResult = await hookSystem.fireBeforeModelEvent({
@@ -1541,11 +1543,15 @@ export class M31aChat {
         ) {
           // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
           config.tools = toolSelectionResult.tools as Tool[];
+          toolsOverriddenByHook = true;
         }
       }
 
       if (this.onModelChanged) {
         this.tools = await this.onModelChanged(modelToUse);
+        if (!toolsOverriddenByHook) {
+          config.tools = this.tools;
+        }
       }
 
       // Strip tool call ID prefixes and empty parts first, then normalize the
@@ -2048,21 +2054,30 @@ export class M31aChat {
 
     // String thoughts and consolidate text parts.
     const consolidatedParts: Part[] = [];
-    const finalFunctionCalls = this.context.config.isContextManagementEnabled()
-      ? Array.from(finalFunctionCallsMap.values())
-      : legacyFunctionCalls;
 
     let currentCallSourceIndex = -1;
     if (this.context.config.isContextManagementEnabled()) {
+      const seenCallIds = new Set<string>();
       for (const part of modelResponseParts) {
         if (part.functionCall) {
-          const partIndex = isIndexedPart(part) ? part.callIndex : undefined;
-          const isNewCall =
-            partIndex !== undefined && partIndex > currentCallSourceIndex;
-
-          if (isNewCall) {
-            currentCallSourceIndex = partIndex;
-            consolidatedParts.push({ ...part }); // Push placeholder
+          const callId = part.functionCall.id;
+          if (callId) {
+            if (!seenCallIds.has(callId)) {
+              seenCallIds.add(callId);
+              const assembled = finalFunctionCallsMap.get(callId);
+              consolidatedParts.push({
+                ...part,
+                functionCall: assembled ?? part.functionCall,
+              });
+            }
+          } else {
+            const partIndex = isIndexedPart(part) ? part.callIndex : undefined;
+            const isNewCall =
+              partIndex !== undefined && partIndex > currentCallSourceIndex;
+            if (isNewCall) {
+              currentCallSourceIndex = partIndex;
+              consolidatedParts.push({ ...part });
+            }
           }
         } else {
           const lastPart = consolidatedParts[consolidatedParts.length - 1];
@@ -2074,17 +2089,6 @@ export class M31aChat {
             lastPart.text += part.text;
           } else {
             consolidatedParts.push(part);
-          }
-        }
-      }
-
-      // Now, replace the placeholders with the perfectly assembled final arguments
-      if (finalFunctionCalls.length > 0) {
-        let callIndex = 0;
-        for (const part of consolidatedParts) {
-          if (part.functionCall && callIndex < finalFunctionCalls.length) {
-            part.functionCall = finalFunctionCalls[callIndex];
-            callIndex++;
           }
         }
       }

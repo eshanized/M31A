@@ -188,4 +188,54 @@ describe('McpComplianceTransport', () => {
     mockTransport.onmessage!(errorResponse);
     expect(onMessage).toHaveBeenCalledWith(errorResponse);
   });
+
+  it('does not crash on null/primitive results or inject non-object structuredContent', () => {
+    const mockTransport = createMockTransport();
+    const complianceTransport = new McpComplianceTransport(mockTransport);
+    const onMessage = vi.fn();
+    complianceTransport.onmessage = onMessage;
+
+    const cases: JSONRPCMessage[] = [
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        result: null as unknown as Record<string, unknown>,
+      },
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        result: { content: [null] } as unknown as Record<string, unknown>,
+      },
+      {
+        jsonrpc: '2.0',
+        id: 3,
+        result: { content: [{ type: 'text', text: '[1,2,3]' }] },
+      },
+      {
+        jsonrpc: '2.0',
+        id: 4,
+        result: { content: [{ type: 'text', text: '123' }] },
+      },
+      {
+        jsonrpc: '2.0',
+        id: 5,
+        result: {
+          isError: true,
+          content: [{ type: 'text', text: '{"ok":false}' }],
+        },
+      },
+    ];
+
+    for (const msg of cases) {
+      mockTransport.onmessage!(msg);
+    }
+
+    expect(onMessage).toHaveBeenCalledTimes(cases.length);
+    for (const call of onMessage.mock.calls) {
+      const result = call[0].result;
+      if (result && typeof result === 'object') {
+        expect(result.structuredContent).toBeUndefined();
+      }
+    }
+  });
 });

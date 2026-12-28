@@ -903,7 +903,12 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
           }
           messages.push(assistantMsg);
         }
-      } else if (textParts.length) {
+      }
+      // Tool result messages MUST immediately follow the assistant turn with
+      // tool_calls on OpenAI-compatible APIs. Emit them before any sibling user
+      // text/media parts (e.g. watchdog nudges or multimodal tool outputs).
+      messages.push(...toolResults);
+      if (role !== 'assistant' && textParts.length) {
         bridgeMistralTools();
         const firstPart = textParts[0];
         messages.push({
@@ -914,7 +919,6 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
               : textParts,
         });
       }
-      messages.push(...toolResults);
     }
     return messages;
   }
@@ -1290,8 +1294,17 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
               ? position
               : (latestToolIndex ?? position);
           const existingFallback = toolAcc.get(fallback);
+          const existingExplicit =
+            explicitIndex !== undefined
+              ? toolAcc.get(explicitIndex)
+              : undefined;
+          const resolvedExplicit =
+            explicitIndex !== undefined &&
+            !(tcId && existingExplicit?.id && existingExplicit.id !== tcId)
+              ? explicitIndex
+              : undefined;
           const slot =
-            explicitIndex ??
+            resolvedExplicit ??
             matchedById ??
             (tcId && existingFallback?.id && existingFallback.id !== tcId
               ? nextToolIndex

@@ -678,6 +678,7 @@ class EditToolInvocation
     initialError: { display: string; raw: string; type: ToolErrorType },
     abortSignal: AbortSignal,
     originalLineEnding: '\r\n' | '\n',
+    hadBom: boolean,
   ): Promise<CalculatedEdit> {
     // Fail fast without invoking FixLLMEditWithInstruction when old_string is empty
     if (!params.old_string || params.old_string.trim() === '') {
@@ -701,15 +702,19 @@ class EditToolInvocation
     let contentForLlmEditFixer = currentContent;
 
     const initialContentHash = hashContent(currentContent);
-    const onDiskContent = await this.config
+    const onDiskRaw = await this.config
       .getFileSystemService()
       .readTextFile(this.resolvedPath);
-    const onDiskContentHash = hashContent(onDiskContent.replace(/\r\n/g, '\n'));
+    const onDiskBomSplit = splitBom(onDiskRaw);
+    const onDiskNormalized = onDiskBomSplit.text.replace(/\r\n/g, '\n');
+    const onDiskContentHash = hashContent(onDiskNormalized);
+    let effectiveHadBom = hadBom;
 
     if (initialContentHash !== onDiskContentHash) {
       // The file has changed on disk since we first read it.
       // Use the latest content for the correction attempt.
-      contentForLlmEditFixer = onDiskContent.replace(/\r\n/g, '\n');
+      contentForLlmEditFixer = onDiskNormalized;
+      effectiveHadBom = onDiskBomSplit.bom;
       errorForLlmEditFixer = `The initial edit attempt failed with the following error: "${initialError.raw}". However, the file has been modified by either the user or an external process since that edit attempt. The file content provided to you is the latest version. Please base your correction on this new content.`;
     }
 
@@ -792,6 +797,7 @@ class EditToolInvocation
       isNewFile: false,
       error: undefined,
       originalLineEnding,
+      hadBom: effectiveHadBom,
       strategy: secondAttemptResult.strategy,
       matchRanges: secondAttemptResult.matchRanges,
     };
@@ -937,6 +943,7 @@ class EditToolInvocation
       initialError,
       abortSignal,
       originalLineEnding,
+      hadBom,
     );
   }
 

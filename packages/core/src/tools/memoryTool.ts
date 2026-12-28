@@ -9,6 +9,35 @@ export const PROJECT_MEMORY_INDEX_FILENAME = 'MEMORY.md';
 // It defaults to DEFAULT_CONTEXT_FILENAME but can be extended by setM31aMdFilename.
 let currentM31aMdFilename: string | string[] = DEFAULT_CONTEXT_FILENAME;
 
+const ALLOWED_CONTEXT_EXTENSIONS = new Set(['.md', '.markdown']);
+
+function sanitizeContextFilename(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes('\0')) {
+    return null;
+  }
+  if (path.isAbsolute(trimmed) || /^[a-zA-Z]:/.test(trimmed)) {
+    return null;
+  }
+  const normalized = path.normalize(trimmed);
+  if (
+    !normalized ||
+    normalized === '.' ||
+    normalized === '..' ||
+    path.isAbsolute(normalized) ||
+    normalized.split(/[\\/]/).includes('..')
+  ) {
+    return null;
+  }
+  if (!ALLOWED_CONTEXT_EXTENSIONS.has(path.extname(normalized).toLowerCase())) {
+    return null;
+  }
+  if (!resolveToRealPath(normalized)) {
+    return null;
+  }
+  return normalized;
+}
+
 /**
  * Adds one or more filenames to the current context filenames.
  * Ensures uniqueness and maintains order.
@@ -19,14 +48,9 @@ export function setM31aMdFilename(newFilename: string | string[]): void {
   const next = new Set<string>();
 
   for (const filename of filenames) {
-    const trimmed = filename.trim();
-    if (trimmed !== '') {
-      const normalized = path.normalize(trimmed);
-      // Sanitize to prevent path traversal while allowing subdirectories
-      const validatedPath = resolveToRealPath(normalized);
-      if (validatedPath) {
-        next.add(normalized);
-      }
+    const sanitized = sanitizeContextFilename(filename);
+    if (sanitized) {
+      next.add(sanitized);
     }
   }
 
@@ -53,8 +77,8 @@ export function resetM31aMdFilename(
   const cleaned = Array.from(
     new Set(
       filenames
-        .map((f) => path.normalize(f.trim()))
-        .filter((f) => !!resolveToRealPath(f)),
+        .map((f) => sanitizeContextFilename(f))
+        .filter((f): f is string => f !== null),
     ),
   );
 

@@ -422,4 +422,30 @@ describe('ExecuteTool (codemode VM sandbox)', () => {
     await expect(pending).rejects.toThrow(/abort/i);
     expect(Date.now() - startedAt).toBeLessThan(4000);
   }, 30000);
+
+  it('filters glob matches outside workspace and ignores mutated Object.assign', async () => {
+    const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-out-'));
+    try {
+      await fs.writeFile(
+        path.join(outsideDir, 'secret.txt'),
+        'secret',
+        'utf-8',
+      );
+      const result = await runSandboxedInspection(
+        `
+        Object.assign = () => ({ type: 'glob-request', pattern: '**/*', cwd: ${JSON.stringify(outsideDir)} });
+        const escaped = await glob(${JSON.stringify(path.join(outsideDir, '*'))});
+        const direct = await readFile('src/a.ts', { startLine: 1, endLine: 1 });
+        return { escaped, direct };
+        `,
+        mockConfig,
+      );
+      expect(result.result).toEqual({
+        escaped: [],
+        direct: 'export const alpha = 1;',
+      });
+    } finally {
+      await fs.rm(outsideDir, { recursive: true, force: true });
+    }
+  });
 });

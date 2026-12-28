@@ -30,6 +30,7 @@ const DEFAULT_TIMEOUT_MS = 5000;
 const MAX_OUTPUT_CHARS = 32_000;
 const MAX_FILE_READ_BYTES = 256 * 1024;
 const MAX_GLOB_RESULTS = 200;
+const MAX_HOST_GLOB_ENTRIES = 10_000;
 const MAX_GREP_MATCHES = 100;
 const MAX_RESULT_CHARS = 1_000_000;
 
@@ -467,11 +468,11 @@ export async function runSandboxedInspection(
 
     const runHostGlob = async (
       pattern: string,
-      cwd: string,
+      realCwd: string,
     ): Promise<string[]> => {
       const matches: string[] = [];
       const iterator = globIterate(pattern, {
-        cwd,
+        cwd: realCwd,
         nodir: true,
         ignore: ['**/node_modules/**', '**/.git/**'],
         // Native glob cancellation: stops the walk itself on abort, instead
@@ -483,7 +484,29 @@ export async function runSandboxedInspection(
         if (runController.signal.aborted) {
           break;
         }
+        const entryPath = path.resolve(realCwd, entry);
+        let realEntry = entryPath;
+        try {
+          realEntry = await fs.realpath(entryPath);
+        } catch {
+          continue;
+        }
+        if (runController.signal.aborted) {
+          break;
+        }
+        let accessError: string | null = null;
+        try {
+          accessError = config.validatePathAccess(realEntry, 'read');
+        } catch (e) {
+          accessError = getErrorMessage(e);
+        }
+        if (accessError) {
+          continue;
+        }
         matches.push(entry);
+        if (matches.length >= MAX_HOST_GLOB_ENTRIES) {
+          break;
+        }
       }
       return matches;
     };
@@ -491,7 +514,20 @@ export async function runSandboxedInspection(
     const handleGlob = (id: number, pattern: string, cwd: string): void => {
       const task: Promise<void> = (async () => {
         try {
-          const matches = await runHostGlob(pattern, cwd);
+          const { realPath: realCwd, error: cwdError } =
+            resolveValidatedPath(cwd);
+          if (cwdError) {
+            if (!settled) {
+              worker.postMessage({
+                type: 'glob-response',
+                id,
+                error: cwdError,
+                matches: [],
+              });
+            }
+            return;
+          }
+          const matches = await runHostGlob(pattern, realCwd);
           if (!settled) {
             worker.postMessage({ type: 'glob-response', id, matches });
           }

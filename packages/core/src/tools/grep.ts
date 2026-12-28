@@ -288,7 +288,7 @@ class GrepToolInvocation extends BaseToolInvocation<
           allMatches = allMatches.concat(matches);
         }
       } catch (error) {
-        if (timeoutController.signal.aborted) {
+        if (timeoutController.signal.aborted && !signal.aborted) {
           throw new Error(
             `Operation timed out after ${timeoutMs}ms. In large repositories, consider narrowing your search scope by specifying a 'dir_path' or an 'include_pattern'.`,
           );
@@ -513,6 +513,7 @@ class GrepToolInvocation extends BaseToolInvocation<
           '-n',
           '-E',
           '--ignore-case',
+          '-e',
           pattern,
         ];
         if (max_matches_per_file) {
@@ -592,8 +593,7 @@ class GrepToolInvocation extends BaseToolInvocation<
         if (include_pattern) {
           grepArgs.push(`--include=${include_pattern}`);
         }
-        grepArgs.push(pattern);
-        grepArgs.push('.');
+        grepArgs.push('-e', pattern, '.');
 
         const results: GrepMatch[] = [];
         try {

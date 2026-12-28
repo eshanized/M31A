@@ -51,6 +51,7 @@ export const RETRIEVAL_TOOL_NAMES_EXEMPT_FROM_COLLAPSE: ReadonlySet<string> =
     'get_internal_docs',
     'read_mcp_resource',
     'grep',
+    'grep_search',
     'rip_grep',
     'glob',
     'search_file_content',

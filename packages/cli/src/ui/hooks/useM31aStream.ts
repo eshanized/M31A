@@ -492,11 +492,12 @@ export const useM31aStream = (
         setToolCallsForDisplay([]);
 
         // Record tool calls with full metadata before sending responses.
+        let normalizedCompletedCalls = completedToolCallsFromScheduler;
         try {
           const client = m31aClient ?? config.getM31aClient();
           const currentModel =
             client?.getCurrentSequenceModel?.() ?? config.getModel();
-          const normalizedCompletedCalls = completedToolCallsFromScheduler.map(
+          normalizedCompletedCalls = completedToolCallsFromScheduler.map(
             (tc) => {
               if (
                 tc.status === CoreToolCallStatus.Cancelled &&
@@ -525,7 +526,7 @@ export const useM31aStream = (
         }
 
         // Handle tool response submission immediately when tools complete
-        await handleCompletedTools(completedToolCallsFromScheduler);
+        await handleCompletedTools(normalizedCompletedCalls);
       }
     },
     config,

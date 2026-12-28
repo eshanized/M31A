@@ -68,5 +68,13 @@ describe('memoryTool filename helpers', () => {
       resetM31aMdFilename(['A.md', 'B.md']);
       expect(getAllM31aMdFilenames()).toEqual(['A.md', 'B.md']);
     });
+
+    it('rejects traversal, absolute, and non-markdown filenames', () => {
+      setM31aMdFilename(['settings.json', '../secret.md', '/etc/passwd.md']);
+      expect(getAllM31aMdFilenames()).toEqual([DEFAULT_CONTEXT_FILENAME]);
+
+      resetM31aMdFilename(['settings.json', '../secret.md', '/etc/passwd.md']);
+      expect(getAllM31aMdFilenames()).toEqual([DEFAULT_CONTEXT_FILENAME]);
+    });
   });
 });

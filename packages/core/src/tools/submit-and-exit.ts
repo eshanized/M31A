@@ -65,7 +65,12 @@ export class SubmitAndExitTool extends BaseDeclarativeTool<
     params: SubmitAndExitParams,
     messageBus: MessageBus,
   ): BaseToolInvocation<SubmitAndExitParams, ToolResult> {
-    return new SubmitAndExitInvocation(params, messageBus);
+    return new SubmitAndExitInvocation(
+      params,
+      messageBus,
+      SubmitAndExitTool.Name,
+      SUBMIT_AND_EXIT_DISPLAY_NAME,
+    );
   }
 }
 

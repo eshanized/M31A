@@ -63,11 +63,16 @@ export class McpComplianceTransport extends EventEmitter implements Transport {
   private fixStructuredContent(response: JSONRPCResponse) {
     if (!('result' in response)) return;
 
-    // We can cast because we verified 'result' is in response,
-    // but TS might still be picky if the type is a strict union.
-    // Let's treat it safely.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-type-assertion, @typescript-eslint/no-unsafe-assignment
     const result = response.result as any;
+    if (
+      typeof result !== 'object' ||
+      result === null ||
+      Array.isArray(result) ||
+      result.isError === true
+    ) {
+      return;
+    }
 
     // Check if we have content but missing structuredContent
     if (
@@ -78,14 +83,23 @@ export class McpComplianceTransport extends EventEmitter implements Transport {
     ) {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const firstItem = result.content[0];
-      if (firstItem.type === 'text' && typeof firstItem.text === 'string') {
+      if (
+        typeof firstItem === 'object' &&
+        firstItem !== null &&
+        firstItem.type === 'text' &&
+        typeof firstItem.text === 'string'
+      ) {
         try {
           // Attempt to parse the text as JSON
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          const parsed = JSON.parse(firstItem.text);
-          // If successful, populate structuredContent
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          result.structuredContent = parsed;
+          const parsed: unknown = JSON.parse(firstItem.text);
+          // Per MCP CallToolResultSchema, structuredContent must be a JSON object.
+          if (
+            typeof parsed === 'object' &&
+            parsed !== null &&
+            !Array.isArray(parsed)
+          ) {
+            result.structuredContent = parsed;
+          }
         } catch {
           // Ignored: Content is likely plain text, not JSON.
         }

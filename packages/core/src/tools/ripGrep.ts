@@ -306,8 +306,31 @@ class GrepToolInvocation extends BaseToolInvocation<
           max_matches_per_file: this.params.max_matches_per_file,
           signal: timeoutController.signal,
         });
+
+        if (!this.params.no_ignore) {
+          const getMatchAbsPath = (m: GrepMatch) =>
+            m.absolutePath || path.resolve(searchDirAbs, m.filePath);
+          const uniqueFiles = Array.from(
+            new Set(allMatches.map(getMatchAbsPath)),
+          );
+          const allowedFiles =
+            this.fileDiscoveryService.filterFiles(uniqueFiles);
+          const allowedSet = new Set(allowedFiles);
+          allMatches = allMatches.filter((m) =>
+            allowedSet.has(getMatchAbsPath(m)),
+          );
+        }
+
+        const matchCount = allMatches.filter((m) => !m.isContext).length;
+        allMatches = await this.enrichWithRipgrepAutoContext(
+          allMatches,
+          matchCount,
+          totalMaxMatches,
+          searchDirAbs,
+          timeoutController.signal,
+        );
       } catch (error) {
-        if (timeoutController.signal.aborted) {
+        if (timeoutController.signal.aborted && !signal.aborted) {
           throw new Error(
             `Operation timed out after ${timeoutMs}ms. In large repositories, consider narrowing your search scope by specifying a 'dir_path' or an 'include_pattern'.`,
           );
@@ -317,28 +340,6 @@ class GrepToolInvocation extends BaseToolInvocation<
         clearTimeout(timeoutId);
         signal.removeEventListener('abort', onAbort);
       }
-
-      if (!this.params.no_ignore) {
-        const getMatchAbsPath = (m: GrepMatch) =>
-          m.absolutePath || path.resolve(searchDirAbs, m.filePath);
-        const uniqueFiles = Array.from(
-          new Set(allMatches.map(getMatchAbsPath)),
-        );
-        const allowedFiles = this.fileDiscoveryService.filterFiles(uniqueFiles);
-        const allowedSet = new Set(allowedFiles);
-        allMatches = allMatches.filter((m) =>
-          allowedSet.has(getMatchAbsPath(m)),
-        );
-      }
-
-      const matchCount = allMatches.filter((m) => !m.isContext).length;
-      allMatches = await this.enrichWithRipgrepAutoContext(
-        allMatches,
-        matchCount,
-        totalMaxMatches,
-        searchDirAbs,
-        timeoutController.signal,
-      );
 
       const searchLocationDescription = `in path "${searchDirDisplay}"`;
 

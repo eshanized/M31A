@@ -597,12 +597,18 @@ export class Scheduler {
    */
   private async _processNextItem(signal: AbortSignal): Promise<boolean> {
     if (signal.aborted || this.isCancelling) {
-      // Finalize active calls that are terminal
+      // Cancel non-terminal active calls and finalize all active calls so
+      // state.isActive does not remain stuck true and wedge future batches.
       const activeCalls = this.state.allActiveCalls;
       for (const call of activeCalls) {
-        if (this.isTerminal(call.status)) {
-          this.state.finalizeCall(call.request.callId);
+        if (!this.isTerminal(call.status)) {
+          this.state.updateStatus(
+            call.request.callId,
+            CoreToolCallStatus.Cancelled,
+            'Operation cancelled',
+          );
         }
+        this.state.finalizeCall(call.request.callId);
       }
 
       this.state.cancelAllQueued('Operation cancelled');
@@ -792,7 +798,7 @@ export class Scheduler {
         this.subagent,
       );
       let decision = policyDecision;
-      if (hookDecision === 'ask') {
+      if (hookDecision === 'ask' && decision === PolicyDecision.ALLOW) {
         decision = PolicyDecision.ASK_USER;
       }
 
@@ -883,7 +889,7 @@ export class Scheduler {
 
       if (decision === PolicyDecision.ASK_USER) {
         const forcedDecision =
-          hookDecision === 'ask' ||
+          (hookDecision === 'ask' && policyDecision === PolicyDecision.ALLOW) ||
           (policyDecision === PolicyDecision.ALLOW && hasTaintRisk)
             ? 'ask_user'
             : undefined;
@@ -1165,7 +1171,12 @@ export class Scheduler {
           signal.aborted ||
           (err instanceof Error && err.name === 'AbortError')
         ) {
-          throw err;
+          this.state.updateStatus(
+            callId,
+            CoreToolCallStatus.Cancelled,
+            'Operation cancelled',
+          );
+          return false;
         }
         // Fallback to normal error handling if parsing/looping fails
       }

@@ -101,4 +101,22 @@ describe('BaseDeclarativeTool.build normalization', () => {
       patterns: ['src/*.ts'],
     });
   });
+
+  it('does not coerce empty or whitespace strings in numeric arrays to 0', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        file_path: { type: 'string' },
+        nums: { type: 'array', items: { type: 'integer' } },
+      },
+    };
+    const result = normalizeToolParams(
+      { file_path: undefined, filePath: 'src/a.ts', nums: ['', '  ', '42'] },
+      schema,
+    );
+    expect(result).toEqual({
+      file_path: 'src/a.ts',
+      nums: ['', '  ', 42],
+    });
+  });
 });

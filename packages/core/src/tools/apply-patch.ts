@@ -472,6 +472,7 @@ export function deriveUpdatedContent(
   const source = splitBom(original);
   const lineEnding = detectLineEnding(source.text);
   const normalized = source.text.replace(/\r\n/g, '\n');
+  const hadTrailingNewline = normalized.endsWith('\n');
   const lines = normalized.split('\n');
   if (lines.at(-1) === '') lines.pop();
 
@@ -519,7 +520,7 @@ export function deriveUpdatedContent(
   for (const [start, removeCount, insertLines] of replacements.reverse()) {
     lines.splice(start, removeCount, ...insertLines);
   }
-  if (lines.at(-1) !== '') lines.push('');
+  if (hadTrailingNewline && lines.at(-1) !== '') lines.push('');
 
   const rebuilt = lines.join('\n');
   const nextBom = splitBom(rebuilt);
@@ -912,10 +913,10 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
                 : op.after;
             written = joinBom(written, op.hadBom);
 
-            await fsService.writeTextFile(op.targetPath, written);
-            void this.config.notifyLspFileChanged?.(op.targetPath);
-
-            if (op.type === 'update' && op.sourcePath !== op.targetPath) {
+            const isMove =
+              op.type === 'update' &&
+              toPathKey(op.sourcePath) !== toPathKey(op.targetPath);
+            if (isMove) {
               const srcDelCaps = getFileSystemCapabilities(
                 fsService,
                 op.sourcePath,
@@ -926,8 +927,14 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
               ) {
                 throw createUnsupportedCapabilityError('delete', op.sourcePath);
               }
+            }
+
+            await fsService.writeTextFile(op.targetPath, written);
+            void this.config.notifyLspFileChanged?.(op.targetPath);
+
+            if (isMove) {
               try {
-                await fsService.deleteFile(op.sourcePath);
+                await fsService.deleteFile!(op.sourcePath);
               } catch (err: unknown) {
                 if (!isNodeError(err) || err.code !== 'ENOENT') {
                   throw err;
@@ -1030,9 +1037,11 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
                 ? 'trailing-whitespace match'
                 : score === 100
                   ? 'trimmed/normalized match'
-                  : score >= 1000
-                    ? 'fuzzy match (≥0.66 similarity)'
-                    : 'exact match',
+                  : score === 10000
+                    ? 'exact match (offset from EOF)'
+                    : score >= 1000
+                      ? 'fuzzy match (≥0.66 similarity)'
+                      : 'exact match',
             )
             .filter((label) => label !== 'exact match');
           llmContent += `\n\nNote: some hunks matched with fuzz: ${fuzzSummary.join(', ')}.`;

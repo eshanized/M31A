@@ -173,4 +173,53 @@ describe('VerifyTool', () => {
     expect(content).toContain('"scope":"targeted"');
     expect(content).toContain('"failureCount":1');
   });
+
+  it('still enforces run_shell_command DENY when forcedDecision is ALLOW', async () => {
+    const root = makeWorkspace();
+    const policyCheck = vi.fn().mockResolvedValue({
+      decision: PolicyDecision.DENY,
+      rule: { denyMessage: 'Explicit shell deny' },
+    });
+    const config = {
+      getTargetDir: () => root,
+      getModel: () => 'default',
+      getPolicyEngine: () => ({ check: policyCheck }),
+    } as unknown as Config;
+
+    const tool = new VerifyTool(config, messageBus);
+    const inv = tool.build({ category: 'test' });
+    await expect(
+      inv.shouldConfirmExecute(
+        new AbortController().signal,
+        PolicyDecision.ALLOW,
+      ),
+    ).rejects.toThrow('Explicit shell deny');
+  });
+
+  it('rejects recipe cwd entries that escape the workspace root', async () => {
+    const root = makeWorkspace();
+    fs.mkdirSync(path.join(root, '.m31a'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, '.m31a', 'recipe.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        commands: [
+          { category: 'test', command: 'npm test', cwd: '../../outside' },
+        ],
+      }),
+    );
+    const config = {
+      getTargetDir: () => root,
+      getModel: () => 'default',
+      getPolicyEngine: () => ({
+        check: vi.fn().mockResolvedValue({ decision: PolicyDecision.ALLOW }),
+      }),
+    } as unknown as Config;
+
+    const tool = new VerifyTool(config, messageBus);
+    const inv = tool.build({ category: 'test' });
+    await expect(
+      inv.shouldConfirmExecute(new AbortController().signal),
+    ).rejects.toThrow(/escapes workspace root/i);
+  });
 });

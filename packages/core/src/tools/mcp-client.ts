@@ -214,7 +214,12 @@ export class McpClient implements McpProgressReporter {
           error,
           this.serverName,
         );
-        this.updateStatus(MCPServerStatus.DISCONNECTED);
+        void this.disconnect().catch((disconnectErr) => {
+          debugLogger.debug(
+            `Error disconnecting MCP server ${this.serverName} after error:`,
+            disconnectErr,
+          );
+        });
       };
       this.updateStatus(MCPServerStatus.CONNECTED);
     } catch (error) {
@@ -283,7 +288,14 @@ export class McpClient implements McpProgressReporter {
    * Disconnects from the MCP server.
    */
   async disconnect(): Promise<void> {
-    if (this.status !== MCPServerStatus.CONNECTED) {
+    if (
+      this.status !== MCPServerStatus.CONNECTED &&
+      !this.client &&
+      !this.transport
+    ) {
+      return;
+    }
+    if (this.status === MCPServerStatus.DISCONNECTING) {
       return;
     }
     for (const registries of this.registeredRegistries) {
@@ -294,15 +306,18 @@ export class McpClient implements McpProgressReporter {
     this.updateStatus(MCPServerStatus.DISCONNECTING);
     const client = this.client;
     this.client = undefined;
-    if (this.transport) {
-      const transport = this.transport;
-      this.transport = undefined;
-      await transport.close();
+    try {
+      if (this.transport) {
+        const transport = this.transport;
+        this.transport = undefined;
+        await transport.close();
+      }
+      if (client) {
+        await client.close();
+      }
+    } finally {
+      this.updateStatus(MCPServerStatus.DISCONNECTED);
     }
-    if (client) {
-      await client.close();
-    }
-    this.updateStatus(MCPServerStatus.DISCONNECTED);
   }
 
   /**

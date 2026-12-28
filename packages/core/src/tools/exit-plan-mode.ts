@@ -13,6 +13,7 @@ import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import path from 'node:path';
 import type { Config } from '../config/config.js';
 import { EXIT_PLAN_MODE_TOOL_NAME } from './tool-names.js';
+import { ToolErrorType } from './tool-error.js';
 import {
   validatePlanPath,
   validatePlanContent,
@@ -183,10 +184,32 @@ export class ExitPlanModeInvocation extends BaseToolInvocation<
   async execute({ abortSignal: _signal }: ExecuteOptions): Promise<ToolResult> {
     const resolvedPlanPath = this.getResolvedPlanPath();
 
+    // When a user policy grants `allow` for exit_plan_mode, the scheduler
+    // skips shouldConfirmExecute entirely, so validate here as well.
+    if (!this.planValidationError) {
+      const pathError = await validatePlanPath(
+        this.params.plan_filename,
+        this.config.storage.getPlansDir(),
+        this.config.getProjectRoot(),
+      );
+      if (pathError) {
+        this.planValidationError = pathError;
+      } else {
+        const contentError = await validatePlanContent(resolvedPlanPath);
+        if (contentError) {
+          this.planValidationError = contentError;
+        }
+      }
+    }
+
     if (this.planValidationError) {
       return {
         llmContent: this.planValidationError,
         returnDisplay: 'Error: Invalid plan',
+        error: {
+          message: this.planValidationError,
+          type: ToolErrorType.INVALID_TOOL_PARAMS,
+        },
       };
     }
 
@@ -198,9 +221,6 @@ export class ExitPlanModeInvocation extends BaseToolInvocation<
       };
     }
 
-    // When a user policy grants `allow` for exit_plan_mode, the scheduler
-    // skips the confirmation phase entirely and shouldConfirmExecute is never
-    // called, leaving approvalPayload null.
     const payload = this.approvalPayload ?? {
       approved: true,
       approvalMode: this.getAllowApprovalMode(),

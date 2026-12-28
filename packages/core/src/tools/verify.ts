@@ -175,6 +175,7 @@ export class VerifyToolInvocation extends BaseToolInvocation<
         : [requestedCategory];
 
     const plans: PlannedCheck[] = [];
+    const resolvedWorkspaceRoot = path.resolve(workspaceRoot);
     for (const cat of categories) {
       const entry: VerificationRecipeCommand | undefined = selectRecipeCommand(
         recipe,
@@ -183,8 +184,14 @@ export class VerifyToolInvocation extends BaseToolInvocation<
       if (!entry) continue;
       const cwd =
         entry.cwd && entry.cwd !== '.'
-          ? path.resolve(workspaceRoot, entry.cwd)
-          : workspaceRoot;
+          ? path.resolve(resolvedWorkspaceRoot, entry.cwd)
+          : resolvedWorkspaceRoot;
+      const relCwd = path.relative(resolvedWorkspaceRoot, cwd);
+      if (relCwd.startsWith('..') || path.isAbsolute(relCwd)) {
+        throw new Error(
+          `Verification recipe cwd escapes workspace root: ${entry.cwd}`,
+        );
+      }
 
       if (cat === 'test' && targeted) {
         const selection = selectTargetedTestCommand({
@@ -273,12 +280,6 @@ export class VerifyToolInvocation extends BaseToolInvocation<
       return false;
     }
 
-    if (forcedDecision === PolicyDecision.ALLOW) {
-      for (const plan of plans) {
-        this.confirmedCommands.add(plan.command);
-      }
-      return false;
-    }
     if (forcedDecision === PolicyDecision.DENY) {
       throw new Error(
         `Verification blocked by policy: ${plans.map((p) => p.command).join('; ')}`,
@@ -295,8 +296,13 @@ export class VerifyToolInvocation extends BaseToolInvocation<
             `Verification command denied by ${SHELL_TOOL_NAME} policy: ${plan.command}`,
         );
       }
-      if (check.decision === PolicyDecision.ASK_USER) {
+      if (
+        forcedDecision !== PolicyDecision.ALLOW &&
+        check.decision === PolicyDecision.ASK_USER
+      ) {
         needsConfirm.push(plan);
+      } else if (forcedDecision === PolicyDecision.ALLOW) {
+        this.confirmedCommands.add(plan.command);
       }
     }
 
@@ -351,12 +357,6 @@ export class VerifyToolInvocation extends BaseToolInvocation<
 
       // Defense-in-depth: re-verify run_shell_command policy for every command right before execution.
       for (const plan of plans) {
-        if (
-          options.isUserConfirmed ||
-          this.confirmedCommands.has(plan.command)
-        ) {
-          continue;
-        }
         const check = await this.evaluateShellPolicy(plan.command);
         if (check.decision === PolicyDecision.DENY) {
           const msg =
@@ -371,7 +371,11 @@ export class VerifyToolInvocation extends BaseToolInvocation<
             },
           };
         }
-        if (check.decision === PolicyDecision.ASK_USER) {
+        if (
+          check.decision === PolicyDecision.ASK_USER &&
+          !options.isUserConfirmed &&
+          !this.confirmedCommands.has(plan.command)
+        ) {
           const msg = `Verification command requires user confirmation under ${SHELL_TOOL_NAME} policy: ${plan.command}`;
           return {
             llmContent: msg,

@@ -1066,8 +1066,18 @@ export class ShellToolInvocation extends BaseToolInvocation<
         if (this.params.is_background) {
           const sessionId = this.context.config?.getSessionId?.() ?? 'default';
           const delay = this.params.delay_ms ?? BACKGROUND_DELAY_MS;
-          let promotionTimer: ReturnType<typeof setTimeout> | null = setTimeout(
-            () => {
+          let promotionTimer: ReturnType<typeof setTimeout> | null = null;
+
+          const clearPromotionTimer = () => {
+            if (promotionTimer) {
+              clearTimeout(promotionTimer);
+              promotionTimer = null;
+            }
+          };
+
+          let backgroundError: unknown;
+          const promotionPromise = new Promise<void>((resolve) => {
+            promotionTimer = setTimeout(() => {
               promotionTimer = null;
               if (!completed) {
                 try {
@@ -1079,22 +1089,16 @@ export class ShellToolInvocation extends BaseToolInvocation<
                   );
                   isBackgrounded = true;
                 } catch (err) {
+                  backgroundError = err;
                   debugLogger.error(
                     'Failed to background shell execution:',
                     err,
                   );
                 }
               }
-            },
-            delay,
-          );
-
-          const clearPromotionTimer = () => {
-            if (promotionTimer) {
-              clearTimeout(promotionTimer);
-              promotionTimer = null;
-            }
-          };
+              resolve();
+            }, delay);
+          });
 
           resultPromise
             .then(() => {
@@ -1106,21 +1110,24 @@ export class ShellToolInvocation extends BaseToolInvocation<
               clearPromotionTimer();
             });
 
-          let raceTimeoutId: ReturnType<typeof setTimeout> | undefined;
-          await Promise.race([
-            resultPromise.catch(() => {}),
-            new Promise<void>((resolve) => {
-              raceTimeoutId = setTimeout(resolve, delay);
-            }),
-          ]);
-          if (raceTimeoutId) {
-            clearTimeout(raceTimeoutId);
-          }
+          await Promise.race([resultPromise.catch(() => {}), promotionPromise]);
+          clearPromotionTimer();
 
           if (!completed) {
+            if (isBackgrounded) {
+              return {
+                llmContent: `Command is running in background. PID: ${pid}. Initial output:\n${cumulativeOutput}`,
+                returnDisplay: `Background process started with PID ${pid}.`,
+              };
+            }
+            const errMsg = `Failed to move command to background: ${getErrorMessage(backgroundError)}`;
             return {
-              llmContent: `Command is running in background. PID: ${pid}. Initial output:\n${cumulativeOutput}`,
-              returnDisplay: `Background process started with PID ${pid}.`,
+              llmContent: errMsg,
+              returnDisplay: errMsg,
+              error: {
+                message: errMsg,
+                type: ToolErrorType.EXECUTION_FAILED,
+              },
             };
           }
         }
@@ -1375,25 +1382,38 @@ export class ShellToolInvocation extends BaseToolInvocation<
                 : undefined,
           };
 
-          const originalReadSize =
-            this.params[PARAM_ADDITIONAL_PERMISSIONS]?.fileSystem?.read
-              ?.length || 0;
-          const originalWriteSize =
-            this.params[PARAM_ADDITIONAL_PERMISSIONS]?.fileSystem?.write
-              ?.length || 0;
+          const originalRead =
+            this.params[PARAM_ADDITIONAL_PERMISSIONS]?.fileSystem?.read || [];
+          const originalWrite =
+            this.params[PARAM_ADDITIONAL_PERMISSIONS]?.fileSystem?.write || [];
           const originalNetwork =
             !!this.params[PARAM_ADDITIONAL_PERMISSIONS]?.network;
 
-          const newReadSize =
-            additionalPermissions.fileSystem?.read?.length || 0;
-          const newWriteSize =
-            additionalPermissions.fileSystem?.write?.length || 0;
+          const newRead = additionalPermissions.fileSystem?.read || [];
+          const newWrite = additionalPermissions.fileSystem?.write || [];
           const newNetwork = !!additionalPermissions.network;
 
+          const isCoveredBy = (
+            candidate: string,
+            allowed: string[],
+          ): boolean => {
+            const normCandidate = path.resolve(candidate);
+            return allowed.some((root) => {
+              const normRoot = path.resolve(root);
+              const rel = path.relative(normRoot, normCandidate);
+              return (
+                rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+              );
+            });
+          };
+
+          const hasNewRead = newRead.some((p) => !isCoveredBy(p, originalRead));
+          const hasNewWrite = newWrite.some(
+            (p) => !isCoveredBy(p, originalWrite),
+          );
+
           const hasNewPermissions =
-            newReadSize > originalReadSize ||
-            newWriteSize > originalWriteSize ||
-            (!originalNetwork && newNetwork);
+            hasNewRead || hasNewWrite || (!originalNetwork && newNetwork);
 
           if (hasNewPermissions) {
             const confirmationDetails = {

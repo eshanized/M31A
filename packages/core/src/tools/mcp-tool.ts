@@ -320,7 +320,7 @@ export class DiscoveredMCPToolInvocation extends BaseToolInvocation<
         `${serverName}${MCP_QUALIFIED_NAME_SEPARATOR}${serverToolName}`,
       ),
       displayName,
-      generateValidName(serverName),
+      serverName,
       toolAnnotationsData,
     );
   }
