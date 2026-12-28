@@ -253,8 +253,8 @@ export class ToolOutputDistillationService {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000); // 15s timeout
-
-      const promptText = `The following output from the tool '${toolName}' is large and has been truncated. Extract the most critical factual information from this output so the main agent doesn't lose context.
+      try {
+        const promptText = `The following output from the tool '${toolName}' is large and has been truncated. Extract the most critical factual information from this output so the main agent doesn't lose context.
 
 Focus strictly on concrete data points:
 1. Exact error messages, exception types, or exit codes.
@@ -266,16 +266,17 @@ Do not philosophize about the strategic intent. Keep the extraction under 10 lin
 Output to summarize:
 ${stringifiedContent.slice(0, maxPreviewLen)}...`;
 
-      const summaryResponse = await this.m31aClient.generateContent(
-        { model: 'agent-history-provider-summarizer' },
-        [{ role: 'user', parts: [{ text: promptText }] }],
-        controller.signal,
-        LlmRole.UTILITY_COMPRESSOR,
-      );
+        const summaryResponse = await this.m31aClient.generateContent(
+          { model: 'agent-history-provider-summarizer' },
+          [{ role: 'user', parts: [{ text: promptText }] }],
+          controller.signal,
+          LlmRole.UTILITY_COMPRESSOR,
+        );
 
-      clearTimeout(timeoutId);
-
-      return summaryResponse.candidates?.[0]?.content?.parts?.[0]?.text;
+        return summaryResponse.candidates?.[0]?.content?.parts?.[0]?.text;
+      } finally {
+        clearTimeout(timeoutId);
+      }
     } catch (e) {
       // Fail gracefully, summarization is a progressive enhancement
       debugLogger.debug(

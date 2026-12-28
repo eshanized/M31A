@@ -132,7 +132,7 @@ describe('ToolResultCache (AC-7)', () => {
     const expired = await cache.resolve(uri);
     expect(expired.found).toBe(false);
     if (!expired.found) {
-      expect(expired.reason).toBe('evicted');
+      expect(expired.reason).toBe('expired');
       expect(expired.refetchInstruction).toContain('read_file');
     }
     await expect(

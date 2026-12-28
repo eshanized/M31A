@@ -796,14 +796,19 @@ export class ShellToolInvocation extends BaseToolInvocation<
       detectCommandSubstitution(strippedCommand) &&
       !(await this.isCommandSubstitutionAllowed(options))
     ) {
+      const blockedMsg =
+        'Command injection detected: command substitution syntax ' +
+        '($(), backticks, <() or >()) found in command arguments. ' +
+        'On PowerShell, @() array subexpressions and $() subexpressions are also blocked. ' +
+        'This is a security risk and the command was blocked.';
       return {
-        llmContent:
-          'Command injection detected: command substitution syntax ' +
-          '($(), backticks, <() or >()) found in command arguments. ' +
-          'On PowerShell, @() array subexpressions and $() subexpressions are also blocked. ' +
-          'This is a security risk and the command was blocked.',
+        llmContent: blockedMsg,
         returnDisplay:
           'Blocked: command substitution detected in shell command.',
+        error: {
+          message: blockedMsg,
+          type: ToolErrorType.SHELL_EXECUTE_ERROR,
+        },
       };
     }
 
@@ -1025,7 +1030,7 @@ export class ShellToolInvocation extends BaseToolInvocation<
               credentialAccess.allowGitCredentialHelpers,
             allowSshCredentials: credentialAccess.allowSshCredentials,
             allowSshAgent: credentialAccess.allowSshAgent,
-            sessionId: this.context.config?.getSessionId?.() ?? 'default',
+            sessionId: this.context.config?.getSessionId?.() || 'default',
             pager: 'cat',
             sanitizationConfig:
               shellExecutionConfig?.sanitizationConfig ??
@@ -1064,7 +1069,7 @@ export class ShellToolInvocation extends BaseToolInvocation<
 
         let completed = false;
         if (this.params.is_background) {
-          const sessionId = this.context.config?.getSessionId?.() ?? 'default';
+          const sessionId = this.context.config?.getSessionId?.() || 'default';
           const delay = this.params.delay_ms ?? BACKGROUND_DELAY_MS;
           let promotionTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -1081,13 +1086,19 @@ export class ShellToolInvocation extends BaseToolInvocation<
               promotionTimer = null;
               if (!completed) {
                 try {
-                  ShellExecutionService.background(
+                  const promoted = ShellExecutionService.background(
                     pid,
                     sessionId,
                     strippedCommand,
                     tempDir,
                   );
-                  isBackgrounded = true;
+                  if (promoted) {
+                    isBackgrounded = true;
+                  } else {
+                    backgroundError = new Error(
+                      `Process ${pid} could not be moved to the background.`,
+                    );
+                  }
                 } catch (err) {
                   backgroundError = err;
                   debugLogger.error(
@@ -1120,7 +1131,14 @@ export class ShellToolInvocation extends BaseToolInvocation<
                 returnDisplay: `Background process started with PID ${pid}.`,
               };
             }
+            // If backgrounding failed while the process is still live, avoid
+            // pulling tempDir out from under it in finally and surface error.
             const errMsg = `Failed to move command to background: ${getErrorMessage(backgroundError)}`;
+            try {
+              combinedController.abort();
+            } catch {
+              // ignore abort failures
+            }
             return {
               llmContent: errMsg,
               returnDisplay: errMsg,
@@ -1281,7 +1299,7 @@ export class ShellToolInvocation extends BaseToolInvocation<
         result.aborted
       ) {
         const sandboxDenial =
-          this.context.config.sandboxManager.parseDenials(result);
+          this.context.config.sandboxManager?.parseDenials?.(result);
         if (sandboxDenial) {
           const strippedCommand = stripShellWrapper(this.params.command);
           const computedRootCommands = isDefaultGetCommandRoots(getCommandRoots)
@@ -1328,7 +1346,11 @@ export class ShellToolInvocation extends BaseToolInvocation<
               try {
                 // Find an existing parent directory to add instead of a non-existent file
                 let currentPath = p;
-                if (currentPath.startsWith('~')) {
+                if (
+                  currentPath === '~' ||
+                  currentPath.startsWith('~/') ||
+                  currentPath.startsWith('~\\')
+                ) {
                   currentPath = path.join(os.homedir(), currentPath.slice(1));
                 }
                 try {

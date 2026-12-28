@@ -895,12 +895,17 @@ export class Session {
           await this.connection.requestPermission(params),
         );
 
-        const outcome =
+        const parsedOption =
           output.outcome.outcome === 'cancelled'
-            ? ToolConfirmationOutcome.Cancel
+            ? { success: true as const, data: ToolConfirmationOutcome.Cancel }
             : z
                 .nativeEnum(ToolConfirmationOutcome)
-                .parse(output.outcome.optionId);
+                .safeParse(output.outcome.optionId);
+        const outcome = abortSignal.aborted
+          ? ToolConfirmationOutcome.Cancel
+          : parsedOption.success
+            ? parsedOption.data
+            : ToolConfirmationOutcome.Cancel;
 
         await confirmationDetails.onConfirm(outcome);
 
@@ -976,7 +981,7 @@ export class Session {
       await this.sendUpdate({
         sessionUpdate: 'tool_call_update',
         toolCallId: callId,
-        status: 'completed',
+        status: toolResult.error ? 'failed' : 'completed',
         title: displayTitle,
         content: updateContent,
         locations: invocation.toolLocations(),

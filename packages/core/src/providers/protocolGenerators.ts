@@ -140,16 +140,54 @@ function extractSystemText(
     .join('\n');
 }
 
+function mapAnthropicStopReason(
+  stopReason: string | undefined,
+): FinishReason | undefined {
+  switch (stopReason) {
+    case 'max_tokens':
+      return FinishReason.MAX_TOKENS;
+    case 'refusal':
+      return FinishReason.SAFETY;
+    case 'end_turn':
+    case 'stop_sequence':
+    case 'tool_use':
+      return FinishReason.STOP;
+    default:
+      return undefined;
+  }
+}
+
 function schemaToPlainJson(
   schema: Schema | undefined,
 ): Record<string, unknown> {
   if (!schema) return { type: 'object', properties: {} };
   const out: Record<string, unknown> = {};
+  const isNullable = Boolean('nullable' in schema && schema.nullable);
   if ('type' in schema && schema.type !== undefined) {
-    out['type'] = String(schema.type).toLowerCase();
+    const lowered = String(schema.type).toLowerCase();
+    if (lowered && lowered !== 'type_unspecified') {
+      out['type'] =
+        isNullable && lowered !== 'null' ? [lowered, 'null'] : lowered;
+    }
   }
   if (schema.description) out['description'] = schema.description;
-  if (schema.enum) out['enum'] = schema.enum;
+  if (schema.title) out['title'] = schema.title;
+  if (schema.default !== undefined) out['default'] = schema.default;
+  if (schema.example !== undefined) out['example'] = schema.example;
+  if (schema.format) out['format'] = schema.format;
+  if (schema.minimum !== undefined) out['minimum'] = schema.minimum;
+  if (schema.maximum !== undefined) out['maximum'] = schema.maximum;
+  if (schema.minItems !== undefined) out['minItems'] = schema.minItems;
+  if (schema.maxItems !== undefined) out['maxItems'] = schema.maxItems;
+  if (schema.minLength !== undefined) out['minLength'] = schema.minLength;
+  if (schema.maxLength !== undefined) out['maxLength'] = schema.maxLength;
+  if (schema.pattern !== undefined) out['pattern'] = schema.pattern;
+  if (schema.enum) {
+    out['enum'] =
+      isNullable && !schema.enum.some((v) => v === null)
+        ? [...schema.enum, null]
+        : schema.enum;
+  }
   if (schema.required) out['required'] = schema.required;
   if (schema.items) out['items'] = schemaToPlainJson(schema.items);
   if (schema.properties) {
@@ -159,8 +197,11 @@ function schemaToPlainJson(
     }
     out['properties'] = props;
   }
-  if (!out['type'] && out['properties']) {
-    out['type'] = 'object';
+  if (schema.anyOf) {
+    out['anyOf'] = schema.anyOf.map((s) => schemaToPlainJson(s));
+  }
+  if (!out['type'] && out['properties'] && !out['anyOf']) {
+    out['type'] = isNullable ? ['object', 'null'] : 'object';
   }
   return out;
 }
@@ -170,21 +211,44 @@ function sanitizePlainJsonSchema(
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(schema)) {
-    if (key === 'propertyOrdering') continue;
+    if (key === 'propertyOrdering' || key === 'nullable') continue;
     if (key === 'type' && typeof value === 'string') {
-      out['type'] = value.toLowerCase();
-    } else if (key === 'properties' && isPlainRecord(value)) {
-      const props: Record<string, unknown> = {};
+      const lowered = value.toLowerCase();
+      if (lowered && lowered !== 'type_unspecified') {
+        out['type'] = lowered;
+      }
+    } else if (key === 'type' && Array.isArray(value)) {
+      const normalized = (value as unknown[])
+        .map((item) => (typeof item === 'string' ? item.toLowerCase() : item))
+        .filter((item) => item !== 'type_unspecified');
+      if (normalized.length > 0) {
+        out['type'] = normalized;
+      }
+    } else if (
+      (key === 'properties' || key === '$defs' || key === 'definitions') &&
+      isPlainRecord(value)
+    ) {
+      const mapOut: Record<string, unknown> = {};
       for (const [propKey, propVal] of Object.entries(value)) {
-        props[propKey] = isPlainRecord(propVal)
+        mapOut[propKey] = isPlainRecord(propVal)
           ? sanitizePlainJsonSchema(propVal)
           : propVal;
       }
-      out['properties'] = props;
-    } else if (key === 'items' && isPlainRecord(value)) {
-      out['items'] = sanitizePlainJsonSchema(value);
+      out[key] = mapOut;
     } else if (
-      (key === 'anyOf' || key === 'oneOf' || key === 'allOf') &&
+      (key === 'items' ||
+        key === 'not' ||
+        key === 'if' ||
+        key === 'then' ||
+        key === 'else') &&
+      isPlainRecord(value)
+    ) {
+      out[key] = sanitizePlainJsonSchema(value);
+    } else if (
+      (key === 'anyOf' ||
+        key === 'oneOf' ||
+        key === 'allOf' ||
+        key === 'prefixItems') &&
       Array.isArray(value)
     ) {
       out[key] = (value as unknown[]).map((item) =>
@@ -194,7 +258,13 @@ function sanitizePlainJsonSchema(
       out[key] = value;
     }
   }
-  if (!out['type'] && out['properties']) {
+  const outType = out['type'];
+  if (schema['nullable'] === true && typeof outType === 'string') {
+    if (outType !== 'null') {
+      out['type'] = [outType, 'null'];
+    }
+  }
+  if (!out['type'] && out['properties'] && !out['anyOf']) {
     out['type'] = 'object';
   }
   return out;
@@ -217,11 +287,15 @@ function extractFunctionDeclarations(
     if (!('functionDeclarations' in tool)) continue;
     for (const fn of tool.functionDeclarations ?? []) {
       if (!fn.name) continue;
-      const parameters = isPlainRecord(fn.parameters)
+      const hasPopulatedParams =
+        isPlainRecord(fn.parameters) && Object.keys(fn.parameters).length > 0;
+      const parameters = hasPopulatedParams
         ? schemaToPlainJson(fn.parameters)
         : isPlainRecord(fn.parametersJsonSchema)
           ? sanitizePlainJsonSchema(fn.parametersJsonSchema)
-          : schemaToPlainJson({ type: Type.OBJECT });
+          : isPlainRecord(fn.parameters)
+            ? schemaToPlainJson(fn.parameters)
+            : schemaToPlainJson({ type: Type.OBJECT });
       out.push({
         name: fn.name,
         ...(fn.description ? { description: fn.description } : {}),
@@ -332,8 +406,12 @@ export class AnthropicContentGenerator implements ContentGenerator {
   ): Record<string, unknown> {
     const cfg = request.config ?? {};
     const sys = extractSystemText(cfg.systemInstruction);
-    const messages: Array<{ role: 'user' | 'assistant'; content: unknown }> =
-      [];
+    const messages: Array<{
+      role: 'user' | 'assistant';
+      content: Array<Record<string, unknown>>;
+    }> = [];
+    let fallbackToolIdx = 0;
+    const pendingSyntheticIds: string[] = [];
     for (const c of toContents(request.contents)) {
       const role = c.role === 'model' ? 'assistant' : 'user';
       const blocks: Array<Record<string, unknown>> = [];
@@ -342,27 +420,53 @@ export class AnthropicContentGenerator implements ContentGenerator {
           blocks.push({ type: 'text', text: p });
         } else if ('text' in p && p.text !== undefined) {
           if (p.thought) {
-            blocks.push({ type: 'thinking', thinking: p.text });
+            const sig =
+              'thoughtSignature' in p &&
+              typeof p.thoughtSignature === 'string' &&
+              p.thoughtSignature
+                ? p.thoughtSignature
+                : undefined;
+            // Anthropic /v1/messages requires signature on replayed thinking blocks.
+            if (sig) {
+              blocks.push({
+                type: 'thinking',
+                thinking: p.text,
+                signature: sig,
+              });
+            }
           } else {
             blocks.push({ type: 'text', text: p.text });
           }
         } else if ('functionCall' in p && p.functionCall) {
+          const toolId = p.functionCall.id || `tool_${fallbackToolIdx++}`;
+          if (!p.functionCall.id) {
+            pendingSyntheticIds.push(toolId);
+          }
           blocks.push({
             type: 'tool_use',
-            id: p.functionCall.id ?? 'tool_0',
+            id: toolId,
             name: p.functionCall.name ?? '',
             input: p.functionCall.args ?? {},
           });
         } else if ('functionResponse' in p && p.functionResponse) {
+          const toolUseId =
+            p.functionResponse.id ||
+            pendingSyntheticIds.shift() ||
+            `tool_${fallbackToolIdx++}`;
           blocks.push({
             type: 'tool_result',
-            tool_use_id: p.functionResponse.id ?? 'tool_0',
+            tool_use_id: toolUseId,
             content: JSON.stringify(p.functionResponse.response ?? {}),
           });
         }
       }
       if (blocks.length > 0) {
-        messages.push({ role, content: blocks });
+        const prev = messages[messages.length - 1];
+        if (prev && prev.role === role) {
+          prev.content.push(...blocks);
+        } else {
+          messages.push({ role, content: blocks });
+        }
       }
     }
     const tools = extractFunctionDeclarations(cfg.tools).map((fn) => ({
@@ -421,22 +525,32 @@ export class AnthropicContentGenerator implements ContentGenerator {
       if (blockType === 'text' && textVal !== undefined) {
         parts.push({ text: textVal });
       } else if (blockType === 'thinking' && thinkingVal !== undefined) {
-        parts.push({ text: thinkingVal, thought: true });
+        const sig = getString(block, 'signature');
+        parts.push({
+          text: thinkingVal,
+          thought: true,
+          ...(sig ? { thoughtSignature: sig } : {}),
+        });
       } else if (blockType === 'tool_use' && nameVal !== undefined) {
+        const rawInput = block['input'];
+        const args = isPlainRecord(rawInput)
+          ? rawInput
+          : rawInput === undefined
+            ? {}
+            : { _raw: JSON.stringify(rawInput) };
         parts.push({
           functionCall: {
             id: getString(block, 'id'),
             name: nameVal,
-            args: getRecord(block, 'input') ?? {},
+            args,
           },
         });
       }
     }
     const usageObj = getRecord(json, 'usage');
     const finish =
-      getString(json, 'stop_reason') === 'max_tokens'
-        ? FinishReason.MAX_TOKENS
-        : FinishReason.STOP;
+      mapAnthropicStopReason(getString(json, 'stop_reason')) ??
+      FinishReason.STOP;
     return makeResponse(parts, finish, {
       input: usageObj ? getNumber(usageObj, 'input_tokens') : undefined,
       output: usageObj ? getNumber(usageObj, 'output_tokens') : undefined,
@@ -478,11 +592,11 @@ export class AnthropicContentGenerator implements ContentGenerator {
       let buffer = '';
       const toolBlocks = new Map<
         number,
-        { id: string; name: string; inputJson: string }
+        { id: string; name: string; inputJson: string; closed: boolean }
       >();
       let inputTokens = 0;
       let outputTokens = 0;
-      let finish = FinishReason.STOP;
+      let finish: FinishReason | undefined = undefined;
 
       const processLine = function* (
         line: string,
@@ -532,8 +646,12 @@ export class AnthropicContentGenerator implements ContentGenerator {
               id: getString(cb, 'id') ?? `tool_${idxVal}`,
               name: cbName,
               inputJson: '',
+              closed: false,
             });
           }
+        } else if (eventType === 'content_block_stop' && idxVal !== undefined) {
+          const entry = toolBlocks.get(idxVal);
+          if (entry) entry.closed = true;
         } else if (eventType === 'content_block_delta' && delta) {
           const deltaType = getString(delta, 'type');
           const deltaText = getString(delta, 'text');
@@ -558,8 +676,13 @@ export class AnthropicContentGenerator implements ContentGenerator {
             if (entry) entry.inputJson += partialJson;
           }
         } else if (eventType === 'message_delta') {
-          if (delta && getString(delta, 'stop_reason') === 'max_tokens') {
-            finish = FinishReason.MAX_TOKENS;
+          if (delta) {
+            const mapped = mapAnthropicStopReason(
+              getString(delta, 'stop_reason'),
+            );
+            if (mapped) {
+              finish = mapped;
+            }
           }
           const u = getRecord(parsed, 'usage');
           const outTok = u ? getNumber(u, 'output_tokens') : undefined;
@@ -609,18 +732,24 @@ export class AnthropicContentGenerator implements ContentGenerator {
           try {
             const parsedArgs: unknown = JSON.parse(tb.inputJson || '{}');
             if (isPlainRecord(parsedArgs)) {
-              args = parsedArgs;
+              args = tb.closed
+                ? parsedArgs
+                : { ...parsedArgs, _incomplete: true };
             } else {
-              args = { _raw: tb.inputJson };
+              args = tb.closed
+                ? { _raw: tb.inputJson }
+                : { _raw: tb.inputJson, _incomplete: true };
             }
           } catch {
-            args = { _raw: tb.inputJson };
+            args = tb.closed
+              ? { _raw: tb.inputJson }
+              : { _raw: tb.inputJson, _incomplete: true };
           }
           return {
             functionCall: { id: tb.id, name: tb.name, args },
           };
         });
-      yield makeResponse(toolParts, finish, {
+      yield makeResponse(toolParts, finish ?? FinishReason.STOP, {
         input: inputTokens,
         output: outputTokens,
       });
@@ -680,6 +809,8 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
     const cfg = request.config ?? {};
     const instructions = extractSystemText(cfg.systemInstruction);
     const input: Array<Record<string, unknown>> = [];
+    let fallbackCallIdx = 0;
+    const pendingCallIds: string[] = [];
     for (const c of toContents(request.contents)) {
       const role = c.role === 'model' ? 'assistant' : 'user';
       for (const p of c.parts ?? []) {
@@ -688,16 +819,24 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
         } else if ('text' in p && p.text !== undefined && !p.thought) {
           input.push({ role, content: p.text });
         } else if ('functionCall' in p && p.functionCall) {
+          const callId = p.functionCall.id || `call_${fallbackCallIdx++}`;
+          if (!p.functionCall.id) {
+            pendingCallIds.push(callId);
+          }
           input.push({
             type: 'function_call',
-            call_id: p.functionCall.id ?? 'call_0',
+            call_id: callId,
             name: p.functionCall.name ?? '',
             arguments: JSON.stringify(p.functionCall.args ?? {}),
           });
         } else if ('functionResponse' in p && p.functionResponse) {
+          const callId =
+            p.functionResponse.id ||
+            pendingCallIds.shift() ||
+            `call_${fallbackCallIdx++}`;
           input.push({
             type: 'function_call_output',
-            call_id: p.functionResponse.id ?? 'call_0',
+            call_id: callId,
             output: JSON.stringify(p.functionResponse.response ?? {}),
           });
         }
@@ -785,7 +924,14 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
       }
     }
     const usageObj = getRecord(json, 'usage');
-    return makeResponse(parts, FinishReason.STOP, {
+    const respStatus = getString(json, 'status');
+    const finish =
+      respStatus === 'incomplete'
+        ? FinishReason.MAX_TOKENS
+        : respStatus === 'failed'
+          ? FinishReason.OTHER
+          : FinishReason.STOP;
+    return makeResponse(parts, finish, {
       input: usageObj ? getNumber(usageObj, 'input_tokens') : undefined,
       output: usageObj ? getNumber(usageObj, 'output_tokens') : undefined,
     });
@@ -826,9 +972,10 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
       let buffer = '';
       const fnCalls = new Map<
         string,
-        { callId: string; name: string; args: string }
+        { callId: string; name: string; args: string; closed: boolean }
       >();
       let usage: { input?: number; output?: number } | undefined;
+      let finish: FinishReason | undefined = undefined;
 
       const processLine = function* (
         line: string,
@@ -860,6 +1007,19 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
             status: (errObj ? getNumber(errObj, 'code') : undefined) ?? 500,
           });
         }
+        if (type === 'response.failed') {
+          const errObj = responseObj
+            ? getRecord(responseObj, 'error')
+            : undefined;
+          const errMsg =
+            (errObj ? getString(errObj, 'message') : undefined) ??
+            (responseObj ? getString(responseObj, 'status') : undefined) ??
+            data;
+          throw new ApiError({
+            message: `OpenAI Responses stream failed: ${redactSecret(errMsg, apiKeyForRedaction)}`,
+            status: (errObj ? getNumber(errObj, 'code') : undefined) ?? 500,
+          });
+        }
         if (type === 'response.output_text.delta' && deltaStr !== undefined) {
           yield makeResponse([{ text: deltaStr }], undefined);
         } else if (type === 'response.output_item.added' && item) {
@@ -872,6 +1032,7 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
               callId: getString(item, 'call_id') ?? addedId,
               name: getString(item, 'name') ?? '',
               args: '',
+              closed: false,
             });
           }
         } else if (
@@ -881,7 +1042,52 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
         ) {
           const entry = fnCalls.get(itemId);
           if (entry) entry.args += deltaStr;
+        } else if (
+          type === 'response.function_call_arguments.done' &&
+          itemId !== undefined
+        ) {
+          const entry = fnCalls.get(itemId);
+          const doneArgs = getString(parsed, 'arguments');
+          if (entry) {
+            if (doneArgs !== undefined) entry.args = doneArgs;
+            entry.closed = true;
+          }
+        } else if (type === 'response.output_item.done' && item) {
+          const doneId = getString(item, 'id');
+          if (doneId !== undefined) {
+            const entry = fnCalls.get(doneId);
+            if (entry) {
+              const doneArgs = getString(item, 'arguments');
+              if (doneArgs !== undefined && !entry.args) {
+                entry.args = doneArgs;
+              }
+              entry.closed = true;
+            } else if (getString(item, 'type') === 'function_call') {
+              fnCalls.set(doneId, {
+                callId: getString(item, 'call_id') ?? doneId,
+                name: getString(item, 'name') ?? '',
+                args: getString(item, 'arguments') ?? '',
+                closed: true,
+              });
+            }
+          }
+        } else if (type === 'response.incomplete') {
+          finish = FinishReason.MAX_TOKENS;
+          if (responseObj) {
+            const u = getRecord(responseObj, 'usage');
+            if (u) {
+              usage = {
+                input: getNumber(u, 'input_tokens'),
+                output: getNumber(u, 'output_tokens'),
+              };
+            }
+          }
         } else if (type === 'response.completed' && responseObj) {
+          const respStatus = getString(responseObj, 'status');
+          finish =
+            respStatus === 'incomplete'
+              ? FinishReason.MAX_TOKENS
+              : FinishReason.STOP;
           const u = getRecord(responseObj, 'usage');
           if (u) {
             usage = {
@@ -932,16 +1138,20 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
         try {
           const parsed: unknown = JSON.parse(fc.args || '{}');
           if (isPlainRecord(parsed)) {
-            args = parsed;
+            args = fc.closed ? parsed : { ...parsed, _incomplete: true };
           } else {
-            args = { _raw: fc.args };
+            args = fc.closed
+              ? { _raw: fc.args }
+              : { _raw: fc.args, _incomplete: true };
           }
         } catch {
-          args = { _raw: fc.args };
+          args = fc.closed
+            ? { _raw: fc.args }
+            : { _raw: fc.args, _incomplete: true };
         }
         return { functionCall: { id: fc.callId, name: fc.name, args } };
       });
-      yield makeResponse(toolParts, FinishReason.STOP, usage);
+      yield makeResponse(toolParts, finish ?? FinishReason.STOP, usage);
     }
 
     return gen();

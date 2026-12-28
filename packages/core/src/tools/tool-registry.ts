@@ -76,7 +76,7 @@ class DiscoveredToolInvocation extends BaseToolInvocation<
   }
 
   async execute({
-    abortSignal: _signal,
+    abortSignal: abortSignal,
     updateOutput: _updateOutput,
   }: ExecuteOptions): Promise<ToolResult> {
     const callCommand = this.config.getToolCallCommand()!;
@@ -111,10 +111,29 @@ class DiscoveredToolInvocation extends BaseToolInvocation<
       const child = spawn(finalCommand, finalArgs, {
         env: finalEnv,
       });
-      child.stdin.write(JSON.stringify(this.params));
-      child.stdin.end();
+      const onStdinError = (err: Error) => {
+        if (!error) error = err;
+      };
+      child.stdin.on?.('error', onStdinError);
+      try {
+        child.stdin.write(JSON.stringify(this.params));
+        child.stdin.end();
+      } catch (err) {
+        error = err instanceof Error ? err : new Error(String(err));
+      }
 
       await new Promise<void>((resolve) => {
+        const onAbort = () => {
+          if (!error) {
+            const abortErr = new Error('Operation aborted');
+            abortErr.name = 'AbortError';
+            error = abortErr;
+          }
+          if (!child.killed) {
+            child.kill('SIGTERM');
+          }
+        };
+
         const onStdout = (data: Buffer) => {
           stdout += data?.toString();
         };
@@ -138,6 +157,8 @@ class DiscoveredToolInvocation extends BaseToolInvocation<
         };
 
         const cleanup = () => {
+          abortSignal.removeEventListener('abort', onAbort);
+          child.stdin.removeListener?.('error', onStdinError);
           child.stdout.removeListener('data', onStdout);
           child.stderr.removeListener('data', onStderr);
           child.removeListener('error', onError);
@@ -147,6 +168,11 @@ class DiscoveredToolInvocation extends BaseToolInvocation<
           }
         };
 
+        if (abortSignal.aborted) {
+          onAbort();
+        } else {
+          abortSignal.addEventListener('abort', onAbort, { once: true });
+        }
         child.stdout.on('data', onStdout);
         child.stderr.on('data', onStderr);
         child.on('error', onError);
@@ -156,8 +182,9 @@ class DiscoveredToolInvocation extends BaseToolInvocation<
       cleanupFunc?.();
     }
 
-    // if there is any error, non-zero exit code, signal, or stderr, return error details instead of stdout
-    if (error || code !== 0 || signal || stderr) {
+    // Fail on spawn error, non-zero exit code, or signal termination.
+    // Benign warnings on stderr with exit code 0 should not fail the tool.
+    if (error || code !== 0 || signal) {
       const llmContent = [
         `Stdout: ${stdout || '(empty)'}`,
         `Stderr: ${stderr || '(empty)'}`,

@@ -68,10 +68,6 @@ function ansiOutputToPlainText(ansiOutput: AnsiOutput): string {
 export function toToolCallContent(
   toolResult: ToolResult,
 ): acp.ToolCallContent | null {
-  if (toolResult.error?.message) {
-    throw new Error(toolResult.error.message);
-  }
-
   if (toolResult.returnDisplay) {
     if (typeof toolResult.returnDisplay === 'string') {
       return {
@@ -104,8 +100,19 @@ export function toToolCallContent(
           },
         };
       }
+      if (toolResult.error?.message) {
+        return {
+          type: 'content',
+          content: { type: 'text', text: toolResult.error.message },
+        };
+      }
       return null;
     }
+  } else if (toolResult.error?.message) {
+    return {
+      type: 'content',
+      content: { type: 'text', text: toolResult.error.message },
+    };
   } else {
     return null;
   }

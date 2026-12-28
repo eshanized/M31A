@@ -207,12 +207,11 @@ describe('executeToolWithHooks', () => {
       mockConfig,
     );
 
-    // Verify result reflects modified input
+    // Verify result reflects modified input without mutating original invocation params
     expect(result.llmContent).toBe(
       'key: modified\n\n[System] Tool input parameters (key) were modified by a hook before execution.',
     );
-    // Verify params object was modified in place
-    expect(invocation.params.key).toBe('modified');
+    expect(invocation.params.key).toBe('original');
 
     expect(mockHookSystem.fireBeforeToolEvent).toHaveBeenCalled();
     expect(mockTool.build).toHaveBeenCalledWith({ key: 'modified' });

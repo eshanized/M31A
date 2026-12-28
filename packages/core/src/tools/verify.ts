@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Config } from '../config/config.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
@@ -117,6 +118,10 @@ export class VerifyToolInvocation extends BaseToolInvocation<
   ToolResult
 > {
   private confirmedCommands = new Set<string>();
+  private plannedExecution: {
+    recipe: VerificationRecipe;
+    plans: PlannedCheck[];
+  } | null = null;
 
   constructor(
     private readonly config: Config,
@@ -176,6 +181,12 @@ export class VerifyToolInvocation extends BaseToolInvocation<
 
     const plans: PlannedCheck[] = [];
     const resolvedWorkspaceRoot = path.resolve(workspaceRoot);
+    let realWorkspaceRoot = resolvedWorkspaceRoot;
+    try {
+      realWorkspaceRoot = fs.realpathSync(resolvedWorkspaceRoot);
+    } catch {
+      // Keep lexical path if root does not exist yet
+    }
     for (const cat of categories) {
       const entry: VerificationRecipeCommand | undefined = selectRecipeCommand(
         recipe,
@@ -191,6 +202,30 @@ export class VerifyToolInvocation extends BaseToolInvocation<
         throw new Error(
           `Verification recipe cwd escapes workspace root: ${entry.cwd}`,
         );
+      }
+      // Also guard against symlinks inside the workspace pointing outside.
+      let probePath = cwd;
+      while (true) {
+        try {
+          const realProbe = fs.realpathSync(probePath);
+          const relReal = path.relative(realWorkspaceRoot, realProbe);
+          if (relReal.startsWith('..') || path.isAbsolute(relReal)) {
+            throw new Error(
+              `Verification recipe cwd escapes workspace root via symlink: ${entry.cwd}`,
+            );
+          }
+          break;
+        } catch (err) {
+          if (
+            err instanceof Error &&
+            err.message.includes('escapes workspace root')
+          ) {
+            throw err;
+          }
+          const parent = path.dirname(probePath);
+          if (parent === probePath) break;
+          probePath = parent;
+        }
       }
 
       if (cat === 'test' && targeted) {
@@ -275,7 +310,8 @@ export class VerifyToolInvocation extends BaseToolInvocation<
       return false;
     }
 
-    const { plans } = this.buildPlans();
+    const built = this.buildPlans();
+    const { plans } = built;
     if (plans.length === 0) {
       return false;
     }
@@ -296,15 +332,14 @@ export class VerifyToolInvocation extends BaseToolInvocation<
             `Verification command denied by ${SHELL_TOOL_NAME} policy: ${plan.command}`,
         );
       }
-      if (
-        forcedDecision !== PolicyDecision.ALLOW &&
-        check.decision === PolicyDecision.ASK_USER
-      ) {
+      if (check.decision === PolicyDecision.ASK_USER) {
         needsConfirm.push(plan);
-      } else if (forcedDecision === PolicyDecision.ALLOW) {
-        this.confirmedCommands.add(plan.command);
       }
     }
+
+    // Cache the exact validated plans so execute() does not re-read a mutated
+    // recipe.json (TOCTOU between confirmation and execution).
+    this.plannedExecution = built;
 
     if (needsConfirm.length === 0) {
       return false;
@@ -333,7 +368,8 @@ export class VerifyToolInvocation extends BaseToolInvocation<
 
   async execute(options: ExecuteOptions): Promise<ToolResult> {
     try {
-      const { recipe, plans } = this.buildPlans();
+      const { recipe, plans } = this.plannedExecution ?? this.buildPlans();
+      this.plannedExecution = null;
 
       if (this.params.discover_only) {
         const markdown = formatRecipeMarkdown(recipe);

@@ -1515,6 +1515,9 @@ export class M31aChat {
         }
         if (beforeModelResult.modifiedConfig) {
           Object.assign(config, beforeModelResult.modifiedConfig);
+          if ('tools' in beforeModelResult.modifiedConfig) {
+            toolsOverriddenByHook = true;
+          }
         }
         if (
           beforeModelResult.modifiedContents &&

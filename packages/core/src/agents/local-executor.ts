@@ -355,10 +355,9 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
           'name' in toolRef &&
           'build' in toolRef
         ) {
-          // Same centralized-clarification withholding for direct instances.
-          if (toolRef.name !== ASK_USER_TOOL_NAME) {
-            agentToolRegistry.registerTool(toolRef);
-          }
+          // Route direct tool instances through the same cloning, subagent
+          // bus isolation, depth gating, and withholding checks as named tools.
+          registerToolInstance(toolRef);
         }
         // Note: Raw `FunctionDeclaration` objects in the config don't need to be
         // registered; their schemas are passed directly to the model later.

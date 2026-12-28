@@ -76,7 +76,12 @@ export function normalizeToolParams<T extends object>(
         items.type === 'boolean';
       if (!primitiveItems) continue;
 
-      if (typeof value === 'string') {
+      if (
+        typeof value === 'string' ||
+        (typeof value === 'number' &&
+          (items.type === 'number' || items.type === 'integer')) ||
+        (typeof value === 'boolean' && items.type === 'boolean')
+      ) {
         normalized[key] = [value];
         changed = true;
       }

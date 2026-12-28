@@ -799,7 +799,10 @@ export class Scheduler {
       );
       let decision = policyDecision;
       if (hookDecision === 'ask' && decision === PolicyDecision.ALLOW) {
-        decision = PolicyDecision.ASK_USER;
+        decision =
+          (this.config.isInteractive?.() ?? true)
+            ? PolicyDecision.ASK_USER
+            : PolicyDecision.DENY;
       }
 
       if (isCommandParseCacheAware(toolCall.invocation)) {
@@ -915,6 +918,85 @@ export class Scheduler {
           const updatedCall = this.state.getToolCall(callId);
           if (updatedCall) {
             updatedCall.request.isUserConfirmed = true;
+          }
+        }
+      }
+
+      const latestCall = this.state.getToolCall(callId);
+      const argsModifiedByUser =
+        latestCall !== undefined &&
+        'invocation' in latestCall &&
+        (latestCall.request.args !== toolCall.request.args ||
+          latestCall.invocation !== toolCall.invocation);
+      if (argsModifiedByUser && latestCall && 'invocation' in latestCall) {
+        toolCall = {
+          ...toolCall,
+          request: latestCall.request,
+          invocation: latestCall.invocation,
+        };
+      }
+
+      // Re-verify policy & task authorization if user modified arguments during confirmation.
+      if (argsModifiedByUser && outcome !== ToolConfirmationOutcome.Cancel) {
+        const recheck = await checkPolicy(toolCall, this.config, this.subagent);
+        if (recheck.decision === PolicyDecision.DENY) {
+          const { errorMessage, errorType } = getPolicyDenialError(
+            this.config,
+            recheck.rule,
+          );
+          this.state.updateStatus(
+            callId,
+            CoreToolCallStatus.Error,
+            createErrorResponse(
+              toolCall.request,
+              new Error(errorMessage),
+              errorType,
+            ),
+          );
+          return;
+        }
+        const taskControllerAfterEdit =
+          this.context.m31aClient?.getTaskExecutionController?.() ??
+          this.config.getM31aClient?.()?.getTaskExecutionController?.();
+        const checkAuthAfterEdit =
+          taskControllerAfterEdit?.checkToolAuthorization?.bind(
+            taskControllerAfterEdit,
+          ) ??
+          taskControllerAfterEdit?.checkWriteAuthorization?.bind(
+            taskControllerAfterEdit,
+          );
+        if (checkAuthAfterEdit) {
+          const authAfterEdit = checkAuthAfterEdit(
+            toolCall.request.name,
+            toolCall.request.args,
+            {
+              promptId: toolCall.request.prompt_id,
+              approvalMode: this.config.getApprovalMode?.(),
+              plansDir: this.config.storage?.getPlansDir?.(),
+              projectRoot: this.config.getProjectRoot?.(),
+              toolKind: toolCall.tool.kind,
+              toolAnnotations: toolCall.tool.toolAnnotations,
+              isMcpTool: toolCall.tool instanceof DiscoveredMCPTool,
+              isDiscoveredTool: toolCall.tool.isDiscoveredTool,
+              trustedReadOnly:
+                toolCall.tool.toolAnnotations?.['trustedReadOnly'] === true,
+              externalOperationAuthorized: true,
+            },
+          );
+          if (!authAfterEdit.allowed) {
+            this.state.updateStatus(
+              callId,
+              CoreToolCallStatus.Error,
+              createErrorResponse(
+                toolCall.request,
+                new Error(
+                  authAfterEdit.reason ??
+                    'Modified tool arguments denied by task authorization.',
+                ),
+                ToolErrorType.POLICY_VIOLATION,
+              ),
+            );
+            return;
           }
         }
       }
@@ -1087,18 +1169,6 @@ export class Scheduler {
           additionalPermissions: import('../services/sandboxManager.js').SandboxPermissions;
         };
 
-        const confirmationDetails: SerializableConfirmationDetails = {
-          type: 'sandbox_expansion',
-          title: 'Sandbox Expansion Request',
-          command: String(
-            activeCall.request.args['command'] ?? parsedError.rootCommand,
-          ),
-          rootCommand: parsedError.rootCommand,
-          additionalPermissions: parsedError.additionalPermissions,
-        };
-
-        const correlationId = crypto.randomUUID();
-
         // Mutate the active call so resolveConfirmation generates the correct Sandbox Expansion details
         activeCall.request.args['additional_permissions'] =
           parsedError.additionalPermissions;
@@ -1113,11 +1183,6 @@ export class Scheduler {
           activeCall.invocation,
         );
 
-        this.state.updateStatus(callId, CoreToolCallStatus.AwaitingApproval, {
-          confirmationDetails,
-          correlationId,
-        });
-
         const validatingCall = {
           ...activeCall,
           status: CoreToolCallStatus.Validating,
@@ -1130,28 +1195,18 @@ export class Scheduler {
           getPreferredEditor: this.getPreferredEditor,
           schedulerId: this.schedulerId,
           onWaitingForConfirmation: this.onWaitingForConfirmation,
+          forcedDecision: 'ask_user',
         });
 
         if (confResult.outcome === ToolConfirmationOutcome.Cancel) {
-          type LegacyHack = ToolCallResponseInfo & {
-            llmContent?: string;
-            returnDisplay?: string;
-          };
-          const errorResponse = { ...result.response } as LegacyHack;
-          errorResponse.llmContent =
-            'User cancelled sandbox expansion. The command failed with a sandbox denial. Shell output:\n' +
-            String(errorResponse.returnDisplay);
-
+          this.state.setOutcome(callId, ToolConfirmationOutcome.Cancel);
           this.state.updateStatus(
             callId,
-            CoreToolCallStatus.Error,
-            errorResponse,
+            CoreToolCallStatus.Cancelled,
+            'User cancelled sandbox expansion.',
           );
           return false;
         }
-
-        activeCall.request.args['additional_permissions'] =
-          parsedError.additionalPermissions;
 
         // Reset the output stream visual so it replaces the error text
         this.state.updateStatus(callId, CoreToolCallStatus.Executing, {

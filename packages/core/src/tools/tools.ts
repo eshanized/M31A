@@ -207,6 +207,15 @@ export abstract class BaseToolInvocation<
     }
 
     if (decision === 'deny') {
+      if (abortSignal.aborted) {
+        const abortError = new Error(
+          `Tool execution for "${
+            this._toolDisplayName || this._toolName
+          }" was aborted.`,
+        );
+        abortError.name = 'AbortError';
+        throw abortError;
+      }
       throw new Error(
         `Tool execution for "${
           this._toolDisplayName || this._toolName
@@ -368,8 +377,9 @@ export abstract class BaseToolInvocation<
       try {
         void this.messageBus.publish(request);
       } catch {
+        // Fail closed if policy publication throws synchronously.
         cleanup();
-        resolve('allow');
+        resolve('deny');
       }
     });
   }

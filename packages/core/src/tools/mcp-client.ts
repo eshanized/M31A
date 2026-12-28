@@ -1403,6 +1403,14 @@ export async function connectAndDiscover(
         mcpServerName,
       );
       updateMCPServerStatus(mcpServerName, MCPServerStatus.DISCONNECTED);
+      if (mcpClient) {
+        void mcpClient.close().catch((closeErr) => {
+          debugLogger.debug(
+            `Error closing MCP client ${mcpServerName} after error:`,
+            closeErr,
+          );
+        });
+      }
     };
 
     // Attempt to discover both prompts and tools in parallel
@@ -1607,7 +1615,10 @@ class McpCallableTool implements CallableTool {
     };
   }
 
-  async callTool(functionCalls: FunctionCall[]): Promise<Part[]> {
+  async callTool(
+    functionCalls: FunctionCall[],
+    options?: { signal?: AbortSignal },
+  ): Promise<Part[]> {
     // We only expect one function call at a time for MCP tools in this context
     if (functionCalls.length !== 1) {
       throw new Error('McpCallableTool only supports single function call');
@@ -1632,7 +1643,10 @@ class McpCallableTool implements CallableTool {
           _meta: { progressToken },
         },
         undefined,
-        { timeout: this.timeout },
+        {
+          timeout: this.timeout,
+          ...(options?.signal ? { signal: options.signal } : {}),
+        },
       );
 
       return [

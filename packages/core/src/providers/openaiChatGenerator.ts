@@ -387,7 +387,10 @@ export function m31aSchemaToJsonSchema(
   if (!schema) return undefined;
   const out: Record<string, unknown> = {};
   const rawType = 'type' in schema ? schema.type : undefined;
-  const jsonType = normalizeSchemaType(rawType ?? Type.OBJECT);
+  const hasCombinator = Boolean(schema.anyOf);
+  const jsonType = normalizeSchemaType(
+    rawType ?? (hasCombinator ? undefined : Type.OBJECT),
+  );
   const isNullable = Boolean('nullable' in schema && schema.nullable);
 
   if (jsonType) {
@@ -395,11 +398,24 @@ export function m31aSchemaToJsonSchema(
       isNullable && jsonType !== 'null' ? [jsonType, 'null'] : jsonType;
   }
   if (schema.description) out['description'] = schema.description;
-  if (schema.enum) out['enum'] = schema.enum;
+  if (schema.title) out['title'] = schema.title;
+  if (schema.default !== undefined) out['default'] = schema.default;
+  if (schema.example !== undefined) out['example'] = schema.example;
+  if (schema.enum) {
+    out['enum'] =
+      isNullable && !schema.enum.some((v) => v === null)
+        ? [...schema.enum, null]
+        : schema.enum;
+  }
   if (schema.required) out['required'] = schema.required;
   if (schema.format) out['format'] = schema.format;
   if (schema.minimum !== undefined) out['minimum'] = schema.minimum;
   if (schema.maximum !== undefined) out['maximum'] = schema.maximum;
+  if (schema.minItems !== undefined) out['minItems'] = schema.minItems;
+  if (schema.maxItems !== undefined) out['maxItems'] = schema.maxItems;
+  if (schema.minLength !== undefined) out['minLength'] = schema.minLength;
+  if (schema.maxLength !== undefined) out['maxLength'] = schema.maxLength;
+  if (schema.pattern !== undefined) out['pattern'] = schema.pattern;
   if (schema.items) out['items'] = m31aSchemaToJsonSchema(schema.items) ?? {};
   if (schema.properties) {
     const props: Record<string, unknown> = {};
@@ -423,18 +439,35 @@ function sanitizeJsonSchema(
     if (key === 'type' && typeof value === 'string') {
       const normalized = normalizeSchemaType(value);
       out['type'] = normalized ?? value;
-    } else if (key === 'properties' && isPlainRecord(value)) {
-      const props: Record<string, unknown> = {};
+    } else if (key === 'type' && Array.isArray(value)) {
+      out['type'] = (value as unknown[]).map((item) =>
+        typeof item === 'string' ? (normalizeSchemaType(item) ?? item) : item,
+      );
+    } else if (
+      (key === 'properties' || key === '$defs' || key === 'definitions') &&
+      isPlainRecord(value)
+    ) {
+      const mapOut: Record<string, unknown> = {};
       for (const [propKey, propVal] of Object.entries(value)) {
-        props[propKey] = isPlainRecord(propVal)
+        mapOut[propKey] = isPlainRecord(propVal)
           ? sanitizeJsonSchema(propVal)
           : propVal;
       }
-      out['properties'] = props;
-    } else if (key === 'items' && isPlainRecord(value)) {
-      out['items'] = sanitizeJsonSchema(value);
+      out[key] = mapOut;
     } else if (
-      (key === 'anyOf' || key === 'oneOf' || key === 'allOf') &&
+      (key === 'items' ||
+        key === 'not' ||
+        key === 'if' ||
+        key === 'then' ||
+        key === 'else') &&
+      isPlainRecord(value)
+    ) {
+      out[key] = sanitizeJsonSchema(value);
+    } else if (
+      (key === 'anyOf' ||
+        key === 'oneOf' ||
+        key === 'allOf' ||
+        key === 'prefixItems') &&
       Array.isArray(value)
     ) {
       out[key] = (value as unknown[]).map((item) =>
@@ -786,6 +819,9 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
     compat: NimModelCompatibility,
   ): OpenAIMessage[] {
     const messages: OpenAIMessage[] = [];
+    let toolCallCounter = 0;
+    const pendingSyntheticIdsByName = new Map<string, string[]>();
+    const pendingSyntheticIds: string[] = [];
     const bridgeMistralTools = () => {
       if (
         compat.requireAssistantAfterTool &&
@@ -848,7 +884,15 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
         }
         if ('functionCall' in part && part.functionCall) {
           const fc: FunctionCall = part.functionCall;
-          const rawId = fc.id ?? `call_${++toolCallCounter}`;
+          const rawId = fc.id || `call_${++toolCallCounter}`;
+          if (!fc.id) {
+            pendingSyntheticIds.push(rawId);
+            if (fc.name) {
+              const queue = pendingSyntheticIdsByName.get(fc.name) ?? [];
+              queue.push(rawId);
+              pendingSyntheticIdsByName.set(fc.name, queue);
+            }
+          }
           toolCalls.push({
             id:
               compat.toolCallIdFormat !== 'default'
@@ -864,7 +908,15 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
         }
         if ('functionResponse' in part && part.functionResponse) {
           const fr = part.functionResponse;
-          const rawId = fr.id ?? fr.name ?? `call_${toolCallCounter}`;
+          const matchedSynthetic = fr.name
+            ? pendingSyntheticIdsByName.get(fr.name)?.shift()
+            : undefined;
+          const rawId =
+            fr.id ||
+            matchedSynthetic ||
+            pendingSyntheticIds.shift() ||
+            fr.name ||
+            `call_${toolCallCounter}`;
           toolResults.push({
             role: 'tool',
             tool_call_id:
@@ -1198,6 +1250,7 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
         number,
         { id: string; name: string; args: string }
       >();
+      const indexToSlot = new Map<number, number>();
       let latestToolIndex: number | undefined;
       let nextToolIndex = 0;
       let finishReason: string | null = null;
@@ -1294,21 +1347,34 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
               ? position
               : (latestToolIndex ?? position);
           const existingFallback = toolAcc.get(fallback);
-          const existingExplicit =
-            explicitIndex !== undefined
-              ? toolAcc.get(explicitIndex)
-              : undefined;
-          const resolvedExplicit =
-            explicitIndex !== undefined &&
-            !(tcId && existingExplicit?.id && existingExplicit.id !== tcId)
-              ? explicitIndex
-              : undefined;
-          const slot =
-            resolvedExplicit ??
-            matchedById ??
-            (tcId && existingFallback?.id && existingFallback.id !== tcId
-              ? nextToolIndex
-              : fallback);
+
+          let slot: number;
+          if (matchedById !== undefined) {
+            slot = matchedById;
+            if (explicitIndex !== undefined) {
+              indexToSlot.set(explicitIndex, slot);
+            }
+          } else if (explicitIndex !== undefined) {
+            const mapped = indexToSlot.get(explicitIndex);
+            const candidateSlot = mapped ?? explicitIndex;
+            const existingCandidate = toolAcc.get(candidateSlot);
+            if (
+              tcId &&
+              existingCandidate?.id &&
+              existingCandidate.id !== tcId
+            ) {
+              // Provider reused an explicit index for a distinct tool call ID.
+              slot = nextToolIndex;
+            } else {
+              slot = candidateSlot;
+            }
+            indexToSlot.set(explicitIndex, slot);
+          } else {
+            slot =
+              tcId && existingFallback?.id && existingFallback.id !== tcId
+                ? nextToolIndex
+                : fallback;
+          }
 
           const cur = toolAcc.get(slot) ?? { id: '', name: '', args: '' };
           if (tcId) {

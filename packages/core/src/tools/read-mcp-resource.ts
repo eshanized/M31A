@@ -73,9 +73,7 @@ class ReadMcpResourceToolInvocation extends BaseToolInvocation<
     return `Read MCP resource: ${this.params.uri}`;
   }
 
-  async execute({
-    abortSignal: _abortSignal,
-  }: ExecuteOptions): Promise<ToolResult> {
+  async execute({ abortSignal }: ExecuteOptions): Promise<ToolResult> {
     const mcpManager = this.context.config.getMcpClientManager();
     if (!mcpManager) {
       return {
@@ -127,7 +125,9 @@ class ReadMcpResourceToolInvocation extends BaseToolInvocation<
     }
 
     try {
-      const result = await client.readResource(resource.uri);
+      const result = await client.readResource(resource.uri, {
+        signal: abortSignal,
+      });
       // The result should contain contents.
       // Let's assume it returns a string or an object with contents.
       // According to MCP spec, it returns { contents: [...] }.

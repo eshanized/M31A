@@ -960,12 +960,7 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
               : op.after;
             updatedOps.push(formatterUsed ? { ...op, after: finalAfter } : op);
 
-            const codeLabel =
-              op.type === 'add'
-                ? 'A'
-                : op.sourcePath !== op.targetPath
-                  ? 'R'
-                  : 'M';
+            const codeLabel = op.type === 'add' ? 'A' : isMove ? 'R' : 'M';
             changedFiles.push(`${codeLabel} ${op.targetPath}`);
             summaryLines.push(`${codeLabel} ${op.targetPath}`);
 
@@ -1032,17 +1027,22 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
         const fuzzScores = updatedOps.flatMap((op) => op.fuzz ?? []);
         if (fuzzScores.some((score) => score > 0)) {
           const fuzzSummary = fuzzScores
-            .map((score) =>
-              score === 1
-                ? 'trailing-whitespace match'
-                : score === 100
-                  ? 'trimmed/normalized match'
-                  : score === 10000
-                    ? 'exact match (offset from EOF)'
-                    : score >= 1000
+            .map((score) => {
+              const eofOffset = score >= 10000;
+              const baseScore = eofOffset ? score - 10000 : score;
+              const baseLabel =
+                baseScore === 1
+                  ? 'trailing-whitespace match'
+                  : baseScore === 100
+                    ? 'trimmed/normalized match'
+                    : baseScore >= 1000
                       ? 'fuzzy match (≥0.66 similarity)'
-                      : 'exact match',
-            )
+                      : 'exact match';
+              if (!eofOffset) return baseLabel;
+              return baseLabel === 'exact match'
+                ? 'exact match (offset from EOF)'
+                : `${baseLabel} (offset from EOF)`;
+            })
             .filter((label) => label !== 'exact match');
           llmContent += `\n\nNote: some hunks matched with fuzz: ${fuzzSummary.join(', ')}.`;
         }

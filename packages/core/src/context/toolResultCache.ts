@@ -132,6 +132,16 @@ interface CacheEntry {
   lastReadIteration: number;
 }
 
+function sanitizeNonNegative(
+  value: number | undefined,
+  fallback: number,
+): number {
+  if (value === undefined || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.max(0, value);
+}
+
 const MISS_INSTRUCTION =
   'Cached tool result is unavailable. Read the file with read_file if it still exists, or refetch the tool result; no tool is retried automatically.';
 
@@ -139,6 +149,7 @@ export class ToolResultCache {
   private readonly sessionToken: string;
   private readonly sessionDir: string;
   private readonly entries = new Map<string, CacheEntry>();
+  private readonly expiredIds = new Set<string>();
   private readonly maxBytes: number;
   private readonly maxIdleIterations: number;
   private readonly defaultThreshold: number;
@@ -153,18 +164,21 @@ export class ToolResultCache {
     }
     this.sessionToken = encodeSessionIdForUri(options.sessionId);
     this.sessionDir = path.join(options.cacheDir, this.sessionToken);
-    this.maxBytes = Math.max(0, options.maxBytes ?? DEFAULT_MAX_CACHE_BYTES);
-    this.maxIdleIterations = Math.max(
-      0,
-      options.maxIdleIterations ?? DEFAULT_MAX_IDLE_ITERATIONS,
+    this.maxBytes = sanitizeNonNegative(
+      options.maxBytes,
+      DEFAULT_MAX_CACHE_BYTES,
     );
-    this.defaultThreshold = Math.max(
-      0,
-      options.admissionThresholdBytes ?? DEFAULT_ADMISSION_THRESHOLD_BYTES,
+    this.maxIdleIterations = sanitizeNonNegative(
+      options.maxIdleIterations,
+      DEFAULT_MAX_IDLE_ITERATIONS,
     );
-    this.defaultPreviewBytes = Math.max(
-      0,
-      options.previewBytes ?? DEFAULT_PREVIEW_BYTES,
+    this.defaultThreshold = sanitizeNonNegative(
+      options.admissionThresholdBytes,
+      DEFAULT_ADMISSION_THRESHOLD_BYTES,
+    );
+    this.defaultPreviewBytes = sanitizeNonNegative(
+      options.previewBytes,
+      DEFAULT_PREVIEW_BYTES,
     );
   }
 
@@ -195,13 +209,13 @@ export class ToolResultCache {
     options: StoreResultOptions = {},
   ): Promise<StoredToolResult> {
     const sizeBytes = Buffer.byteLength(text, 'utf8');
-    const threshold = Math.max(
-      0,
-      options.admissionThresholdBytes ?? this.defaultThreshold,
+    const threshold = sanitizeNonNegative(
+      options.admissionThresholdBytes,
+      this.defaultThreshold,
     );
-    const previewBytes = Math.max(
-      0,
-      options.previewBytes ?? this.defaultPreviewBytes,
+    const previewBytes = sanitizeNonNegative(
+      options.previewBytes,
+      this.defaultPreviewBytes,
     );
     const preview = buildResultPreview(text, previewBytes);
 
@@ -226,6 +240,7 @@ export class ToolResultCache {
     await fsPromises.mkdir(this.sessionDir, { recursive: true });
 
     const id = this.nextEntryId();
+    this.expiredIds.delete(id);
     const filePath = path.join(this.sessionDir, `${id}${CACHE_FILE_SUFFIX}`);
     await fsPromises.writeFile(filePath, text, 'utf8');
 
@@ -274,7 +289,7 @@ export class ToolResultCache {
       return {
         found: false,
         uri,
-        reason: 'evicted',
+        reason: this.expiredIds.has(parsed.id) ? 'expired' : 'evicted',
         refetchInstruction: MISS_INSTRUCTION,
       };
     }
@@ -394,6 +409,7 @@ export class ToolResultCache {
     let pruned = 0;
     for (const entry of [...this.entries.values()]) {
       if (this.iteration - entry.lastReadIteration > this.maxIdleIterations) {
+        this.expiredIds.add(entry.id);
         await this.dropEntry(entry);
         pruned += 1;
       }

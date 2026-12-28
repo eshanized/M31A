@@ -46,17 +46,23 @@ export class CompleteTaskTool<
   ): unknown {
     if (outputConfig) {
       const jsonSchema = zodToJsonSchema(outputConfig.schema);
-      const {
-        $schema: _$schema,
-        definitions: _definitions,
-        ...schema
-      } = jsonSchema;
+      const { $schema: _$schema, ...schema } = jsonSchema;
+      const topDefs =
+        'definitions' in schema &&
+        schema.definitions &&
+        typeof schema.definitions === 'object'
+          ? { definitions: schema.definitions }
+          : undefined;
+      if (topDefs) {
+        delete schema.definitions;
+      }
       return {
         type: 'object',
         properties: {
           [outputConfig.outputName]: schema,
         },
         required: [outputConfig.outputName],
+        ...(topDefs ?? {}),
       };
     }
     return {
