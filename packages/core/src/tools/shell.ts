@@ -1577,10 +1577,25 @@ export class ShellTool extends BaseDeclarativeTool<
     }
 
     if (params.dir_path) {
-      const resolvedPath = path.resolve(
+      let resolvedPath = path.resolve(
         this.context.config.getTargetDir(),
         params.dir_path,
       );
+      let probe = resolvedPath;
+      while (true) {
+        try {
+          const realProbe = fs.realpathSync(probe);
+          resolvedPath = path.join(
+            realProbe,
+            path.relative(probe, resolvedPath),
+          );
+          break;
+        } catch {
+          const parent = path.dirname(probe);
+          if (parent === probe) break;
+          probe = parent;
+        }
+      }
       return this.context.config.validatePathAccess(resolvedPath);
     }
     return null;

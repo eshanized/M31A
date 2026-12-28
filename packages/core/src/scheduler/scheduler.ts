@@ -1227,6 +1227,33 @@ export class Scheduler {
           return false;
         }
 
+        // Re-verify policy on the expanded invocation before retrying execution.
+        const expandedPolicy = await checkPolicy(
+          {
+            ...validatingCall,
+            request: activeCall.request,
+            invocation: activeCall.invocation,
+          },
+          this.config,
+          this.subagent,
+        );
+        if (expandedPolicy.decision === PolicyDecision.DENY) {
+          const { errorMessage, errorType } = getPolicyDenialError(
+            this.config,
+            expandedPolicy.rule,
+          );
+          this.state.updateStatus(
+            callId,
+            CoreToolCallStatus.Error,
+            createErrorResponse(
+              activeCall.request,
+              new Error(errorMessage),
+              errorType,
+            ),
+          );
+          return false;
+        }
+
         // Reset the output stream visual so it replaces the error text
         this.state.updateStatus(callId, CoreToolCallStatus.Executing, {
           liveOutput: undefined,

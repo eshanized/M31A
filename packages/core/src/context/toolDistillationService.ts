@@ -48,6 +48,7 @@ export class ToolOutputDistillationService {
     toolName: string,
     callId: string,
     content: PartListUnion,
+    abortSignal?: AbortSignal,
   ): Promise<DistilledToolOutput> {
     // Explicitly bypass escape hatches that natively handle large outputs
     if (this.isExemptFromDistillation(toolName)) {
@@ -69,6 +70,7 @@ export class ToolOutputDistillationService {
         content,
         originalContentLength,
         thresholdChars,
+        abortSignal,
       );
     }
 
@@ -121,6 +123,7 @@ export class ToolOutputDistillationService {
     content: PartListUnion,
     originalContentLength: number,
     threshold: number,
+    abortSignal?: AbortSignal,
   ): Promise<DistilledToolOutput> {
     const stringifiedContent = this.stringifyContent(content);
 
@@ -147,6 +150,7 @@ export class ToolOutputDistillationService {
         toolName,
         stringifiedContent,
         Math.floor(MAX_DISTILLATION_SIZE),
+        abortSignal,
       );
 
       if (summary) {
@@ -298,10 +302,17 @@ export class ToolOutputDistillationService {
     toolName: string,
     stringifiedContent: string,
     maxPreviewLen: number,
+    abortSignal?: AbortSignal,
   ): Promise<string | undefined> {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000); // 15s timeout
+      const onCallerAbort = () => controller.abort();
+      if (abortSignal?.aborted) {
+        onCallerAbort();
+      } else {
+        abortSignal?.addEventListener('abort', onCallerAbort, { once: true });
+      }
       try {
         const promptText = `The following output from the tool '${toolName}' is large and has been truncated. Extract the most critical factual information from this output so the main agent doesn't lose context.
 
@@ -325,6 +336,7 @@ ${stringifiedContent.slice(0, maxPreviewLen)}...`;
         return summaryResponse.candidates?.[0]?.content?.parts?.[0]?.text;
       } finally {
         clearTimeout(timeoutId);
+        abortSignal?.removeEventListener('abort', onCallerAbort);
       }
     } catch (e) {
       // Fail gracefully, summarization is a progressive enhancement

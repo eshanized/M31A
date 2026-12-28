@@ -1,6 +1,7 @@
 import AjvPkg, { type AnySchema, type Ajv } from 'ajv';
 // Ajv2020 is the documented way to use draft-2020-12: https://ajv.js.org/json-schema.html#draft-2020-12
 
+import Ajv2019Pkg from 'ajv/dist/2019.js';
 import Ajv2020Pkg from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { debugLogger } from './debugLogger.js';
@@ -8,6 +9,8 @@ import { debugLogger } from './debugLogger.js';
 // Ajv's ESM/CJS interop: use 'any' for compatibility as recommended by Ajv docs
 // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-type-assertion, @typescript-eslint/no-unsafe-assignment
 const AjvClass = (AjvPkg as any).default || AjvPkg;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-type-assertion, @typescript-eslint/no-unsafe-assignment
+const Ajv2019Class = (Ajv2019Pkg as any).default || Ajv2019Pkg;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-type-assertion, @typescript-eslint/no-unsafe-assignment
 const Ajv2020Class = (Ajv2020Pkg as any).default || Ajv2020Pkg;
 
@@ -26,6 +29,10 @@ const ajvOptions = {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
 const ajvDefault: Ajv = new AjvClass(ajvOptions);
 
+// Draft-2019-09 validator
+// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+const ajv2019: Ajv = new Ajv2019Class(ajvOptions);
+
 // Draft-2020-12 validator for MCP servers using rmcp
 // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
 const ajv2020: Ajv = new Ajv2020Class(ajvOptions);
@@ -34,9 +41,12 @@ const addFormatsFunc = addFormats.default || addFormats;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-type-assertion
 addFormatsFunc(ajvDefault as any);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-type-assertion
+addFormatsFunc(ajv2019 as any);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-type-assertion
 addFormatsFunc(ajv2020 as any);
 
-// Canonical draft-2020-12 meta-schema URI (used by rmcp MCP servers)
+// Canonical draft meta-schema URIs
+const DRAFT_2019_09_SCHEMA = 'https://json-schema.org/draft/2019-09/schema';
 const DRAFT_2020_12_SCHEMA = 'https://json-schema.org/draft/2020-12/schema';
 
 /**
@@ -47,10 +57,20 @@ function getValidator(schema: AnySchema): Ajv {
     typeof schema === 'object' &&
     schema !== null &&
     '$schema' in schema &&
-    (schema.$schema === DRAFT_2020_12_SCHEMA ||
-      schema.$schema === `${DRAFT_2020_12_SCHEMA}#`)
+    typeof schema.$schema === 'string'
   ) {
-    return ajv2020;
+    if (
+      schema.$schema === DRAFT_2020_12_SCHEMA ||
+      schema.$schema === `${DRAFT_2020_12_SCHEMA}#`
+    ) {
+      return ajv2020;
+    }
+    if (
+      schema.$schema === DRAFT_2019_09_SCHEMA ||
+      schema.$schema === `${DRAFT_2019_09_SCHEMA}#`
+    ) {
+      return ajv2019;
+    }
   }
   return ajvDefault;
 }

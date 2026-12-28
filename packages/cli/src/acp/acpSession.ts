@@ -969,8 +969,25 @@ export class Session {
           case ToolConfirmationOutcome.ProceedAlwaysAndSave:
           case ToolConfirmationOutcome.ProceedAlwaysServer:
           case ToolConfirmationOutcome.ProceedAlwaysTool:
-          case ToolConfirmationOutcome.ModifyWithEditor:
             break;
+          case ToolConfirmationOutcome.ModifyWithEditor: {
+            const modifyError = new Error(
+              `Modifying arguments with an external editor is not supported in ACP for "${fc.name}".`,
+            );
+            await this.sendUpdate({
+              sessionUpdate: 'tool_call_update',
+              toolCallId: callId,
+              status: 'failed',
+              content: [
+                {
+                  type: 'content',
+                  content: { type: 'text', text: modifyError.message },
+                },
+              ],
+              kind: toAcpToolKind(tool.kind),
+            });
+            return errorResponse(modifyError);
+          }
           default: {
             const resultOutcome: never = outcome;
             throw new Error(`Unexpected: ${resultOutcome}`);

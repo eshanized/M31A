@@ -69,6 +69,10 @@ export async function executeToolWithHooks(
   config?: Config,
   originalRequestName?: string,
   skipBeforeHook?: boolean,
+  reauthorize?: (
+    invocation: AnyToolInvocation,
+    nextParams: Record<string, unknown>,
+  ) => Promise<ToolResult | null>,
 ): Promise<ToolResult> {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
   const toolInput = (invocation.params || {}) as Record<string, unknown>;
@@ -153,6 +157,12 @@ export async function executeToolWithHooks(
               message: String(error),
             },
           };
+        }
+        if (reauthorize) {
+          const authError = await reauthorize(invocation, nextParams);
+          if (authError) {
+            return authError;
+          }
         }
       }
     }

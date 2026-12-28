@@ -199,6 +199,7 @@ export class McpClient implements McpProgressReporter {
         this.workspaceContext,
         this.cliConfig,
       );
+      this.transport = this.client.transport;
 
       this.registerNotificationHandlers();
 
@@ -1458,9 +1459,18 @@ export async function connectAndDiscover(
       ),
     ]);
 
-    // If we have neither prompts nor tools, it's a failed discovery
+    // Accept resource-only MCP servers as well as prompt/tool servers.
     if (prompts.length === 0 && tools.length === 0) {
-      throw new Error('No prompts or tools found on the server.');
+      let resourceCount = 0;
+      try {
+        const res = await mcpClient.listResources();
+        resourceCount = res.resources?.length ?? 0;
+      } catch {
+        // Server may not implement resources/list
+      }
+      if (resourceCount === 0) {
+        throw new Error('No prompts, tools, or resources found on the server.');
+      }
     }
 
     // If we found anything, the server is connected

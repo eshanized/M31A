@@ -8,6 +8,8 @@ import type {
 import { isSlashCommand } from './ui/utils/commandUtils.js';
 import type { LoadedSettings } from './config/settings.js';
 import {
+  displayContentToString,
+  toolResultDisplayToDisplayContent,
   convertSessionToClientHistory,
   M31aEventType,
   FatalInputError,
@@ -580,16 +582,23 @@ export async function runNonInteractive(
             const requestInfo = completedToolCall.request;
 
             if (streamFormatter) {
+              const outputText =
+                typeof toolResponse.resultDisplay === 'string'
+                  ? toolResponse.resultDisplay
+                  : toolResponse.resultDisplay !== undefined
+                    ? displayContentToString(
+                        toolResultDisplayToDisplayContent(
+                          toolResponse.resultDisplay,
+                        ),
+                      )
+                    : undefined;
               streamFormatter.emitEvent({
                 type: JsonStreamEventType.TOOL_RESULT,
                 timestamp: new Date().toISOString(),
                 tool_id: requestInfo.callId,
                 status:
                   completedToolCall.status === 'error' ? 'error' : 'success',
-                output:
-                  typeof toolResponse.resultDisplay === 'string'
-                    ? toolResponse.resultDisplay
-                    : undefined,
+                output: outputText,
                 error: toolResponse.error
                   ? {
                       type: toolResponse.errorType || 'TOOL_EXECUTION_ERROR',
@@ -600,14 +609,22 @@ export async function runNonInteractive(
             }
 
             if (toolResponse.error) {
+              const errDisplay =
+                typeof toolResponse.resultDisplay === 'string'
+                  ? toolResponse.resultDisplay
+                  : toolResponse.resultDisplay !== undefined
+                    ? displayContentToString(
+                        toolResultDisplayToDisplayContent(
+                          toolResponse.resultDisplay,
+                        ),
+                      )
+                    : undefined;
               handleToolError(
                 requestInfo.name,
                 toolResponse.error,
                 config,
                 toolResponse.errorType || 'TOOL_EXECUTION_ERROR',
-                typeof toolResponse.resultDisplay === 'string'
-                  ? toolResponse.resultDisplay
-                  : undefined,
+                errDisplay,
               );
             }
 

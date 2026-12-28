@@ -886,7 +886,16 @@ export class PolicyEngine {
     // These strings don't have active metadata objects associated with them during policy generation,
     // so we must extract the server name from the qualified `mcp_{server}_{tool}` format.
     if (!serverName && toolCall.name) {
-      const parsed = parseMcpToolName(toolCall.name);
+      const knownServers = new Set<string>();
+      for (const r of this.rules) {
+        if (r.mcpName && r.mcpName !== '*') {
+          knownServers.add(r.mcpName);
+        }
+      }
+      const parsed = parseMcpToolName(
+        toolCall.name,
+        knownServers.size > 0 ? knownServers : undefined,
+      );
       if (parsed.serverName) {
         serverName = parsed.serverName;
       }

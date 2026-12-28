@@ -327,7 +327,16 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
           return;
         }
 
-        const parsed = parseMcpToolName(toolName);
+        const knownServers = new Set<string>();
+        for (const t of parentToolRegistry.getAllTools()) {
+          if (t instanceof DiscoveredMCPTool) {
+            knownServers.add(t.serverName);
+          }
+        }
+        const parsed = parseMcpToolName(
+          toolName,
+          knownServers.size > 0 ? knownServers : undefined,
+        );
         if (parsed.serverName && parsed.toolName === '*') {
           for (const tool of parentToolRegistry.getToolsByServer(
             parsed.serverName,
@@ -1432,8 +1441,13 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     );
     let completionCallClaimed = false;
 
+    const seenBatchCallIds = new Set<string>();
     for (const [index, functionCall] of functionCalls.entries()) {
-      const callId = functionCall.id ?? `${promptId}-${index}`;
+      let callId = functionCall.id ?? `${promptId}-${index}`;
+      if (seenBatchCallIds.has(callId)) {
+        callId = `${callId}__dup_${index}`;
+      }
+      seenBatchCallIds.add(callId);
       const { args, error: parseError } = this.parseToolArguments(functionCall);
 
       if (parseError) {
@@ -1688,8 +1702,13 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
 
     // Ensure at least one response per function call to satisfy the M31A API protocol.
     const toolResponseParts: Part[] = [];
+    const seenRespCallIds = new Set<string>();
     for (const [index, functionCall] of functionCalls.entries()) {
-      const callId = functionCall.id ?? `${promptId}-${index}`;
+      let callId = functionCall.id ?? `${promptId}-${index}`;
+      if (seenRespCallIds.has(callId)) {
+        callId = `${callId}__dup_${index}`;
+      }
+      seenRespCallIds.add(callId);
       const parts = syncResults.get(callId);
 
       if (parts && parts.length > 0) {
