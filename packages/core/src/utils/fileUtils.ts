@@ -297,7 +297,9 @@ export async function isEmpty(filePath: string): Promise<boolean> {
     const fd = await fsPromises.open(filePath, 'r');
     try {
       const decoder = new StreamingEncodingDecoder();
-      const buffer = Buffer.alloc(Math.min(IS_EMPTY_SCAN_CHUNK_BYTES, stats.size));
+      const buffer = Buffer.alloc(
+        Math.min(IS_EMPTY_SCAN_CHUNK_BYTES, stats.size),
+      );
       while (true) {
         const { bytesRead } = await fd.read(buffer);
         if (bytesRead === 0) return decoder.end().trim().length === 0;

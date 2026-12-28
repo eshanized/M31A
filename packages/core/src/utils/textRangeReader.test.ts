@@ -179,10 +179,9 @@ describe('textRangeReader', () => {
     expect(kept.lines).toEqual(['hello']);
     expect(kept.linesWereTruncatedInLength).toBe(false);
 
-    const truncated = sliceTextContent(
-      `${' '.repeat(25)}${'x'.repeat(30)}`,
-      { maxLineLength: 20 },
-    );
+    const truncated = sliceTextContent(`${' '.repeat(25)}${'x'.repeat(30)}`, {
+      maxLineLength: 20,
+    });
     expect(truncated.lines).toEqual([`${'x'.repeat(20)}... [truncated]`]);
     expect(truncated.linesWereTruncatedInLength).toBe(true);
 
