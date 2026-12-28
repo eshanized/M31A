@@ -241,9 +241,20 @@ export async function formatGrepResults(
       let lineContent = match.line.trimEnd();
       const graphemes = Array.from(lineContent);
       if (graphemes.length > MAX_LINE_LENGTH_TEXT_FILE) {
-        lineContent =
-          graphemes.slice(0, MAX_LINE_LENGTH_TEXT_FILE).join('') +
-          '... [truncated]';
+        // Don't let a whitespace-only retained head crowd out the match:
+        // if the first non-whitespace grapheme is at/after the limit, start
+        // the retained slice there (mirrors textRangeReader truncation).
+        const firstNonWhitespace = graphemes.findIndex((g) => /\S/.test(g));
+        const start =
+          firstNonWhitespace >= MAX_LINE_LENGTH_TEXT_FILE
+            ? firstNonWhitespace
+            : 0;
+        lineContent = graphemes
+          .slice(start, start + MAX_LINE_LENGTH_TEXT_FILE)
+          .join('');
+        if (start + MAX_LINE_LENGTH_TEXT_FILE < graphemes.length) {
+          lineContent += '... [truncated]';
+        }
       }
       llmContent += `L${match.lineNumber}${separator} ${lineContent}\n`;
     });

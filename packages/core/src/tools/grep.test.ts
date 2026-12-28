@@ -641,6 +641,20 @@ describe('GrepTool', () => {
       expect(result.llmContent).toContain('... [truncated]');
       expect(result.llmContent).not.toContain(longString);
     });
+
+    it('should keep matches after a whitespace prefix longer than the line limit', async () => {
+      await fs.writeFile(
+        path.join(tempRootDir, 'wsline.txt'),
+        `${' '.repeat(2100)}TargetMatch`,
+      );
+
+      const params: GrepToolParams = { pattern: 'TargetMatch' };
+      const invocation = grepTool.build(params);
+      const result = await invocation.execute({ abortSignal });
+
+      expect(result.llmContent).toContain('TargetMatch');
+      expect(result.llmContent).not.toContain('... [truncated]');
+    });
   });
 
   describe('getDescription', () => {

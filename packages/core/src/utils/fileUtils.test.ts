@@ -1737,6 +1737,25 @@ describe('fileUtils', () => {
       expect(result.isTruncated).toBe(true);
     });
 
+    it('should not let a long whitespace prefix crowd out line content', async () => {
+      // Regression: a first line of >2000 spaces followed by content (the
+      // plan-approval display path) used to be truncated to whitespace
+      // only, hiding the actual content.
+      actualNodeFs.writeFileSync(
+        testTextFilePath,
+        `${' '.repeat(2100)}plan text`,
+      );
+
+      const result = await processSingleFileContent(
+        testTextFilePath,
+        tempRootDir,
+        new StandardFileSystemService(),
+      );
+
+      expect(result.llmContent).toBe('plan text');
+      expect(result.isTruncated).toBe(false);
+    });
+
     it('should truncate when line count exceeds the default limit', async () => {
       const lines = Array.from({ length: 2500 }, (_, i) => `Line ${i + 1}`);
       actualNodeFs.writeFileSync(testTextFilePath, lines.join('\n'));
