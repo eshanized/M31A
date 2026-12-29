@@ -38,10 +38,9 @@ updates:
       prefix: 'chore(ci)'
     labels:
       - 'dependencies'
+    # Dependabot does not support semver-*-days for github-actions.
     cooldown:
-      semver-major-days: 14
-      semver-minor-days: 7
-      semver-patch-days: 3
+      default-days: 7
     groups:
       actions-dependencies:
         patterns:
