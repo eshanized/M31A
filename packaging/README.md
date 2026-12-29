@@ -115,7 +115,7 @@ Inspected directly against the released Node 22 SEA binary (`readelf -d`,
     `Recommends: git, libsecret-1-0`; `Suggests: docker.io | podman`.
   - `.rpm`: `Requires: glibc >= 2.28, libstdc++`; `Recommends: git, libsecret`;
     `Suggests: docker | podman`.
-  - Arch: `depends=('glibc' 'gcc-libs')`;
+  - Arch: `depends=('glibc' 'libgcc' 'libstdc++')`;
     `optdepends=('git', 'libsecret', 'docker', 'podman')`.
   - **No package declares Node.js as a runtime dependency.**
 

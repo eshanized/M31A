@@ -6,7 +6,7 @@ pkgdesc="Open-source terminal AI coding agent powered by NVIDIA NIM"
 arch=('x86_64')
 url="https://m31a.tonmoyinfrastructure.org/"
 license=('MIT')
-depends=('glibc' 'gcc-libs')
+depends=('glibc' 'libgcc' 'libstdc++')
 optdepends=(
   'git: git worktree and repository status integration'
   'libsecret: system keyring credential storage'

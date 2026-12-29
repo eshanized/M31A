@@ -222,7 +222,7 @@ describe('packaging metadata and templates', () => {
       PAYLOAD_SHA256: 'abc',
       LICENSE_SHA256: 'def',
     });
-    expect(pkgRendered).toContain("depends=('glibc' 'gcc-libs')");
+    expect(pkgRendered).toContain("depends=('glibc' 'libgcc' 'libstdc++')");
     expect(pkgRendered).toContain('/usr/bin/m31a');
 
     const macTmpl = readFileSync(
