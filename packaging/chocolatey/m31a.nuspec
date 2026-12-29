@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Chocolatey package template for M31A.
-     Tokens __VERSION__ and __RELEASE_NOTES_URL__ are replaced at release
-     time by scripts/packaging/build-chocolatey-package.ps1. -->
+     Tokens __VERSION__, __RELEASE_NOTES_URL__, and __ICON_URL__ are replaced
+     at release time by scripts/packaging/build-chocolatey-package.ps1.
+     The description must stay at or below 4000 characters (Chocolatey
+     moderation rule CPMR0026) with valid Markdown headings (CPMR0030). -->
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>m31a</id>
@@ -11,6 +13,7 @@
     <title>M31A</title>
     <authors>eshanized</authors>
     <projectUrl>https://github.com/eshanized/M31A</projectUrl>
+    <iconUrl>__ICON_URL__</iconUrl>
     <copyright>Copyright © eshanized and the M31A contributors</copyright>
     <licenseUrl>https://github.com/eshanized/M31A/blob/master/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
@@ -19,8 +22,46 @@
     <bugTrackerUrl>https://github.com/eshanized/M31A/issues</bugTrackerUrl>
     <releaseNotes>__RELEASE_NOTES_URL__</releaseNotes>
     <tags>m31a ai coding-agent cli terminal</tags>
-    <summary>A terminal-based coding agent for understanding repositories, making changes, and checking the work.</summary>
-    <description>M31A is an open-source coding agent that runs in your terminal and works in the repository you point it at. Explore codebases, plan and implement changes, and run commands in a sandbox with your approval. This package installs the standalone Windows binary (no Node.js required at runtime) and puts `m31a` on your PATH.</description>
+    <summary>Terminal-based coding agent for understanding repositories, planning and making changes, and verifying the work. Standalone Windows build; no Node.js required.</summary>
+    <description>M31A is an open-source coding agent that runs in your terminal and works in the repository you open it in. Unlike autocomplete-only tools, M31A can explore a codebase, plan a change, edit files, run commands, and check the result, while you stay in control of what it may do without asking.
+
+## What M31A can do
+
+- **Understand a repository.** Search files, inspect Git changes, query installed language servers, and trace static dependencies with M31A Impact (`/impact`): direct and transitive dependents, callers, affected tests, and dependency paths.
+- **Make changes with control.** Propose and apply file edits, run shell commands, and track work with plans and tasks. Workspace trust, approval modes (`default`, `auto_edit`, `plan`, `yolo`), policy rules, and optional sandboxing govern what runs without your confirmation.
+- **Resume work across sessions.** Durable sessions and checkpoints support resume, rewind, and recovery of interrupted turns. Supported OpenCode sessions can be continued in M31A.
+- **Delegate and extend.** Focused subagents, MCP servers, Agent Skills, lifecycle hooks, and an ACP server endpoint for editor clients fit M31A into your toolchain. Headless runs (`m31a --prompt ...`) support `text`, `json`, and `stream-json` output for scripts and CI.
+- **Work remotely (optional).** Pair a private Telegram chat with the local gateway (bring your own Telegram bot and Telegram Serverless or self-hosted relay backend) to send tasks and answer approval requests away from your desk; the repository and provider key stay on your machine.
+
+Experimental features (agent teams, browser automation, voice dictation) are off by default, require explicit configuration, and are not required for normal use of this package.
+
+## Model providers and credentials
+
+This package installs the M31A binary only; it does not include a model subscription. You need an API key for a supported provider: NVIDIA NIM by default (set `NVIDIA_API_KEY`), or Groq, OpenRouter, TokenRouter, OrcaRouter, RapidRouter, Cloudflare Workers AI, or a custom OpenAI-compatible endpoint. Configure credentials with environment variables or in-app with `/auth` and `/model`. Tool-calling support varies by provider and model.
+
+## About this Chocolatey package
+
+This package delivers the official standalone Windows x64 build of M31A. Node.js is bundled in the executable, so no separate Node.js installation is required. Installation downloads the official release ZIP from GitHub Releases, verifies its SHA-256 checksum, extracts `m31a.exe` and its companion resources (`worker/`, `builtin/`, `bundled/`, `docs/`, `vendor/`, `fonts/`), and puts `m31a` on your PATH through Chocolatey's shim. It does not install provider accounts, credentials, or language servers.
+
+## Installation and first run
+
+```powershell
+choco install m31a -y
+m31a
+m31a --help
+```
+
+Start `m31a` in the directory you want it to work in and answer the workspace-trust prompt before giving it a task.
+
+## Links
+
+- Website: https://m31a.tonmoyinfrastructure.org/
+- Documentation: https://eshanized.is-a.dev/M31A/
+- GitHub: https://github.com/eshanized/M31A
+- Releases: https://github.com/eshanized/M31A/releases
+- Issues: https://github.com/eshanized/M31A/issues
+
+M31A is released under the MIT License.</description>
   </metadata>
   <files>
     <file src="tools\**" target="tools" />

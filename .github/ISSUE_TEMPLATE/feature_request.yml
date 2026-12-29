@@ -1,7 +1,8 @@
 name: 'Feature Request'
 description: 'Suggest an idea for this project'
+title: '[Feature] '
 labels:
-  - 'status/need-triage'
+  - 'enhancement'
 type: 'Feature'
 body:
   - type: 'markdown'
@@ -10,26 +11,61 @@ body:
         > [!IMPORTANT]
         > Thanks for taking the time to suggest an enhancement!
         >
-        > Please search **[existing issues](https://github.com/eshanized/M31A/issues)** to see if a similar feature has already been requested.
+        > Please search **[existing issues](https://github.com/eshanized/M31A/issues)** to see
+        > if a similar feature has already been requested, and check the
+        > **[documentation](https://eshanized.is-a.dev/M31A/)** in case it already exists.
+
+  - type: 'dropdown'
+    id: 'area'
+    attributes:
+      label: 'Area'
+      description: 'Which part of M31A should this enhancement touch?'
+      options:
+        - 'TUI / interactive CLI'
+        - 'Tools & shell execution'
+        - 'Providers & models'
+        - 'Sessions, checkpoints & resume'
+        - 'Impact / code intelligence'
+        - 'MCP, Skills, ACP & subagents'
+        - 'Config, auth & settings'
+        - 'Sandboxing & approvals'
+        - 'Packaging / installers'
+        - 'Documentation'
+        - 'Other'
+    validations:
+      required: true
+
+  - type: 'textarea'
+    id: 'problem'
+    attributes:
+      label: 'Problem / use case'
+      description: 'What problem are you trying to solve, or what workflow is painful today? Describe the situation, not just the solution.'
+    validations:
+      required: true
 
   - type: 'textarea'
     id: 'feature'
     attributes:
-      label: 'What would you like to be added?'
-      description: 'A clear and concise description of the enhancement.'
+      label: 'Proposed solution'
+      description: 'What would you like to be added? A clear, concise description of the enhancement, with examples if possible.'
     validations:
       required: true
 
   - type: 'textarea'
-    id: 'rationale'
+    id: 'alternatives'
     attributes:
-      label: 'Why is this needed?'
-      description: 'A clear and concise description of why this enhancement is needed.'
-    validations:
-      required: true
+      label: 'Alternatives considered'
+      description: 'Have you tried a workaround, an existing command/setting, or another tool for this? What worked or fell short?'
 
   - type: 'textarea'
     id: 'additional-context'
     attributes:
       label: 'Additional context'
-      description: 'Add any other context or screenshots about the feature request here.'
+      description: 'Add any other context, mockups, screenshots, or links about the feature request here.'
+
+  - type: 'checkboxes'
+    attributes:
+      label: 'Pre-submission checks'
+      options:
+        - label: 'I searched existing issues and documentation; this has not already been requested or implemented.'
+        - label: 'I would be willing to help implement or test this enhancement.'

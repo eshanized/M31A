@@ -70,19 +70,24 @@ describe('dependency transparency helpers', () => {
   });
 
   it('resolves deepest node_modules package dir and handles esbuild namespaces', () => {
+    // resolvePackageDirFromInput returns host-normalized filesystem paths
+    // (path.normalize/path.resolve), so expectations must be built with
+    // join() against a host base dir — hardcoding '/repo/...' POSIX
+    // expectations fails on Windows (backslashes, drive-letter joins).
+    const baseDir = REPO_ROOT;
     expect(
       resolvePackageDirFromInput(
-        'wasm-embedded:/repo/node_modules/web-tree-sitter/web-tree-sitter.wasm',
-        '/repo',
+        `wasm-embedded:${join(baseDir, 'node_modules', 'web-tree-sitter', 'web-tree-sitter.wasm')}`,
+        baseDir,
       ),
-    ).toBe('/repo/node_modules/web-tree-sitter');
+    ).toBe(join(baseDir, 'node_modules', 'web-tree-sitter'));
     expect(
       resolvePackageDirFromInput(
         'node_modules/a/node_modules/@scope/b/lib/index.js',
-        '/repo',
+        baseDir,
       ),
-    ).toBe('/repo/node_modules/a/node_modules/@scope/b');
-    expect(resolvePackageDirFromInput('empty:./lighthouse.js', '/repo')).toBe(
+    ).toBe(join(baseDir, 'node_modules', 'a', 'node_modules', '@scope', 'b'));
+    expect(resolvePackageDirFromInput('empty:./lighthouse.js', baseDir)).toBe(
       null,
     );
   });
