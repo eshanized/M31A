@@ -559,41 +559,76 @@ jobs:
           PREV_BASE_VERSION: '${{ steps.prev_msi.outputs.prev_base }}'
         run: |
           $baseVer = node -e "import('./scripts/packaging/metadata.mjs').then((m) => console.log(m.formatTargetVersions(process.env.RELEASE_VERSION).base))"
-          $msiPath = "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.msi"
-          $zipPath = "staged-archive\m31a-${env:RELEASE_TAG}-win32-x64.zip"
+          $msiPath = (Resolve-Path "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.msi").Path
+          $zipPath = (Resolve-Path "staged-archive\m31a-${env:RELEASE_TAG}-win32-x64.zip").Path
           $logDir = Join-Path $env:RUNNER_TEMP 'm31a-msi-logs'
           New-Item -ItemType Directory -Force -Path $logDir | Out-Null
           $outLog = Join-Path $logDir 'msi-test-stdout.log'
           $errLog = Join-Path $logDir 'msi-test-stderr.log'
+          $doneFile = Join-Path $logDir 'msi-test.done'
+          $runnerScript = Join-Path $logDir 'run-msi-test.ps1'
           $scriptAbs = (Resolve-Path 'scripts/packaging/test-windows-msi.ps1').Path
-          $pwshArgs = @(
-            '-NoProfile',
-            '-File', "`"$scriptAbs`"",
-            '-MsiPath', "`"$msiPath`"",
-            '-ExpectedVersion', "`"$baseVer`"",
-            '-PreviousMsiPath', "`"${env:PREV_MSI_PATH}`"",
-            '-PreviousExpectedVersion', "`"${env:PREV_BASE_VERSION}`"",
-            '-PortableZipPath', "`"$zipPath`"",
-            '-LogDir', "`"$logDir`""
-          ) -join ' '
-          $proc = Start-Process -FilePath 'pwsh' -ArgumentList $pwshArgs -NoNewWindow -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
-          $finished = $proc.WaitForExit(360000)
-          if (-not $finished) {
-            Write-Warning "test-windows-msi.ps1 exceeded 360s; terminating PID $($proc.Id)."
-            try { $proc.Kill($true) } catch { try { $proc.Kill() } catch {} }
-            try { Stop-Process -Name 'msiexec' -Force -ErrorAction SilentlyContinue } catch {}
-          } else {
-            $proc.WaitForExit()
+
+          @"
+          `$ErrorActionPreference = 'Continue'
+          `$code = 0
+          try {
+            & '$scriptAbs' -MsiPath '$msiPath' -ExpectedVersion '$baseVer' -PreviousMsiPath '$($env:PREV_MSI_PATH)' -PreviousExpectedVersion '$($env:PREV_BASE_VERSION)' -PortableZipPath '$zipPath' -LogDir '$logDir' *>&1 | Out-File -FilePath '$outLog' -Encoding utf8 -Append
+            if (`$LASTEXITCODE) { `$code = `$LASTEXITCODE }
+          } catch {
+            `$_ | Out-String | Out-File -FilePath '$errLog' -Encoding utf8 -Append
+            `$code = 1
+          } finally {
+            Set-Content -Path '$doneFile' -Value `$code -Encoding ascii
           }
-          $exitCode = $proc.ExitCode
-          $proc.Dispose()
-          if (Test-Path $outLog) { Get-Content -LiteralPath $outLog | Write-Host }
+          "@ | Set-Content -Path $runnerScript -Encoding utf8
+
+          # Launch completely detached (no inherited runner stdio pipes) and
+          # poll files directly so a stalled msiexec/msiserver never blocks
+          # actions/runner step termination.
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = 'pwsh.exe'
+          $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$runnerScript`""
+          $psi.UseShellExecute = $true
+          $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+          $launcher = [System.Diagnostics.Process]::Start($psi)
+          Write-Host "Launched detached MSI test runner PID=$($launcher.Id), logDir=$logDir"
+
+          $deadline = (Get-Date).AddSeconds(240)
+          $printedLines = 0
+          while (-not (Test-Path $doneFile) -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+            if (Test-Path $outLog) {
+              $lines = @(Get-Content -LiteralPath $outLog -ErrorAction SilentlyContinue)
+              if ($lines.Count -gt $printedLines) {
+                for ($i = $printedLines; $i -lt $lines.Count; $i++) { Write-Host $lines[$i] }
+                $printedLines = $lines.Count
+              }
+            }
+          }
+
+          if (Test-Path $outLog) {
+            $lines = @(Get-Content -LiteralPath $outLog -ErrorAction SilentlyContinue)
+            if ($lines.Count -gt $printedLines) {
+              for ($i = $printedLines; $i -lt $lines.Count; $i++) { Write-Host $lines[$i] }
+            }
+          }
           if (Test-Path $errLog) {
             $errText = Get-Content -LiteralPath $errLog -Raw -ErrorAction SilentlyContinue
             if ($errText) { Write-Host "=== STDERR ==="; Write-Host $errText }
           }
-          if (-not $finished) { throw 'Windows MSI integration test timed out after 360s.' }
-          if ($exitCode -ne 0) { throw "Windows MSI integration test failed with exit code $exitCode." }
+
+          if (-not (Test-Path $doneFile)) {
+            Write-Host "=== TIMEOUT DIAGNOSTICS (240s) ==="
+            Get-Process -Name pwsh, msiexec, m31a -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, StartTime, CPU | Format-Table | Out-String | Write-Host
+            Get-ChildItem -LiteralPath $logDir -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime | Format-Table | Out-String | Write-Host
+            throw 'Windows MSI integration test did not finish within 240s.'
+          }
+
+          $exitCode = [int](Get-Content -LiteralPath $doneFile -Raw).Trim()
+          if ($exitCode -ne 0) {
+            throw "Windows MSI integration test failed with exit code $exitCode."
+          }
 
       - name: 'Upload Windows MSI diagnostic logs'
         if: "${{ always() && !contains(needs.prepare.outputs.tag, '-') }}"
