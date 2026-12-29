@@ -57,7 +57,7 @@
     "chokidar": "5.0.0",
     "diff": "8.0.4",
     "execa": "9.6.1",
-    "fast-levenshtein": "2.0.6",
+    "fast-levenshtein": "3.0.0",
     "fdir": "6.5.0",
     "fzf": "0.5.2",
     "glob": "14.0.9",
