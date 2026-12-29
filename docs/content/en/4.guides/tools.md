@@ -46,6 +46,7 @@ The built-in `lsp` tool gives the agent direct access to semantic code intellige
 | Tool name | Purpose |
 | --- | --- |
 | `run_shell_command` | Execute a shell command. |
+| `verify` | Discover and run project verification checks (`test`, `build`, `typecheck`, `lint`, `check`, `all`) with provenance, targeted test selection, and redacted failure parsing; validated through `run_shell_command` policy (also exposed as `/check`). |
 | `list_background_processes` | Enumerate running background shells. |
 | `read_background_output` | Read output from a background shell. |
 | `kill_background_process` | Terminate a running background shell belonging to the current session. |

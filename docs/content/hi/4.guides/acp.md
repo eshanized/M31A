@@ -11,7 +11,7 @@ description: एक संरचित JSON-RPC stdio ब्रिज पर IDE
 m31a --acp
 ```
 
-`--experimental-acp` एक डिप्रिकेटेड एलायस है और डिप्रिकेशन नोटिस प्रिंट करता है; नई इंटीग्रेशन के लिए `--acp` उपयोग करें। प्रमाणीकरण के लिए अभी भी `NVIDIA_API_KEY` की आवश्यकता है।
+`--experimental-acp` एक डिप्रिकेटेड एलायस है और डिप्रिकेशन नोटिस प्रिंट करता है; नई इंटीग्रेशन के लिए `--acp` उपयोग करें। ACP `initialize` हैंडशेक सभी बिल्ट-इन प्रोवाइडर्स (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) तथा कॉन्फ़िगर किए गए कस्टम प्रोवाइडर्स के प्रमाणीकरण तरीकों की घोषणा करता है।
 
 ## ट्रांसपोर्ट और प्रोटोकॉल
 
@@ -23,7 +23,7 @@ ACP कार्यान्वयन `packages/cli/src/acp/` में रह�
 | `acpRpcDispatcher.ts` | `M31aAgent`, इनकमिंग JSON-RPC मेथड्स के लिए एंट्री पॉइंट। |
 | `acpSessionManager.ts` | सेशन निर्माण, लोडिंग, और कॉन्फिगरेशन। |
 | `acpSession.ts` | प्रॉम्प्ट एक्जीक्यूशन, `@path` रिज़ॉल्यूशन, टूल एक्जीक्यूशन, स्ट्रीमिंग अपडेट्स। |
-| `acpCommandHandler.ts` | स्लैश कमांड इंटरसेप्शन (`about`, `help`, `init`, `memory`, `restore`)। |
+| `acpCommandHandler.ts` | स्लैश कमांड इंटरसेप्शन (`about`, `check`, `help`, `init`, `memory`, `restore`)। |
 | `acpFileSystemService.ts` | वर्कस्पेस-प्रतिबंधित फाइलसिस्टम एक्सेस। |
 | `acpUtils.ts` | शेयर्ड टाइप मैपर्स और Zod स्कीमाज़। |
 | `acpErrors.ts` | ACP-कम्प्लायंट एरर मैपिंग। |
@@ -33,7 +33,8 @@ ACP कार्यान्वयन `packages/cli/src/acp/` में रह�
 - आइसोलेटेड स्टेट के साथ कई समवर्ती सेशन।
 - एजेंट काम करते समय क्लाइंट को स्ट्रीमिंग अपडेट्स।
 - फाइलसिस्टम रीड्स और राइट्स के लिए वर्कस्पेस-बाउंडरी एनफोर्समेंट।
-- ACP प्रॉम्प्ट्स के माध्यम से भेजे गए स्लैश कमांड्स: `/about`, `/help`, `/init`, `/memory` और `/restore`।
+- क्षमता-आधारित फ़ाइल डिस्कवरी: पिन किया गया `@agentclientprotocol/sdk` केवल `fs.readTextFile` और `fs.writeTextFile` देता है। जब क्लाइंट `fs.readTextFile` और `terminal` दोनों घोषित करता है, तो अनुमति-गेटेड क्लाइंट टर्मिनल पर रीड-ओनली `glob` सक्षम होता है (`node` आवश्यक; गहराई `64`, एंट्री `10,000`, आउटपुट `8 MiB`, टाइमआउट `30s`)। `terminal` अनुपलब्ध होने पर `glob` रोका जाता है और सीधे कॉल करने पर `UNSUPPORTED_BACKEND_CAPABILITY` (`ENOTSUP`) लौटाता है। ACP-प्रबंधित पथों के लिए `list_directory` रोका जाता है।
+- ACP प्रॉम्प्ट्स के माध्यम से भेजे गए स्लैश कमांड्स: `/about`, `/check`, `/help`, `/init`, `/memory` और `/restore`।
 - सेशन रिज्यूम और लोड।
 
 ## क्लाइंट चेकलिस्ट

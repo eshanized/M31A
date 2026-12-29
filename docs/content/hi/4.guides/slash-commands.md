@@ -15,6 +15,7 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/bug` | कॉन्फिगर्ड बग कमांड का उपयोग करके बग रिपोर्ट फाइल करें। |
 | `/bug-memory` | मेमोरी या कॉन्टेक्स्ट के साथ समस्या रिपोर्ट करें। |
 | `/chat` | ब्राउज़ करें, सेव करें, रिज्यूम करें, डिलीट करें, शेयर करें, और चेकपॉइंट्स इंस्पेक्ट करें। |
+| `/check` | प्रोजेक्ट वेरिफिकेशन चेक खोजें या चलाएँ (`test`, `typecheck`, `lint`, `build`, `check`, `all`, `recipe`, `--targeted` और `--json` के साथ)। |
 | `/clear` | एक नया सेशन शुरू करें (एलायस: `/new`)। |
 | `/commands` | उपलब्ध कमांड्स को लिस्ट और रीलोड करें। |
 | `/compress` | बातचीत का इतिहास कॉम्पैक्ट करें (एलायस: `/summarize`, `/compact`)। |
@@ -54,6 +55,7 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/thinking` | रीजनिंग एफर्ट सेट करें। |
 | `/tools` | टूल्स लिस्ट करें और टूल विवरण दिखाएं। |
 | `/tasks` | बैकग्राउंड टास्क मैनेज करें (एलायस: `/bg`, `/background`)। |
+| `/teams` | लाइव एजेंट-टीम निष्पादन ग्राफ़ खोलें (एलायस: `/team`)। |
 | `/vim` | Vim इनपुट मोड टॉगल करें। |
 | `/voice` | वॉइस मोड मैनेज करें (एक्सपेरिमेंटल)। |
 
@@ -69,6 +71,7 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | --- | --- |
 | `/agents` | `list`, `enable`, `disable`, `config`, `reload` |
 | `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints`, `tag <session-id-or-number> <tag>` |
+| `/check` | `[test\|typecheck\|lint\|build\|check\|all\|recipe] [--targeted] [--json]` |
 | `/commands` | `list`, `reload` |
 | `/directory` | `add`, `show` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |

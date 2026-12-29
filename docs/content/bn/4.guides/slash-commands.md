@@ -18,6 +18,7 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/bug` | কনফিগার্ড বাগ কমান্ড ব্যবহার করে বাগ রিপোর্ট ফাইল করুন। |
 | `/bug-memory` | মেমরি বা কনটেক্স্টের সাথে সমস্যা রিপোর্ট করুন। |
 | `/chat` | ব্রাউজ করুন, সেভ করুন, রিজিউম করুন, ডিলিট করুন, শেয়ার করুন, এবং চেকপয়েন্ট ইনস্পেক্ট করুন। |
+| `/check` | প্রজেক্ট ভেরিফিকেশন চেক খুঁজুন বা চালান (`test`, `typecheck`, `lint`, `build`, `check`, `all`, `recipe`, `--targeted` ও `--json` সহ)। |
 | `/clear` | একটি নতুন সেশন শুরু করুন (এলিয়াস: `/new`)। |
 | `/commands` | উপলব্ধ কমান্ড লিস্ট ও রিলোড করুন। |
 | `/compress` | কথোপকথনের ইতিহাস কম্প্যাক্ট করুন (এলিয়াস: `/summarize`, `/compact`)। |
@@ -57,6 +58,7 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/thinking` | রিজনিং এফর্ট সেট করুন। |
 | `/tools` | টুলস লিস্ট করুন এবং টুল ডেসক্রিপশন দেখান। |
 | `/tasks` | ব্যাকগ্রাউন্ড টাস্ক ম্যানেজ করুন (এলিয়াস: `/bg`, `/background`)। |
+| `/teams` | লাইভ এজেন্ট-টিম এক্সিকিউশন গ্রাফ খুলুন (এলিয়াস: `/team`)। |
 | `/vim` | Vim ইনপুট মোড টগল করুন। |
 | `/voice` | ভয়েস মোড ম্যানেজ করুন (এক্সপেরিমেন্টাল)। |
 
@@ -72,6 +74,7 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | --- | --- |
 | `/agents` | `list`, `enable`, `disable`, `config`, `reload` |
 | `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints`, `tag <session-id-or-number> <tag>` |
+| `/check` | `[test\|typecheck\|lint\|build\|check\|all\|recipe] [--targeted] [--json]` |
 | `/commands` | `list`, `reload` |
 | `/directory` | `add`, `show` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |

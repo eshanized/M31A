@@ -8,6 +8,94 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [v2.7.1] - 2026-12-29
+
+### Added
+
+- **Verification engine, `verify` tool, and `/check` command (`@m31a/core`,
+  `@m31a/cli`):** Added project verification recipe discovery
+  (`discoverVerificationRecipe`), redacted failure output parsing, Impact/native
+  targeted test selection, policy-safe `verify` tool execution validated through
+  `run_shell_command` policy, `mutationEpoch` / scope / per-category
+  verification tracking in `TaskExecutionController`, and `/check` across
+  interactive, headless, and ACP command paths (`#336`, `#353`).
+- **Live execution graph TUI for agent teams (`@m31a/cli`, `@m31a/core`):**
+  Added `/teams` (alias `/team`) opening `TeamExecutionDialog` with live
+  `TeamEvent` streaming, task filtering and collapsing, event timeline toggle,
+  read-only worktree Git status/diff drill-down (`g`, guarded inside
+  `.m31a/worktrees`), mailbox message sending (`m`), and run cancellation (`x`)
+  routed through `agent_team` (`#239`, `#357`).
+
+### Changed
+
+- **Backend-aware file discovery & capability gating (`@m31a/core`, `@m31a/cli`,
+  `docs/`):** Gated `glob`, `list_directory`, and `grep_search` on effective
+  filesystem backend capabilities across workspace roots, added sandbox-native
+  read-only `__glob` virtual command support for Linux (`bwrap`) and macOS
+  (Seatbelt), added permission-gated ACP terminal `glob` execution, withheld
+  unsupported discovery tools from declarations and prompts with
+  `UNSUPPORTED_BACKEND_CAPABILITY` (`ENOTSUP`) instead of falling back to the
+  host filesystem, and updated sandboxing, ACP, and tools documentation (`#354`,
+  `#359`, `#365`).
+- **Cross-platform installer & docs sync (`README.md`, `docs/`,
+  `.github/workflows/release.yml`):** Documented official cross-platform
+  installers (`install.sh`, `install.ps1`, `install.cmd`) and `SHA256SUMS.txt`
+  verification in release workflows and installation guides, updated docs for
+  `verify`, `/check`, `/teams`, and capability-aware discovery across EN/BN/HI,
+  and synced localized docs.
+
+### Fixed
+
+- **Full-file `isEmpty` scan and whitespace-prefixed line truncation
+  (`@m31a/core`):** Scanned `isEmpty` in 64 KiB chunks (matching
+  `STREAM_CHUNK_SIZE`) to detect content after long leading whitespace (~12x
+  fewer syscalls on large whitespace files), and retained line content after
+  whitespace prefixes exceeding `MAX_LINE_LENGTH_TEXT_FILE` consistently across
+  `streamTextRangeFromBytes`, `sliceTextContent`, and grep formatting while only
+  marking `[truncated]` when retained content is actually cut (`#376`).
+- **Tool-call pipeline, protocol, scheduler, MCP, and ACP defects (`@m31a/core`,
+  `@m31a/cli`):** Resolved remaining issue `#372` defects across
+  `wait_for_previous`, protocol generators (`openaiChatGenerator`,
+  `protocolGenerators`), scheduler execution/state management, tool result
+  caching and distillation, MCP/ACP transports and resource handling, Draft
+  2019-09 JSON Schema handling, and CLI streaming (`#374`).
+- **Tool execution, scheduler, provider, and sandbox invariants (`@m31a/core`,
+  `@m31a/cli`):** Finalized non-terminal active calls on abort, kept hook `ask`
+  from overriding `DENY`, cleared waiting state in `finally`, keyed
+  `ToolConfirmationMessage` by `callId`, preserved hook-overridden tools on
+  model change, mapped assembled calls by `callId`, guarded explicit tool index
+  collisions, preserved malformed JSON args as `_raw`, hashed invalid Mistral
+  tool call IDs deterministically, validated CodeMode `glob` cwd/entries and
+  captured `Object.assign`/`Object.create`, rejected escaping `verify` recipe
+  `cwd`, sanitized `memoryTool` filenames, preserved trailing newlines and BOM
+  on reload, passed `-e` before grep patterns, accepted Draft 2020-12 `$schema`,
+  and hardened `McpComplianceTransport`/disconnect cleanup.
+- **Sandbox network access & login-shell `PATH` discovery (`@m31a/core`,
+  `@m31a/cli`):** Synthesized `sandboxConfig` when `security.toolSandboxing` is
+  enabled without a loaded sandbox config so `tools.sandboxNetworkAccess` and
+  `tools.sandboxAllowedPaths` are preserved, applied
+  `tools.sandboxNetworkAccess: false` cleanly via boolean AND (`#275`), included
+  `config.getSandbox()?.networkAccess` in `ShellTool` proactive network checks,
+  and passed `discoverLoginShellPath: true` consistently across `verify`,
+  `shellProcessor`, and `useExecutionLifecycle` (`#369`).
+- **CodeMode host-realm isolation (`@m31a/core`):** Prevented
+  `Promise.prototype.then` host-realm escape in CodeMode (`#208`, `#367`).
+- **Canonical Core Agent Contract injection (`@m31a/core`):** Always injected
+  the canonical Core Agent Contract for shared-core agents (`#348`, `#366`).
+- **`apply_patch` duplicate and conflicting path rejection (`@m31a/core`):**
+  Rejected duplicate and conflicting target paths within `apply_patch` (`#211`,
+  `#358`).
+- **`TodoTray` latest-update selection & layout visibility (`@m31a/cli`,
+  `@m31a/core`):** Scanned tool groups newest-first with a `TodoList` guard so
+  cleared/updated lists win over stale entries, and kept `TodoTray` visible
+  across full, compact, inline-buffer, no-sidebar, `showSessionStatus=false`,
+  and screen-reader layouts (`#373`).
+- **`TeamExecutionDialog` selection clamping (`@m31a/cli`):** Clamped
+  `selectedIndex` when `visibleTasks.length` shrinks after collapsing/expanding
+  completed tasks (`#364`, `#370`).
+- **Test stability (`@m31a/cli`):** Waited for rendered edit state transitions
+  in `BaseSettingsDialog` tests.
+
 ## [v2.7.0] - 2026-12-26
 
 ### Added

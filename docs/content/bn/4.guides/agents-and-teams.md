@@ -76,6 +76,22 @@ Durable team পরীক্ষামূলক ও default-এ বন্ধ। `
 
 রিমোট Agent-to-Agent (A2A) ডেফিনিশনগুলো রিমোট `AgentCard` সিকিউরিটি স্কিম অনুযায়ী OAuth 2.0, OpenID Connect (`.well-known/openid-configuration` ডিসকভারি এবং PKCE কলব্যাক প্রমাণীকরণসহ `OpenIdConnectAuthProvider`-এর মাধ্যমে `openIdConnect`), HTTP auth এবং `header`, `query` বা `cookie` অবস্থানে API কী সমর্থন করে।
 
+## লাইভ এক্সিকিউশন গ্রাফ (`/teams`)
+
+`/teams [team-name]` (এলিয়াস `/team`, ডিফল্ট `default`) চালালে
+`TeamExecutionDialog` খোলে যেখানে টিমের স্টেট ও লাইভ `TeamEvent` আপডেট দেখা যায়।
+
+| কী | কাজ |
+| --- | --- |
+| `↑`/`k`, `↓`/`j` | দৃশ্যমান টাস্কগুলোর মধ্যে নেভিগেট করুন। |
+| `f` | টাস্ক ফিল্টার বদলান (`all`, `active`, `blocked`, `completed`)। |
+| `c` | সম্পন্ন টাস্কগুলো ভাঁজ বা প্রসারিত করুন। |
+| `t` | ক্রমবদ্ধ ইভেন্ট টাইমলাইন টগল করুন। |
+| `g` | রিড-ওনলি ওয়ার্কট্রি `git status` ও `diff --stat` দেখুন (`.m31a/worktrees`-এর মধ্যে সীমাবদ্ধ)। |
+| `m` | `agent_team`-এর মাধ্যমে মেইলবক্স মেসেজ পাঠান। |
+| `x` | নির্বাচিত টাস্কের কিউড বা চলমান রান বাতিল করুন। |
+| `Esc` / `Ctrl+C` | ডায়ালগ বন্ধ করুন। |
+
 ## Concurrency ও recovery
 
 Default team concurrency দুইটি active run। একই teammate-এর run ধারাবাহিকভাবে চলে; আলাদা teammate parallel চলতে পারে। Team state mutation ও settled run-এর পর সংরক্ষিত হয় এবং explicit save/load সমর্থন করে। Restart-এর পর interrupted run recover করে queue করা যায়; এতে task সম্পন্ন হয়েছে এমন বোঝায় না।

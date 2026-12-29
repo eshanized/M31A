@@ -32,6 +32,7 @@ description: সঠিক বিল্ট-ইন টুল নাম, তাদ�
 | নাম | উদ্দেশ্য | প্ল্যান মোড |
 | --- | --- | --- |
 | `run_shell_command` | একটি শেল কমান্ড এক্সিকিউট করুন। | না |
+| `verify` | প্রোভেন্যান্স, টার্গেটেড টেস্ট সিলেকশন ও রিড্যাক্টেড ফেইলিওর পার্সিংসহ প্রজেক্ট ভেরিফিকেশন চেক খুঁজুন ও চালান (`run_shell_command` পলিসি প্রযোজ্য)। | না |
 | `execute` | স্যান্ডবক্সড V8 VM-এ রিড-ওনলি JavaScript ইন্সপেকশন স্ক্রিপ্ট চালান। | না |
 | `list_background_processes` | চলমান ব্যাকগ্রাউন্ড শেল লিস্ট করুন। | না |
 | `read_background_output` | ব্যাকগ্রাউন্ড শেল থেকে আউটপুট পড়ুন। | না |
@@ -92,6 +93,7 @@ MCP সার্ভার দ্বারা অবদানকৃত টুল�
 | `grep_search` | `pattern`, `include_pattern`, `exclude_pattern`, `names_only`, `max_matches_per_file`, `total_max_matches`, `fixed_strings`, `context`, `after`, `before`, `no_ignore` |
 | `read_file` | `file_path`, `start_line`, `end_line` |
 | `run_shell_command` | `command`, `is_background`, `additional_permissions` |
+| `verify` | `category`, `targeted`, `files`, `command_override`, `discover_only` |
 | `replace` | `file_path`, `instruction`, `old_string`, `new_string`, `allow_multiple` |
 | `apply_patch` | `patch_text` |
 | `execute` | `code` |

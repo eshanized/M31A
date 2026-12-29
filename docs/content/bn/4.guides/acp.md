@@ -11,7 +11,7 @@ description: একটি স্ট্রাকচার্ড JSON-RPC stdio �
 m31a --acp
 ```
 
-`--experimental-acp` একটি ডিপ্রিকেটেড এলিয়াস এবং ডিপ্রিকেশন নোটিস প্রিন্ট করে; নতুন ইন্টিগ্রেশনের জন্য `--acp` ব্যবহার করুন। প্রমাণীকরণের জন্য এখনও `NVIDIA_API_KEY` প্রয়োজন।
+`--experimental-acp` একটি ডিপ্রিকেটেড এলিয়াস এবং ডিপ্রিকেশন নোটিস প্রিন্ট করে; নতুন ইন্টিগ্রেশনের জন্য `--acp` ব্যবহার করুন। ACP `initialize` হ্যান্ডশেক সব বিল্ট-ইন প্রোভাইডার (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) এবং কনফিগার করা কাস্টম প্রোভাইডারের প্রমাণীকরণ পদ্ধতি বিজ্ঞাপিত করে।
 
 ## ট্রান্সপোর্ট এবং প্রোটোকল
 
@@ -23,7 +23,7 @@ ACP বাস্তবায়ন `packages/cli/src/acp/`-এ থাকে:
 | `acpRpcDispatcher.ts` | `M31aAgent`, ইনকামিং JSON-RPC মেথডের জন্য এন্ট্রি পয়েন্ট। |
 | `acpSessionManager.ts` | সেশন ক্রিয়েশন, লোডিং, এবং কনফিগারেশন। |
 | `acpSession.ts` | প্রম্পট এক্সিকিউশন, `@path` রেজোলিউশন, টুল এক্সিকিউশন, স্ট্রিমিং আপডেট। |
-| `acpCommandHandler.ts` | স্ল্যাশ কমান্ড ইন্টারসেপশন (`about`, `help`, `init`, `memory`, `restore`)। |
+| `acpCommandHandler.ts` | স্ল্যাশ কমান্ড ইন্টারসেপশন (`about`, `check`, `help`, `init`, `memory`, `restore`)। |
 | `acpFileSystemService.ts` | ওয়ার্কস্পেস-বাউন্ডরি এনফোর্সড ফাইলসিস্টেম অ্যাক্সেস। |
 | `acpUtils.ts` | শেয়ারড টাইপ ম্যাপার এবং Zod স্কিমা। |
 | `acpErrors.ts` | ACP-কম্প্লায়েন্ট এরর ম্যাপিং। |
@@ -33,7 +33,8 @@ ACP বাস্তবায়ন `packages/cli/src/acp/`-এ থাকে:
 - আইসোলেটেড স্টেটসহ একাধিক সমকালীন সেশন।
 - এজেন্ট কাজ করাকালীন ক্লায়েন্টে স্ট্রিমিং আপডেট।
 - ফাইলসিস্টেম রিড ও রাইটের জন্য ওয়ার্কস্পেস-বাউন্ডরি এনফোর্সমেন্ট।
-- ACP প্রম্পটের মাধ্যমে পাঠানো স্ল্যাশ কমান্ড: `/about`, `/help`, `/init`, `/memory` এবং `/restore`।
+- ক্যাপাবিলিটি-অ্যাওয়ার ফাইল ডিসকভারি: পিন করা `@agentclientprotocol/sdk` কেবল `fs.readTextFile` ও `fs.writeTextFile` দেয়। ক্লায়েন্ট উভয় `fs.readTextFile` ও `terminal` দিলে অনুমতি-গেটেড ক্লায়েন্ট টার্মিনালে রিড-ওনলি `glob` চালু হয় (`node` আবশ্যক; গভীরতা `64`, এন্ট্রি `10,000`, আউটপুট `8 MiB`, টাইমআউট `30s`)। `terminal` না থাকলে `glob` বাদ দেওয়া হয় এবং সরাসরি কলে `UNSUPPORTED_BACKEND_CAPABILITY` (`ENOTSUP`) রিটার্ন করে। ACP-পরিচালিত পাথের জন্য `list_directory` বাদ থাকে।
+- ACP প্রম্পটের মাধ্যমে পাঠানো স্ল্যাশ কমান্ড: `/about`, `/check`, `/help`, `/init`, `/memory` এবং `/restore`।
 - সেশন রিজিউম এবং লোড।
 
 ## ক্লায়েন্ট চেকলিস্ট

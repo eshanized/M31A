@@ -82,6 +82,23 @@ When a task becomes active via `task_add` or `task_claim`, M31A Impact checks bo
 
 Remote Agent-to-Agent (A2A) definitions support OAuth 2.0, OpenID Connect (`openIdConnect` via `OpenIdConnectAuthProvider` with `.well-known/openid-configuration` discovery and PKCE callback authentication), HTTP auth, and API keys placed in `header`, `query`, or `cookie` locations according to the remote `AgentCard` security scheme.
 
+## Live execution graph (`/teams`)
+
+Run `/teams [team-name]` (alias `/team`, defaults to `default`) to open the
+interactive `TeamExecutionDialog` showing durable team state and live
+`TeamEvent` updates.
+
+| Key | Action |
+| --- | --- |
+| `↑`/`k`, `↓`/`j` | Move between visible tasks. |
+| `f` | Cycle task filter (`all`, `active`, `blocked`, `completed`). |
+| `c` | Collapse or expand completed tasks. |
+| `t` | Toggle the ordered event timeline. |
+| `g` | Toggle read-only worktree `git status` and `diff --stat` drill-down (confined to `.m31a/worktrees`). |
+| `m` | Compose and send a mailbox message through `agent_team`. |
+| `x` | Cancel a queued or running run for the selected task through `agent_team`. |
+| `Esc` / `Ctrl+C` | Close the dialog. |
+
 ## Concurrency and recovery
 
 The default team concurrency limit is two active runs. Runs for the same teammate are serialized, while different teammates may run concurrently. Team state is persisted across mutations and settled runs and supports explicit save/load. Interrupted runs can be recovered and queued after restart; recovery does not mean that the task has completed.

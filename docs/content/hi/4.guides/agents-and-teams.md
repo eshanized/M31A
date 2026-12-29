@@ -76,6 +76,22 @@ Durable teams experimental हैं और default रूप से बंद �
 
 रिमोट Agent-to-Agent (A2A) परिभाषाएं रिमोट `AgentCard` सुरक्षा योजना के अनुसार OAuth 2.0, OpenID Connect (`.well-known/openid-configuration` डिस्कवरी और PKCE कॉलबैक प्रमाणीकरण के साथ `OpenIdConnectAuthProvider` के माध्यम से `openIdConnect`), HTTP auth और `header`, `query`, या `cookie` स्थानों में API कीज़ का समर्थन करती हैं।
 
+## लाइव निष्पादन ग्राफ़ (`/teams`)
+
+`/teams [team-name]` (एलायस `/team`, डिफ़ॉल्ट `default`) चलाकर
+`TeamExecutionDialog` खोलें, जहाँ टीम स्टेट और लाइव `TeamEvent` अपडेट दिखते हैं।
+
+| कुंजी | कार्य |
+| --- | --- |
+| `↑`/`k`, `↓`/`j` | दृश्यमान टास्कों के बीच जाएँ। |
+| `f` | टास्क फ़िल्टर बदलें (`all`, `active`, `blocked`, `completed`)। |
+| `c` | पूरे हो चुके टास्क संक्षिप्त या विस्तारित करें। |
+| `t` | क्रमबद्ध इवेंट टाइमलाइन टॉगल करें। |
+| `g` | रीड-ओनली वर्कट्री `git status` और `diff --stat` देखें (`.m31a/worktrees` तक सीमित)। |
+| `m` | `agent_team` के माध्यम से मेलबॉक्स संदेश भेजें। |
+| `x` | चयनित टास्क के क्यूड या चल रहे रन को रद्द करें। |
+| `Esc` / `Ctrl+C` | डायलॉग बंद करें। |
+
 ## Concurrency और recovery
 
 Default team concurrency दो active runs है। एक teammate के runs क्रम से चलते हैं; अलग teammates parallel चल सकते हैं। Team state mutations और settled runs के बाद सुरक्षित रहती है और explicit save/load सपोर्ट करती है। Restart के बाद interrupted runs recover करके queue किए जा सकते हैं; इसका अर्थ task पूरा होना नहीं है।

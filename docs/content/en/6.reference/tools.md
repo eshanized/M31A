@@ -35,6 +35,7 @@ Tool names below come from
 | Name | Purpose | Plan Mode |
 | --- | --- | --- |
 | `run_shell_command` | Execute a shell command. | No |
+| `verify` | Discover and run project verification checks with provenance, targeted test selection, and redacted failure parsing (`run_shell_command` policy applies). | No |
 | `execute` | Run a read-only JavaScript inspection script inside a sandboxed V8 VM. | No |
 | `list_background_processes` | List running background shells. | No |
 | `read_background_output` | Read output from a background shell. | No |
@@ -99,6 +100,7 @@ descriptions are in `definitions/model-family-sets/default.ts`.
 | `grep_search` | `pattern`, `include_pattern`, `exclude_pattern`, `names_only`, `max_matches_per_file`, `total_max_matches`, `fixed_strings`, `context`, `after`, `before`, `no_ignore` |
 | `read_file` | `file_path`, `start_line`, `end_line` |
 | `run_shell_command` | `command`, `is_background`, `additional_permissions` |
+| `verify` | `category`, `targeted`, `files`, `command_override`, `discover_only` |
 | `replace` | `file_path`, `instruction`, `old_string`, `new_string`, `allow_multiple` |
 | `apply_patch` | `patch_text` |
 | `execute` | `code` |

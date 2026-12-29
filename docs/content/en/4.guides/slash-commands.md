@@ -18,6 +18,7 @@ settings or feature flags.
 | `/bug` | File a bug report using the configured bug command. |
 | `/bug-memory` | Report a problem with memory or context. |
 | `/chat` | Browse, save, resume, delete, share, and inspect checkpoints. |
+| `/check` | Discover or run project verification checks (`test`, `typecheck`, `lint`, `build`, `check`, `all`, `recipe`, with `--targeted` and `--json`). |
 | `/clear` | Start a new session (alias: `/new`). |
 | `/commands` | List and reload available commands. |
 | `/compress` | Compact conversation history (aliases: `/summarize`, `/compact`). |
@@ -57,6 +58,7 @@ settings or feature flags.
 | `/thinking` | Set the reasoning effort. |
 | `/tools` | List tools and show tool descriptions. |
 | `/tasks` | Manage background tasks (aliases: `/bg`, `/background`). |
+| `/teams` | Open the live agent-team execution graph (alias: `/team`). |
 | `/vim` | Toggle Vim input mode. |
 | `/voice` | Manage voice mode (experimental). |
 
@@ -90,6 +92,7 @@ Several commands accept a second keyword:
 | --- | --- |
 | `/agents` | `list`, `enable`, `disable`, `config`, `reload` |
 | `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints`, `tag <session-id-or-number> <tag>` |
+| `/check` | `[test\|typecheck\|lint\|build\|check\|all\|recipe] [--targeted] [--json]` |
 | `/commands` | `list`, `reload` |
 | `/directory` | `add`, `show` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |

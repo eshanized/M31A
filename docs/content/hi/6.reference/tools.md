@@ -32,6 +32,7 @@ description: सटीक बिल्ट-इन टूल नाम, उनक�
 | नाम | उद्देश्य | प्लान मोड |
 | --- | --- | --- |
 | `run_shell_command` | एक शेल कमांड एक्जीक्यूट करें। | नहीं |
+| `verify` | प्रोवेनेंस, लक्षित टेस्ट चयन और रेडैक्टेड विफलता पार्सिंग के साथ प्रोजेक्ट वेरिफिकेशन चेक खोजें और चलाएँ (`run_shell_command` पॉलिसी लागू होती है)। | नहीं |
 | `execute` | सैंडबॉक्स्ड V8 VM के अंदर रीड-ओनली JavaScript निरीक्षण स्क्रिप्ट चलाएं। | नहीं |
 | `list_background_processes` | चल रहे बैकग्राउंड शेल्स लिस्ट करें। | नहीं |
 | `read_background_output` | बैकग्राउंड शेल से आउटपुट पढ़ें। | नहीं |
@@ -92,6 +93,7 @@ MCP सर्वर्स द्वारा योगदान किए गए
 | `grep_search` | `pattern`, `include_pattern`, `exclude_pattern`, `names_only`, `max_matches_per_file`, `total_max_matches`, `fixed_strings`, `context`, `after`, `before`, `no_ignore` |
 | `read_file` | `file_path`, `start_line`, `end_line` |
 | `run_shell_command` | `command`, `is_background`, `additional_permissions` |
+| `verify` | `category`, `targeted`, `files`, `command_override`, `discover_only` |
 | `replace` | `file_path`, `instruction`, `old_string`, `new_string`, `allow_multiple` |
 | `apply_patch` | `patch_text` |
 | `execute` | `code` |

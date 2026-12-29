@@ -30,7 +30,7 @@ The ACP implementation lives in `packages/cli/src/acp/`:
 | `acpRpcDispatcher.ts` | `M31aAgent`, the entry point for incoming JSON-RPC methods. |
 | `acpSessionManager.ts` | Session creation, loading, and configuration. |
 | `acpSession.ts` | Prompt execution, `@path` resolution, tool execution, streaming updates. |
-| `acpCommandHandler.ts` | Slash command interception (`about`, `help`, `init`, `memory`, `restore`). |
+| `acpCommandHandler.ts` | Slash command interception (`about`, `check`, `help`, `init`, `memory`, `restore`). |
 | `acpFileSystemService.ts` | Workspace-restricted filesystem access. |
 | `acpUtils.ts` | Shared type mappers and Zod schemas. |
 | `acpErrors.ts` | ACP-compliant error mapping. |
@@ -56,7 +56,7 @@ The ACP implementation lives in `packages/cli/src/acp/`:
   - `list_directory` (`stat`/`readdir`) is withheld for ACP-managed paths.
   - Out-of-root and `~/.m31a` application-owned paths continue to route to the
     configured local fallback backend.
-- Slash commands sent through ACP prompts: `/about`, `/help`,
+- Slash commands sent through ACP prompts: `/about`, `/check`, `/help`,
   `/init`, `/memory`, and `/restore`.
 - Session resume and load.
 
