@@ -551,12 +551,47 @@ jobs:
           $baseVer = node -e "import('./scripts/packaging/metadata.mjs').then((m) => console.log(m.formatTargetVersions(process.env.RELEASE_VERSION).base))"
           $msiPath = "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.msi"
           $zipPath = "staged-archive\m31a-${env:RELEASE_TAG}-win32-x64.zip"
-          pwsh -File scripts/packaging/test-windows-msi.ps1 `
-            -MsiPath $msiPath `
-            -ExpectedVersion $baseVer `
-            -PreviousMsiPath "${env:PREV_MSI_PATH}" `
-            -PreviousExpectedVersion "${env:PREV_BASE_VERSION}" `
-            -PortableZipPath $zipPath
+          $logDir = Join-Path $env:RUNNER_TEMP 'm31a-msi-logs'
+          New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+          $outLog = Join-Path $logDir 'msi-test-stdout.log'
+          $errLog = Join-Path $logDir 'msi-test-stderr.log'
+          $scriptAbs = (Resolve-Path 'scripts/packaging/test-windows-msi.ps1').Path
+          $pwshArgs = @(
+            '-NoProfile',
+            '-File', "`"$scriptAbs`"",
+            '-MsiPath', "`"$msiPath`"",
+            '-ExpectedVersion', "`"$baseVer`"",
+            '-PreviousMsiPath', "`"${env:PREV_MSI_PATH}`"",
+            '-PreviousExpectedVersion', "`"${env:PREV_BASE_VERSION}`"",
+            '-PortableZipPath', "`"$zipPath`"",
+            '-LogDir', "`"$logDir`""
+          ) -join ' '
+          $proc = Start-Process -FilePath 'pwsh' -ArgumentList $pwshArgs -NoNewWindow -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+          $finished = $proc.WaitForExit(360000)
+          if (-not $finished) {
+            Write-Warning "test-windows-msi.ps1 exceeded 360s; terminating PID $($proc.Id)."
+            try { $proc.Kill($true) } catch { try { $proc.Kill() } catch {} }
+            try { Stop-Process -Name 'msiexec' -Force -ErrorAction SilentlyContinue } catch {}
+          } else {
+            $proc.WaitForExit()
+          }
+          $exitCode = $proc.ExitCode
+          $proc.Dispose()
+          if (Test-Path $outLog) { Get-Content -LiteralPath $outLog | Write-Host }
+          if (Test-Path $errLog) {
+            $errText = Get-Content -LiteralPath $errLog -Raw -ErrorAction SilentlyContinue
+            if ($errText) { Write-Host "=== STDERR ==="; Write-Host $errText }
+          }
+          if (-not $finished) { throw 'Windows MSI integration test timed out after 360s.' }
+          if ($exitCode -ne 0) { throw "Windows MSI integration test failed with exit code $exitCode." }
+
+      - name: 'Upload Windows MSI diagnostic logs'
+        if: "${{ always() && !contains(needs.prepare.outputs.tag, '-') }}"
+        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2
+        with:
+          name: 'windows-msi-diagnostic-logs'
+          path: '${{ runner.temp }}/m31a-msi-logs/*'
+          if-no-files-found: 'ignore'
 
       - name: 'Upload Windows portable executable'
         uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2

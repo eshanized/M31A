@@ -15,7 +15,10 @@ param(
   [string]$PortableZipPath = "",
 
   [Parameter(Mandatory = $false)]
-  [string]$ExpectedUpgradeCode = '{A9C4E12B-7B4F-4E91-8A54-3B2E9D6F1C80}'
+  [string]$ExpectedUpgradeCode = '{A9C4E12B-7B4F-4E91-8A54-3B2E9D6F1C80}',
+
+  [Parameter(Mandatory = $false)]
+  [string]$LogDir = ""
 )
 
 $ErrorActionPreference = 'Stop'
@@ -175,6 +178,7 @@ function Invoke-MsiExec {
     [int]$TimeoutSeconds = 120
   )
   $maxAttempts = 3
+  try { Start-Service -Name 'msiserver' -ErrorAction SilentlyContinue } catch {}
   for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
     if (Test-Path $LogFile) {
       Remove-Item -LiteralPath $LogFile -Force -ErrorAction SilentlyContinue
@@ -366,7 +370,8 @@ function Assert-InstalledM31A {
   }
 }
 
-$WorkLogDir = Join-Path ([System.IO.Path]::GetTempPath()) "m31a-msi-logs-$PID"
+$OwnsLogDir = -not $LogDir
+$WorkLogDir = if ($LogDir) { $LogDir } else { Join-Path ([System.IO.Path]::GetTempPath()) "m31a-msi-logs-$PID" }
 New-Item -ItemType Directory -Force -Path $WorkLogDir | Out-Null
 
 try {
@@ -460,5 +465,7 @@ try {
 
   Write-Host 'Verified Windows MSI metadata, cross-version upgrade, execution without Node.js, PATH cleanup, portable ZIP, and user config preservation.'
 } finally {
-  Remove-Item -Recurse -Force -Path $WorkLogDir -ErrorAction SilentlyContinue
+  if ($OwnsLogDir) {
+    Remove-Item -Recurse -Force -Path $WorkLogDir -ErrorAction SilentlyContinue
+  }
 }
