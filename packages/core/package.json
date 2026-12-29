@@ -81,7 +81,7 @@
     "undici": "7.30.5",
     "vscode-languageserver-protocol": "^3.18.7",
     "web-tree-sitter": "0.27.3",
-    "zod": "3.25.76",
+    "zod": "4.6.7",
     "zod-to-json-schema": "3.25.2"
   },
   "optionalDependencies": {
