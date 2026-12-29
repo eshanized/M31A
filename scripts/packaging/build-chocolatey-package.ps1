@@ -10,7 +10,20 @@ param(
 
   [string]$OutDir = 'dist/chocolatey',
 
-  [string]$RepoSlug = 'eshanized/M31A'
+  [string]$RepoSlug = 'eshanized/M31A',
+
+  # Package icon URL. Defaults to a jsDelivr URL pinned to the release tag
+  # (the PNG asset must exist in that tagged tree). Override only for a
+  # metadata-only revision push against an older tag whose tree predates
+  # the icon asset, pointing at a ref/commit that contains it.
+  [string]$IconUrl = '',
+
+  # Chocolatey package version. Defaults to $Version. For a metadata-only
+  # revision of an already-published release (published versions are
+  # immutable on chocolatey.org), pass a four-part revision such as
+  # '2.7.1.20261229'; the download URL and checksum still come from
+  # $Version/$Tag. Normal releases must not set this.
+  [string]$PackageVersion = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,6 +40,14 @@ if (-not $Tag.StartsWith('v')) {
   $Tag = "v$Tag"
 }
 
+$effectivePackageVersion = $Version
+if ($PackageVersion) {
+  if ($PackageVersion -ne $Version -and $PackageVersion -notmatch "^$([regex]::Escape($Version))\.\d+$") {
+    throw "PackageVersion must equal Version ('$Version') or be a four-part revision of it such as '$Version.20261229' (got '$PackageVersion')."
+  }
+  $effectivePackageVersion = $PackageVersion
+}
+
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $templateDir = Join-Path $repoRoot 'packaging\chocolatey'
 foreach ($required in @('m31a.nuspec', 'tools\chocolateyinstall.ps1', 'tools\chocolateyuninstall.ps1')) {
@@ -37,6 +58,38 @@ foreach ($required in @('m31a.nuspec', 'tools\chocolateyinstall.ps1', 'tools\cho
 $licensePath = Join-Path $repoRoot 'LICENSE'
 if (-not (Test-Path $licensePath)) {
   throw "Repository LICENSE not found at $licensePath"
+}
+
+# The Chocolatey listing icon is served from the repository asset below
+# (rendered from assets/M31A_icon.svg; see assets/M31A_brand.md). Fail the
+# release stamp if it is missing or malformed so a published package can
+# never silently regress to the default placeholder icon (CPMR0033).
+$iconAssetPath = Join-Path $repoRoot 'assets\chocolatey\m31a.png'
+if (-not (Test-Path $iconAssetPath)) {
+  throw "Chocolatey icon asset missing: $iconAssetPath (expected a 512x512 PNG rendered from assets/M31A_icon.svg)"
+}
+$iconBytes = [System.IO.File]::ReadAllBytes($iconAssetPath)
+$pngSignature = @(137, 80, 78, 71, 13, 10, 26, 10)
+$isPng = $iconBytes.Length -ge 24
+if ($isPng) {
+  for ($i = 0; $i -lt $pngSignature.Length; $i++) {
+    if ($iconBytes[$i] -ne $pngSignature[$i]) { $isPng = $false; break }
+  }
+}
+function Read-BigEndianUInt32([byte[]]$Bytes, [int]$Offset) {
+  return ([uint32]$Bytes[$Offset] -shl 24) -bor ([uint32]$Bytes[$Offset + 1] -shl 16) -bor `
+    ([uint32]$Bytes[$Offset + 2] -shl 8) -bor [uint32]$Bytes[$Offset + 3]
+}
+# PNG IHDR width/height are big-endian uint32 at byte offsets 16 and 20.
+if (-not $isPng -or (Read-BigEndianUInt32 $iconBytes 16) -ne 512 -or (Read-BigEndianUInt32 $iconBytes 20) -ne 512) {
+  throw "Chocolatey icon asset is not a 512x512 PNG: $iconAssetPath"
+}
+
+if (-not $IconUrl) {
+  if ($effectivePackageVersion -ne $Version) {
+    Write-Warning "Metadata revision $effectivePackageVersion uses the tag-pinned icon URL for $Tag; if that tagged tree predates assets/chocolatey/m31a.png, pass -IconUrl pointing at a ref/commit that contains the asset."
+  }
+  $IconUrl = "https://cdn.jsdelivr.net/gh/$RepoSlug@$Tag/assets/chocolatey/m31a.png"
 }
 
 $resolvedOutDir = if ([System.IO.Path]::IsPathRooted($OutDir)) {
@@ -55,8 +108,9 @@ Copy-Item -LiteralPath $licensePath -Destination (Join-Path $packageDir 'LICENSE
 $downloadUrl = "https://github.com/$RepoSlug/releases/download/$Tag/m31a-$Tag-win32-x64.zip"
 $releaseNotesUrl = "https://github.com/$RepoSlug/releases/tag/$Tag"
 $replacements = @{
-  '__VERSION__' = $Version
+  '__VERSION__' = $effectivePackageVersion
   '__RELEASE_NOTES_URL__' = $releaseNotesUrl
+  '__ICON_URL__' = $IconUrl
   '__DOWNLOAD_URL__' = $downloadUrl
   '__SHA256__' = $ChecksumSha256.ToLowerInvariant()
 }
@@ -82,10 +136,42 @@ foreach ($file in Get-ChildItem -Recurse -File $packageDir) {
 
 $nuspecPath = Join-Path $packageDir 'm31a.nuspec'
 try {
-  [xml](Get-Content -LiteralPath $nuspecPath -Raw) | Out-Null
+  $nuspec = [xml](Get-Content -LiteralPath $nuspecPath -Raw)
 } catch {
   throw "Generated nuspec is not well-formed XML: $($_.Exception.Message)"
 }
 
-Write-Host "Stamped Chocolatey package template for M31A $Version (tag $Tag) in $packageDir"
+# Validate the stamped listing metadata so branding regressions fail the
+# release instead of reaching chocolatey.org: iconUrl must be an HTTPS
+# jsDelivr PNG for this package's icon asset (never a raw GitHub URL,
+# CPMR0076), and the description must be present, within the 4000-char
+# limit (CPMR0026), use valid Markdown headings (CPMR0030), and keep its
+# essential installation section.
+$metadata = $nuspec.package.metadata
+if ($metadata.version -ne $effectivePackageVersion) {
+  throw "Generated nuspec version '$($metadata.version)' does not match expected package version '$effectivePackageVersion'."
+}
+$generatedIconUrl = [string]$metadata.iconUrl
+if ($generatedIconUrl -notmatch '^https://' -or
+    $generatedIconUrl -notlike '*/assets/chocolatey/m31a.png' -or
+    $generatedIconUrl -match 'raw\.githubusercontent\.com') {
+  throw "Generated nuspec iconUrl is missing or not the intended HTTPS PNG asset (got '$generatedIconUrl')."
+}
+$description = [string]$metadata.description
+if ($description.Length -lt 30 -or $description.Length -gt 4000) {
+  throw "Generated nuspec description length $($description.Length) is outside the allowed 30..4000 characters (CPMR0026/CPMR0032)."
+}
+if ($description -match '(?m)^#{1,6}[^ #]') {
+  throw 'Generated nuspec description contains an invalid Markdown heading (CPMR0030).'
+}
+foreach ($requiredSection in @('## Installation and first run', 'choco install m31a -y', 'm31a --help', 'SHA-256')) {
+  if (-not $description.Contains($requiredSection)) {
+    throw "Generated nuspec description is missing essential content: '$requiredSection'."
+  }
+}
+if (-not $metadata.summary) {
+  throw 'Generated nuspec is missing a summary.'
+}
+
+Write-Host "Stamped Chocolatey package template for M31A $effectivePackageVersion (tag $Tag, iconUrl $generatedIconUrl) in $packageDir"
 Write-Host "Run 'choco pack' inside that directory to produce the .nupkg."

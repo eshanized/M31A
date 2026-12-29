@@ -28,6 +28,32 @@ import {
 
 const REPO_ROOT = resolve(import.meta.dirname, '../..');
 
+/** Minimal well-formedness check: every opened element must close in order. */
+function expectWellFormedXml(xml: string) {
+  const withoutDeclarations = xml
+    .replace(/<\?xml[\s\S]*?\?>/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '');
+  const stack: string[] = [];
+  const tagPattern = /<(\/?)([A-Za-z][\w.-]*)((?:"[^"]*"|[^">])*)>/g;
+  let match: RegExpExecArray | null;
+  while ((match = tagPattern.exec(withoutDeclarations)) !== null) {
+    const [, closing, name] = match;
+    const selfClosing = match[0].endsWith('/>');
+    if (closing) {
+      expect(stack.pop()).toBe(name);
+    } else if (!selfClosing) {
+      stack.push(name);
+    }
+  }
+  expect(stack).toEqual([]);
+}
+
+function extractXmlElement(xml: string, name: string): string {
+  const match = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(xml);
+  expect(match, `expected <${name}> element`).not.toBeNull();
+  return match![1];
+}
+
 describe('packaging metadata and templates', () => {
   const tempDirs: string[] = [];
 
@@ -173,6 +199,138 @@ describe('packaging metadata and templates', () => {
     for (const dir of REQUIRED_COMPANION_DIRS) {
       expect(uninstall).toContain(`'${dir}'`);
     }
+  });
+
+  it('ships a 512x512 transparent PNG chocolatey icon from the official artwork', () => {
+    const iconPath = join(REPO_ROOT, 'assets', 'chocolatey', 'm31a.png');
+    expect(existsSync(iconPath)).toBe(true);
+    const icon = readFileSync(iconPath);
+    // PNG signature
+    expect([...icon.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    // IHDR dimensions (big-endian uint32 at offsets 16/20) and RGBA color type
+    expect(icon.readUInt32BE(16)).toBe(512);
+    expect(icon.readUInt32BE(20)).toBe(512);
+    expect(icon[25]).toBe(6);
+    expect(icon.length).toBeGreaterThan(5000);
+  });
+
+  it('keeps chocolatey listing branding complete and within moderation limits', () => {
+    const nuspec = readFileSync(
+      join(REPO_ROOT, 'packaging', 'chocolatey', 'm31a.nuspec'),
+      'utf8',
+    );
+    expect(nuspec).toContain('<iconUrl>__ICON_URL__</iconUrl>');
+    expect(nuspec).not.toContain('raw.githubusercontent.com');
+
+    const description = extractXmlElement(nuspec, 'description');
+    // CPMR0026 (max 4000) / CPMR0032 (min 30); also far above the old
+    // two-sentence stub so the listing stays a real product page.
+    expect(description.length).toBeGreaterThan(1500);
+    expect(description.length).toBeLessThanOrEqual(4000);
+    // CPMR0030: headings must be valid Markdown (space after the hashes).
+    expect(description).not.toMatch(/^#{1,6}[^ #]/m);
+    for (const section of [
+      '## What M31A can do',
+      '## Model providers and credentials',
+      '## About this Chocolatey package',
+      '## Installation and first run',
+      '## Links',
+    ]) {
+      expect(description).toContain(section);
+    }
+    for (const marker of [
+      'choco install m31a -y',
+      'm31a --help',
+      'SHA-256',
+      'NVIDIA_API_KEY',
+      'https://m31a.tonmoyinfrastructure.org/',
+      'https://eshanized.is-a.dev/M31A/',
+      'https://github.com/eshanized/M31A/releases',
+      'https://github.com/eshanized/M31A/issues',
+    ]) {
+      expect(description).toContain(marker);
+    }
+    expect(extractXmlElement(nuspec, 'summary').trim().length).toBeGreaterThan(
+      30,
+    );
+    expectWellFormedXml(nuspec);
+  });
+
+  it('stamps generated chocolatey metadata with resolved version, icon, and download details', () => {
+    const chocoDir = join(REPO_ROOT, 'packaging', 'chocolatey');
+    const nuspecTemplate = readFileSync(join(chocoDir, 'm31a.nuspec'), 'utf8');
+    const installTemplate = readFileSync(
+      join(chocoDir, 'tools', 'chocolateyinstall.ps1'),
+      'utf8',
+    );
+
+    // Mirror scripts/packaging/build-chocolatey-package.ps1 stamping:
+    // tag-pinned jsDelivr icon URL, release download URL, lowercase checksum.
+    const replacements: Record<string, string> = {
+      __VERSION__: '9.9.9',
+      __RELEASE_NOTES_URL__:
+        'https://github.com/eshanized/M31A/releases/tag/v9.9.9',
+      __ICON_URL__:
+        'https://cdn.jsdelivr.net/gh/eshanized/M31A@v9.9.9/assets/chocolatey/m31a.png',
+      __DOWNLOAD_URL__:
+        'https://github.com/eshanized/M31A/releases/download/v9.9.9/m31a-v9.9.9-win32-x64.zip',
+      __SHA256__: 'a'.repeat(64),
+    };
+    const stamp = (template: string) =>
+      Object.entries(replacements).reduce(
+        (text, [token, value]) => text.split(token).join(value),
+        template,
+      );
+
+    const generatedNuspec = stamp(nuspecTemplate);
+    expect(generatedNuspec).not.toMatch(/__[A-Z_]+__/);
+    expectWellFormedXml(generatedNuspec);
+    expect(extractXmlElement(generatedNuspec, 'version')).toBe('9.9.9');
+    expect(extractXmlElement(generatedNuspec, 'iconUrl')).toBe(
+      replacements.__ICON_URL__,
+    );
+    expect(extractXmlElement(generatedNuspec, 'releaseNotes')).toBe(
+      replacements.__RELEASE_NOTES_URL__,
+    );
+    const generatedDescription = extractXmlElement(
+      generatedNuspec,
+      'description',
+    );
+    // Branding survives stamping verbatim and stays within CPMR0026.
+    expect(generatedDescription).toBe(
+      extractXmlElement(nuspecTemplate, 'description'),
+    );
+    expect(generatedDescription.length).toBeLessThanOrEqual(4000);
+    expect(generatedDescription).toContain('choco install m31a -y');
+
+    const generatedInstall = stamp(installTemplate);
+    expect(generatedInstall).not.toMatch(/__[A-Z_]+__/);
+    expect(generatedInstall).toContain(
+      `$url64 = '${replacements.__DOWNLOAD_URL__}'`,
+    );
+    expect(generatedInstall).toContain(
+      `$checksum64 = '${replacements.__SHA256__}'`,
+    );
+    // Installation behaviour is unchanged by the branding work.
+    expect(generatedInstall).toContain('Get-ChocolateyWebFile');
+    expect(generatedInstall).toContain("-ChecksumType64 'sha256'");
+    expect(generatedInstall).toContain('Get-ChocolateyUnzip');
+  });
+
+  it('stamp script validates the icon asset and generated listing metadata', () => {
+    const stampScript = readFileSync(
+      join(REPO_ROOT, 'scripts', 'packaging', 'build-chocolatey-package.ps1'),
+      'utf8',
+    );
+    expect(stampScript).toContain("'__ICON_URL__' = $IconUrl");
+    expect(stampScript).toContain('assets\\chocolatey\\m31a.png');
+    expect(stampScript).toContain('raw\\.githubusercontent\\.com');
+    expect(stampScript).toContain('-gt 4000');
+    expect(stampScript).toContain('choco install m31a -y');
+    // Metadata-only revision support: four-part package version of the
+    // release version, leaving the download URL/checksum untouched.
+    expect(stampScript).toContain('$PackageVersion');
+    expect(stampScript).toContain('$effectivePackageVersion');
   });
 
   it('validates complete SEA payload directories and fails on missing assets', () => {
