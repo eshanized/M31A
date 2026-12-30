@@ -451,6 +451,51 @@ describe('OpenAI-compatible provider separation from NIM', () => {
     });
   });
 
+  it('keeps an unindexed tool call without an ID separate from the next identified call', async () => {
+    const calls = [
+      { function: { name: 'read_file', arguments: '{"path":"a.ts"}' } },
+      { id: 'call_1', function: { name: 'ls', arguments: '{"dir":' } },
+      { function: { arguments: '"src"}' } },
+    ];
+    const sse = createSseStream([
+      ...calls.map((call) => {
+        const delta = { tool_calls: [call] };
+        return `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`;
+      }),
+      'data: [DONE]\n\n',
+    ]);
+    const generator = createOpenAICompatibleContentGenerator({
+      id: OPENROUTER_PROVIDER_ID,
+      baseUrl: OPENROUTER_DEFAULT_BASE_URL,
+      apiKey: 'test-key',
+      model: 'anthropic/claude-3.5-sonnet',
+      fetchImpl: async () => new Response(sse),
+    });
+
+    const stream = await generator.generateContentStream(
+      {
+        model: 'anthropic/claude-3.5-sonnet',
+        contents: [{ role: 'user', parts: [{ text: 'read and list' }] }],
+      },
+      'p-sparse',
+      LlmRole.MAIN,
+    );
+    const chunks = [];
+    for await (const chunk of stream) {
+      chunks.push(chunk);
+    }
+    const toolCalls = chunks.at(-1)?.functionCalls;
+    expect(toolCalls).toEqual([
+      {
+        id: expect.stringMatching(/^call_\d+$/),
+        name: 'read_file',
+        args: { path: 'a.ts' },
+      },
+      { id: 'call_1', name: 'ls', args: { dir: 'src' } },
+    ]);
+    expect(toolCalls?.[0].id).not.toBe('call_1');
+  });
+
   it('redacts API keys from HTTP errors and preserves AbortSignal cancellation', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

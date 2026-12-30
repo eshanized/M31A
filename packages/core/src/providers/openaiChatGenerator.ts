@@ -1264,20 +1264,19 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
         { id: string; name: string; args: string }
       >();
       const indexToSlot = new Map<number, number>();
+      const idToSlot = new Map<string, number>();
       let latestToolIndex: number | undefined;
       let nextToolIndex = 0;
       let finishReason: string | null = null;
       let latestUsage: GenerateContentResponseUsageMetadata | undefined;
       let observedReasoningField: string | undefined = compat.reasoningField;
 
-      const findToolIndexById = (
-        id: string | undefined,
-      ): number | undefined => {
-        if (!id) return undefined;
-        for (const [slot, entry] of toolAcc.entries()) {
-          if (entry.id === id) return slot;
-        }
-        return undefined;
+      const nextToolCallId = (): string => {
+        let id: string;
+        do {
+          id = `call_${++toolCallCounter}`;
+        } while (idToSlot.has(id));
+        return id;
       };
 
       const processLine = function* (
@@ -1353,13 +1352,12 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
         for (const [position, rawTc] of deltaToolCalls.entries()) {
           if (!isPlainRecord(rawTc)) continue;
           const tcId = asString(rawTc['id']);
-          const matchedById = findToolIndexById(tcId);
+          const matchedById = tcId ? idToSlot.get(tcId) : undefined;
           const explicitIndex = asNumber(rawTc['index']);
           const fallback =
             deltaToolCalls.length > 1
               ? position
               : (latestToolIndex ?? position);
-          const existingFallback = toolAcc.get(fallback);
 
           let slot: number;
           if (matchedById !== undefined) {
@@ -1383,15 +1381,17 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
             }
             indexToSlot.set(explicitIndex, slot);
           } else {
-            slot =
-              tcId && existingFallback?.id && existingFallback.id !== tcId
-                ? nextToolIndex
-                : fallback;
+            const existing = toolAcc.get(fallback);
+            // An unindexed call can already have a name or arguments but no ID.
+            const occupied =
+              existing && (existing.id || existing.name || existing.args);
+            slot = tcId && occupied ? nextToolIndex : fallback;
           }
 
           const cur = toolAcc.get(slot) ?? { id: '', name: '', args: '' };
           if (tcId) {
             cur.id = tcId;
+            idToSlot.set(tcId, slot);
           }
           const fn = isPlainRecord(rawTc['function'])
             ? rawTc['function']
@@ -1445,7 +1445,7 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
         const toolCalls: OpenAIToolCall[] = [...toolAcc.entries()]
           .sort((a, b) => a[0] - b[0])
           .map(([, v]) => ({
-            id: v.id || `call_${++toolCallCounter}`,
+            id: v.id || nextToolCallId(),
             type: 'function',
             function: { name: v.name, arguments: v.args || '{}' },
           }));
