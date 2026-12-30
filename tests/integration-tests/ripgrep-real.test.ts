@@ -146,4 +146,72 @@ describe('ripgrep-real-direct', () => {
     expect(result.llmContent).toContain('L3: line3 match');
     expect(result.llmContent).toContain('L4- line4');
   });
+
+  it('preserves matches from non-UTF-8 content lines (bytes JSON field)', async () => {
+    // ripgrep emits base64 `bytes` instead of `text` for lines that are not
+    // valid UTF-8; those confirmed matches must not be silently dropped.
+    await fs.writeFile(
+      path.join(tempDir, 'binary-line.txt'),
+      Buffer.from([
+        0x62, 0x61, 0x64, 0x20, 0xff, 0xfe, 0x20, 0x6e, 0x65, 0x65, 0x64, 0x6c,
+        0x65, 0x0a,
+      ]),
+    );
+    const invocation = tool.build({ pattern: 'needle' });
+    const result = await invocation.execute({
+      abortSignal: new AbortController().signal,
+    });
+    expect(result.llmContent).toContain('Found 1 match');
+    expect(result.llmContent).toContain('needle');
+    expect(result.llmContent).toContain('binary-line.txt');
+  });
+
+  it('finds matches in unicode paths and paths with spaces', async () => {
+    const spacedDir = path.join(tempDir, 'dir with spaces');
+    await fs.mkdir(spacedDir, { recursive: true });
+    await fs.writeFile(
+      path.join(spacedDir, 'café-日本.txt'),
+      'unicode needle content\n',
+    );
+    const invocation = tool.build({ pattern: 'unicode needle' });
+    const result = await invocation.execute({
+      abortSignal: new AbortController().signal,
+    });
+    expect(result.llmContent).toContain('Found 1 match');
+    expect(result.llmContent).toContain('unicode needle content');
+  });
+
+  it('adds automatic context for a single match without losing it', async () => {
+    await fs.writeFile(
+      path.join(tempDir, 'autoctx.txt'),
+      'ctx1\nctx2\nthe needle here\nctx4\nctx5\n',
+    );
+    const invocation = tool.build({ pattern: 'needle here' });
+    const result = await invocation.execute({
+      abortSignal: new AbortController().signal,
+    });
+    expect(result.llmContent).toContain('Found 1 match');
+    expect(result.llmContent).toContain('L3: the needle here');
+    expect(result.llmContent).toContain('L2- ctx2');
+    expect(result.llmContent).toContain('L4- ctx4');
+  });
+
+  it('reports structured outcomes for found and missing patterns', async () => {
+    const found = await tool
+      .build({ pattern: 'hello' })
+      .execute({ abortSignal: new AbortController().signal });
+    const foundDisplay = found.returnDisplay as {
+      outcome?: string;
+      diagnostics?: { finalMatchCount?: number };
+    };
+    expect(foundDisplay.outcome).toBe('matches_found');
+    expect(foundDisplay.diagnostics?.finalMatchCount).toBeGreaterThan(0);
+
+    const missing = await tool
+      .build({ pattern: 'definitely_absent_pattern_xyz' })
+      .execute({ abortSignal: new AbortController().signal });
+    const missingDisplay = missing.returnDisplay as { outcome?: string };
+    expect(missingDisplay.outcome).toBe('no_matches');
+    expect(missingDisplay.outcome).not.toBe('matches_filtered');
+  });
 });
