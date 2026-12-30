@@ -1,5 +1,8 @@
 name: 'Bug Report'
 description: 'Report a bug to help improve M31A'
+title: '[Bug] '
+labels:
+  - 'bug'
 body:
   - type: 'markdown'
     attributes:
@@ -7,13 +10,52 @@ body:
         > [!IMPORTANT]
         > Thanks for reporting an issue!
         >
-        > Please search **[existing issues](https://github.com/eshanized/M31A/issues)** to check whether this bug has already been reported.
+        > Please search **[existing issues](https://github.com/eshanized/M31A/issues)**
+        > to check whether this bug has already been reported, and check the
+        > **[documentation](https://eshanized.is-a.dev/M31A/)** for known setup steps.
+        >
+        > **Never paste API keys, tokens, passwords, or other secrets** into an
+        > issue — redact them from logs and command output first. For a security
+        > vulnerability, do **not** open a public issue; use a
+        > **[private security advisory](https://github.com/eshanized/M31A/security/advisories)** instead.
+
+  - type: 'dropdown'
+    id: 'area'
+    attributes:
+      label: 'Area'
+      description: 'Which part of M31A misbehaved?'
+      options:
+        - 'TUI / interactive CLI'
+        - 'Tools & shell execution'
+        - 'Providers & models'
+        - 'Sessions, checkpoints & resume'
+        - 'Impact / code intelligence'
+        - 'MCP, Skills, ACP & subagents'
+        - 'Config, auth & settings'
+        - 'Sandboxing & approvals'
+        - 'Packaging / installers'
+        - 'Documentation'
+        - 'Other'
+    validations:
+      required: true
 
   - type: 'textarea'
     id: 'problem'
     attributes:
       label: 'What happened?'
-      description: 'A clear and concise description of what the bug is.'
+      description: 'A clear and concise description of the bug.'
+    validations:
+      required: true
+
+  - type: 'textarea'
+    id: 'repro'
+    attributes:
+      label: 'Steps to reproduce'
+      description: 'Exact steps, including the command or prompt you ran. Minimal, deterministic steps help maintainers reproduce it fastest.'
+      value: |-
+        1.
+        2.
+        3.
     validations:
       required: true
 
@@ -24,11 +66,38 @@ body:
     validations:
       required: true
 
+  - type: 'dropdown'
+    id: 'install-method'
+    attributes:
+      label: 'How did you install/run M31A?'
+      options:
+        - 'npm global (`npm install -g m31a`)'
+        - 'npx'
+        - 'Source checkout (`npm run`)'
+        - 'Standalone binary / ZIP (SEA)'
+        - 'Native installer (MSI, .deb, .rpm, .pkg, Arch, Chocolatey)'
+        - 'Docker / Podman'
+        - 'Other'
+    validations:
+      required: true
+
+  - type: 'dropdown'
+    id: 'os'
+    attributes:
+      label: 'Operating system'
+      options:
+        - 'Linux'
+        - 'macOS'
+        - 'Windows'
+        - 'Other'
+    validations:
+      required: true
+
   - type: 'textarea'
     id: 'info'
     attributes:
       label: 'Client information'
-      description: 'Please paste the output of the `/about` command run inside M31A, along with your OS/platform.'
+      description: 'Please paste the output of the `/about` command run inside M31A (version, platform, sandbox, model, auth type). Redact any secrets first.'
       value: |-
         <details>
         <summary>Client Information</summary>
@@ -44,14 +113,39 @@ body:
     validations:
       required: true
 
+  - type: 'dropdown'
+    id: 'provider'
+    attributes:
+      label: 'Model provider (if relevant)'
+      description: 'Which provider were you using when the bug occurred?'
+      options:
+        - 'NVIDIA NIM (default)'
+        - 'Groq'
+        - 'OpenRouter'
+        - 'TokenRouter'
+        - 'OrcaRouter'
+        - 'RapidRouter'
+        - 'Cloudflare Workers AI'
+        - 'Custom OpenAI-compatible endpoint'
+        - 'Not provider-related'
+    validations:
+      required: false
+
   - type: 'textarea'
     id: 'model-info'
     attributes:
-      label: 'Model / Endpoint information'
-      description: 'Which NVIDIA NIM model (or custom endpoint) were you using?'
+      label: 'Model / endpoint details'
+      description: 'Model name/id and any relevant settings (approval mode, sandbox on/off). Do not paste your API key.'
 
   - type: 'textarea'
     id: 'additional-context'
     attributes:
       label: 'Anything else we need to know?'
-      description: 'Add any other context or redacted logs here.'
+      description: 'Add any other context or redacted logs here. Screenshots help for TUI issues.'
+
+  - type: 'checkboxes'
+    attributes:
+      label: 'Pre-submission checks'
+      options:
+        - label: 'I searched existing issues and this bug has not already been reported.'
+        - label: 'I redacted API keys, tokens, passwords, and other secrets from logs/output.'
