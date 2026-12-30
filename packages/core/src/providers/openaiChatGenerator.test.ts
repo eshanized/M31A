@@ -451,12 +451,14 @@ describe('OpenAI-compatible provider separation from NIM', () => {
     });
   });
 
-  it('keeps an unindexed tool call without an ID separate from the next identified call', async () => {
-    const calls = [
-      { function: { name: 'read_file', arguments: '{"path":"a.ts"}' } },
-      { id: 'call_1', function: { name: 'ls', arguments: '{"dir":' } },
-      { function: { arguments: '"src"}' } },
-    ];
+  async function streamToolCalls(
+    calls: Array<{
+      id?: string;
+      index?: number;
+      function: { name?: string; arguments: string };
+    }>,
+    createGenerator = createOpenAICompatibleContentGenerator,
+  ) {
     const sse = createSseStream([
       ...calls.map((call) => {
         const delta = { tool_calls: [call] };
@@ -464,7 +466,7 @@ describe('OpenAI-compatible provider separation from NIM', () => {
       }),
       'data: [DONE]\n\n',
     ]);
-    const generator = createOpenAICompatibleContentGenerator({
+    const generator = createGenerator({
       id: OPENROUTER_PROVIDER_ID,
       baseUrl: OPENROUTER_DEFAULT_BASE_URL,
       apiKey: 'test-key',
@@ -484,7 +486,15 @@ describe('OpenAI-compatible provider separation from NIM', () => {
     for await (const chunk of stream) {
       chunks.push(chunk);
     }
-    const toolCalls = chunks.at(-1)?.functionCalls;
+    return chunks.at(-1)?.functionCalls;
+  }
+
+  it('keeps an unindexed tool call without an ID separate from the next identified call', async () => {
+    const toolCalls = await streamToolCalls([
+      { function: { name: 'read_file', arguments: '{"path":"a.ts"}' } },
+      { id: 'call_1', function: { name: 'ls', arguments: '{"dir":' } },
+      { function: { arguments: '"src"}' } },
+    ]);
     expect(toolCalls).toEqual([
       {
         id: expect.stringMatching(/^call_\d+$/),
@@ -494,6 +504,75 @@ describe('OpenAI-compatible provider separation from NIM', () => {
       { id: 'call_1', name: 'ls', args: { dir: 'src' } },
     ]);
     expect(toolCalls?.[0].id).not.toBe('call_1');
+  });
+
+  it('skips consecutive provider IDs when generating a missing ID', async () => {
+    // Start the module-level ID counter at zero regardless of test order.
+    vi.resetModules();
+    const fresh = await import('./openaiCompatible.js');
+    const toolCalls = await streamToolCalls(
+      [
+        { index: 0, function: { name: 'a', arguments: '{}' } },
+        { index: 1, id: 'call_1', function: { name: 'b', arguments: '{}' } },
+        { index: 2, id: 'call_2', function: { name: 'c', arguments: '{}' } },
+      ],
+      fresh.createOpenAICompatibleContentGenerator,
+    );
+
+    expect(toolCalls?.map((call) => call.id)).toEqual([
+      'call_3',
+      'call_1',
+      'call_2',
+    ]);
+  });
+
+  it('routes interleaved unindexed argument fragments by ID', async () => {
+    const toolCalls = await streamToolCalls([
+      { id: 'a', function: { name: 'read_file', arguments: '{"path":' } },
+      { id: 'b', function: { name: 'ls', arguments: '{"dir":' } },
+      { id: 'a', function: { arguments: '"a.' } },
+      { function: { arguments: 'ts"}' } },
+      { id: 'b', function: { arguments: '"src"}' } },
+    ]);
+
+    expect(toolCalls).toEqual([
+      { id: 'a', name: 'read_file', args: { path: 'a.ts' } },
+      { id: 'b', name: 'ls', args: { dir: 'src' } },
+    ]);
+  });
+
+  it('tracks calls as sparse indexes are omitted and reassigned', async () => {
+    const toolCalls = await streamToolCalls([
+      {
+        index: 7,
+        id: 'a',
+        function: { name: 'read_file', arguments: '{"path":' },
+      },
+      { function: { arguments: '"a.' } },
+      { id: 'b', function: { name: 'ls', arguments: '{"dir":' } },
+      { index: 7, id: 'b', function: { arguments: '"sr' } },
+      { id: 'a', function: { arguments: 'ts"}' } },
+      { index: 7, function: { arguments: 'c"}' } },
+    ]);
+
+    expect(toolCalls).toEqual([
+      { id: 'a', name: 'read_file', args: { path: 'a.ts' } },
+      { id: 'b', name: 'ls', args: { dir: 'src' } },
+    ]);
+  });
+
+  it('accepts a late ID at the same explicit index before it is reused', async () => {
+    const toolCalls = await streamToolCalls([
+      { index: 3, function: { name: 'read_file', arguments: '{"path":' } },
+      { index: 3, id: 'a', function: { arguments: '"a.ts"}' } },
+      { index: 3, id: 'b', function: { name: 'ls', arguments: '{"dir":' } },
+      { index: 3, function: { arguments: '"src"}' } },
+    ]);
+
+    expect(toolCalls).toEqual([
+      { id: 'a', name: 'read_file', args: { path: 'a.ts' } },
+      { id: 'b', name: 'ls', args: { dir: 'src' } },
+    ]);
   });
 
   it('redacts API keys from HTTP errors and preserves AbortSignal cancellation', async () => {
