@@ -626,6 +626,22 @@ describe('Provider conformance suite (all 7 built-ins + custom endpoint)', () =>
       expect(
         isRetryableError(new ApiError({ message: 'no credits', status: 402 })),
       ).toBe(false);
+      // Explicitly non-retryable ApiErrors (upstream shared-pool 429) fail
+      // fast even though 429 is normally transient; plain 429s still retry.
+      expect(
+        isRetryableError(
+          new ApiError({
+            message: 'OpenRouter stream error 429: Provider returned error',
+            status: 429,
+            retryable: false,
+          }),
+        ),
+      ).toBe(false);
+      expect(
+        isRetryableError(
+          new ApiError({ message: 'Too many requests', status: 429 }),
+        ),
+      ).toBe(true);
     });
 
     it('redacts API keys in Anthropic and OpenAI Responses protocol generator errors and handles SSE error events', async () => {

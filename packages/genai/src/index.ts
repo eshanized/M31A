@@ -549,6 +549,13 @@ export class ApiError extends Error {
   status: number;
   headers?: Record<string, string>;
   retryAfterMs?: number;
+  /**
+   * When `false`, re-issuing the identical request cannot succeed (e.g. an
+   * upstream provider's shared free-tier pool is saturated), so retry layers
+   * must fail fast instead of burning their attempt budget. Undefined means
+   * "use the usual status-based retry decision".
+   */
+  retryable?: boolean;
   constructor(
     options:
       | {
@@ -556,6 +563,7 @@ export class ApiError extends Error {
           status: number;
           headers?: Record<string, string>;
           retryAfterMs?: number;
+          retryable?: boolean;
         }
       | string,
     errorOptions?: ErrorOptions,
@@ -571,6 +579,9 @@ export class ApiError extends Error {
       }
       if (options.retryAfterMs !== undefined) {
         this.retryAfterMs = options.retryAfterMs;
+      }
+      if (options.retryable !== undefined) {
+        this.retryable = options.retryable;
       }
     }
     this.name = 'ApiError';

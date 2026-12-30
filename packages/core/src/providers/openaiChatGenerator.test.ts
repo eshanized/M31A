@@ -1147,6 +1147,59 @@ describe('OpenRouter platform rate-limit events', () => {
     coreEvents.off(CoreEvent.OpenRouterRateLimit, listener);
   });
 
+  it('surfaces upstream metadata.raw and marks shared-pool 429 non-retryable', async () => {
+    const rawCause =
+      'prime-intellect/intellect-4:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits.';
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: {
+            message: 'Provider returned error',
+            code: 429,
+            metadata: {
+              raw: rawCause,
+              provider_name: 'PrimeIntellect',
+              provider_error_code: 'rate_limited',
+              limit_source: 'upstream_provider_shared_pool',
+            },
+          },
+        }),
+        {
+          status: 429,
+          headers: { 'content-type': 'application/json', 'retry-after': '1' },
+        },
+      ),
+    );
+    const generator = createOpenAICompatibleContentGenerator({
+      id: OPENROUTER_PROVIDER_ID,
+      baseUrl: OPENROUTER_DEFAULT_BASE_URL,
+      apiKey: 'sk-or-test-key',
+      model: 'prime-intellect/intellect-4:free',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const failure = await generator
+      .generateContent(
+        {
+          model: 'prime-intellect/intellect-4:free',
+          contents: [{ role: 'user', parts: [{ text: 'hello' }] }],
+        },
+        'p-openrouter-upstream-shared-pool',
+        LlmRole.MAIN,
+      )
+      .then(
+        () => {
+          throw new Error('expected generation to reject');
+        },
+        (err: unknown) => err,
+      );
+
+    expect(failure).toMatchObject({ status: 429, retryable: false });
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain('Provider returned error');
+    expect((failure as Error).message).toContain(rawCause);
+  });
+
   it('countTokens does not serialize media payloads (#167)', async () => {
     const generator = createOpenAICompatibleContentGenerator({
       id: TOKENROUTER_PROVIDER_ID,

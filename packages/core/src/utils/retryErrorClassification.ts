@@ -105,6 +105,19 @@ const SSL_BAD_RECORD_MAC_PATTERN = /^ERR_SSL_.*BAD_RECORD_MAC/i;
 
 /** Statusless provider quirk: a gateways forwards an upstream failure as text. */
 const PROVIDER_RETURNED_ERROR_PATTERN = /provider returned error/i;
+
+/**
+ * OpenRouter-style upstream failures: the gateway's top-level message is a
+ * generic "Provider returned error" and the cause lives in
+ * `error.metadata.raw` ("<model> is temporarily rate-limited upstream...").
+ * Such a 429 comes from an upstream provider's shared pool, so re-issuing
+ * the identical request a few seconds later cannot succeed — fail fast
+ * instead of classifying it as a retryable own-key rate limit.
+ */
+const UPSTREAM_SHARED_POOL_RATE_LIMIT_PATTERNS = [
+  /temporarily rate-limited upstream/i,
+  /upstream_provider_shared_pool/,
+];
 const FETCH_FAILED_PATTERN = /\bfetch failed\b/i;
 const INCOMPLETE_JSON_PATTERN = /\bincomplete json segment\b/i;
 
@@ -126,6 +139,10 @@ const DETAIL_KEYS = [
   'data',
   'value',
   'param',
+  // Gateway errors (e.g. OpenRouter) nest the actionable cause under
+  // error.metadata.raw, behind a generic top-level message.
+  'metadata',
+  'raw',
 ] as const;
 
 interface ErrorSignals {
@@ -255,6 +272,16 @@ function verdictFromSignals(signals: ErrorSignals): RetryErrorClass {
   }
   if (statuses.some((status) => AUTH_STATUSES.has(status))) {
     return 'auth';
+  }
+
+  // Veto before the rate-limit check below: an upstream shared-pool 429 is
+  // not recoverable by retrying the identical request.
+  if (
+    signals.messages.some((message) =>
+      matchesAny(message, UPSTREAM_SHARED_POOL_RATE_LIMIT_PATTERNS),
+    )
+  ) {
+    return 'non_retryable';
   }
 
   const rateLimited =
