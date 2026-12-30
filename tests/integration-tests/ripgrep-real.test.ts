@@ -166,6 +166,53 @@ describe('ripgrep-real-direct', () => {
     expect(result.llmContent).toContain('binary-line.txt');
   });
 
+  it.skipIf(process.platform === 'win32')(
+    'finds matches in files with invalid UTF-8 filenames (path.bytes)',
+    async () => {
+      // Filename byte 0xFF is not valid UTF-8 on POSIX; ripgrep reports such
+      // paths as base64 `path.bytes` instead of `path.text`. Build the path
+      // from raw bytes (never via a JS string) so the on-disk name is
+      // genuinely non-UTF-8 rather than a replacement-char substitute.
+      const badNameBytes = Buffer.from([
+        0x62, 0x61, 0x64, 0x2d, 0xff, 0x2d, 0x6e, 0x61, 0x6d, 0x65, 0x2e, 0x74,
+        0x78, 0x74,
+      ]); // "bad-<0xFF>-name.txt"
+      const badPath = Buffer.concat([
+        Buffer.from(tempDir, 'utf8'),
+        Buffer.from(path.sep, 'utf8'),
+        badNameBytes,
+      ]);
+      try {
+        await fs.writeFile(badPath, 'needle in bad name file\n');
+
+        const invocation = tool.build({ pattern: 'needle in bad name file' });
+        const result = await invocation.execute({
+          abortSignal: new AbortController().signal,
+        });
+
+        expect(result.llmContent).toContain('Found 1 match');
+        expect(result.llmContent).toContain('needle in bad name file');
+        expect(result.llmContent).not.toContain('No matches found');
+        const display = result.returnDisplay as {
+          summary?: string;
+          outcome?: string;
+          matches?: unknown[];
+          diagnostics?: { finalMatchCount?: number };
+        };
+        expect(display.matches).toHaveLength(1);
+        expect(display.diagnostics?.finalMatchCount).toBe(1);
+        expect(display.summary).toContain('Found 1 match');
+        // The displayed (lossy-decoded) path cannot round-trip to the raw
+        // 0xFF filename, so the enrichment pass over that path fails and is
+        // reported incomplete -- while the confirmed first-pass match is
+        // preserved (never a false "No matches found").
+        expect(display.outcome).toBe('enrichment_incomplete');
+      } finally {
+        await fs.rm(badPath, { force: true });
+      }
+    },
+  );
+
   it('finds matches in unicode paths and paths with spaces', async () => {
     const spacedDir = path.join(tempDir, 'dir with spaces');
     await fs.mkdir(spacedDir, { recursive: true });

@@ -41,6 +41,35 @@ function matchIdentityKey(match: GrepMatch): string {
 }
 
 /**
+ * Identity of a single match: platform-normalized absolute path + line
+ * number. Two passes reporting the same match with different path
+ * representations (relative vs absolute) produce the same identity.
+ */
+export function getGrepMatchIdentity(match: GrepMatch): string {
+  return matchIdentityKey(match);
+}
+
+/**
+ * Identity-based completeness check for enrichment: returns true only when
+ * every authoritative (first-pass, non-context) match identity is present
+ * among the enrichment pass's non-context matches. Counts alone are not
+ * sufficient -- an enrichment pass returning a different match cannot
+ * compensate for a missing authoritative one, and duplicates do not count
+ * twice.
+ */
+export function containsAllMatchIdentities(
+  authoritativeMatches: GrepMatch[],
+  candidateMatches: GrepMatch[],
+): boolean {
+  const candidateIdentities = new Set(
+    candidateMatches.filter((m) => !m.isContext).map(getGrepMatchIdentity),
+  );
+  return authoritativeMatches
+    .filter((m) => !m.isContext)
+    .every((m) => candidateIdentities.has(getGrepMatchIdentity(m)));
+}
+
+/**
  * Counters describing ripgrep JSON parsing. A successful search that drops
  * events must be distinguishable from a genuine zero-match search, so
  * dropped events are categorized instead of being silently ignored.

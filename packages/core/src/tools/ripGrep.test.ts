@@ -6,6 +6,7 @@ import {
 } from './ripGrep.js';
 import type { GrepResult } from './tools.js';
 import {
+  containsAllMatchIdentities,
   createRipgrepParseStats,
   mergeEnrichedMatches,
   parseRipgrepJsonLine,
@@ -1902,6 +1903,138 @@ describe('RipGrepTool', () => {
       );
     });
 
+    it('marks partial enrichment incomplete when enrichment returns only some matches (identity, not count)', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 2, 'beta needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData: matchLine('fileA.txt', 1, 'alpha needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool
+        .build({ pattern: 'needle' })
+        .execute({ abortSignal });
+      // Both authoritative matches survive the merge...
+      expect(result.llmContent).toContain('Found 2 matches');
+      expect(result.llmContent).toContain('alpha needle');
+      expect(result.llmContent).toContain('beta needle');
+      // ...but enrichment was partial, and must say so.
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('enrichment_incomplete');
+      expect(display.diagnostics?.enrichmentIncomplete).toBe(true);
+      expect(display.diagnostics?.enrichedMatchCount).toBe(1);
+      expect(display.diagnostics?.finalMatchCount).toBe(2);
+      expect(display.matches).toHaveLength(2);
+    });
+
+    it('marks enrichment incomplete when counts match but identities differ', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 2, 'beta needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 3, 'gamma needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool
+        .build({ pattern: 'needle' })
+        .execute({ abortSignal });
+      // Authoritative A and B are retained (C is a legitimate enrichment
+      // result and may be merged), but B missing from enrichment means the
+      // equal count (2 == 2) must not be misread as complete.
+      expect(result.llmContent).toContain('alpha needle');
+      expect(result.llmContent).toContain('beta needle');
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('enrichment_incomplete');
+      expect(display.diagnostics?.enrichmentIncomplete).toBe(true);
+      expect(display.diagnostics?.enrichedMatchCount).toBe(2);
+      expect(display.diagnostics?.finalMatchCount).toBe(3);
+    });
+
+    it('classifies enrichment complete when every match identity is returned with context', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 2, 'beta needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 2, 'beta needle') +
+              contextLine('fileA.txt', 3, 'surrounding line'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool
+        .build({ pattern: 'needle' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('Found 2 matches');
+      expect(result.llmContent).toContain('L3- surrounding line');
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('matches_found');
+      expect(display.diagnostics?.enrichmentIncomplete).toBe(false);
+      expect(display.diagnostics?.enrichedMatchCount).toBe(2);
+      expect(display.diagnostics?.finalMatchCount).toBe(2);
+    });
+
+    it('deduplicates duplicate enrichment events without affecting completeness', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData: matchLine('fileA.txt', 1, 'alpha needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              contextLine('fileA.txt', 2, 'second line with world'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool
+        .build({ pattern: 'needle' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('Found 1 match');
+      expect(String(result.llmContent).match(/L1:/g)).toHaveLength(1);
+      const display = result.returnDisplay as GrepResult;
+      expect(display.matches).toHaveLength(1);
+      expect(display.diagnostics?.enrichedMatchCount).toBe(1);
+      expect(display.outcome).toBe('matches_found');
+    });
+
     it('merges enrichment when path representation differs between passes', async () => {
       const absFile = path.join(tempRootDir, 'fileA.txt');
       mockSpawn
@@ -1927,6 +2060,11 @@ describe('RipGrepTool', () => {
       expect(result.llmContent).toContain('Found 1 match');
       expect(String(result.llmContent).match(/L1:/g)).toHaveLength(1);
       expect(result.llmContent).toContain('L2- second line with world');
+      // Relative (first pass) vs absolute (enrichment) representations of
+      // the same file are the same identity: enrichment is complete.
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('matches_found');
+      expect(display.diagnostics?.enrichmentIncomplete).toBe(false);
     });
 
     it('preserves matches when cancellation happens during enrichment', async () => {
@@ -2179,6 +2317,32 @@ describe('RipGrepTool', () => {
       expect(merged.filter((m) => !m.isContext)).toHaveLength(3);
       // Empty enrichment returns the initial set untouched.
       expect(mergeEnrichedMatches(initial, [])).toEqual(initial);
+    });
+
+    it('containsAllMatchIdentities compares identities, not counts or duplicates', () => {
+      const a: GrepMatch = {
+        absolutePath: '/w/a.txt',
+        filePath: 'a.txt',
+        lineNumber: 10,
+        line: 'a',
+        isContext: false,
+      };
+      const b: GrepMatch = { ...a, lineNumber: 12, line: 'b' };
+      const c: GrepMatch = { ...a, lineNumber: 99, line: 'c' };
+      // Same-size candidate set with a different identity is incomplete.
+      expect(containsAllMatchIdentities([a, b], [a, c])).toBe(false);
+      // Duplicates of A cannot substitute for B.
+      expect(containsAllMatchIdentities([a, b], [a, a])).toBe(false);
+      // Complete when every identity is present, regardless of order/extras.
+      expect(containsAllMatchIdentities([a, b], [b, a, c])).toBe(true);
+      // Context lines in the candidate set do not count as matches.
+      expect(containsAllMatchIdentities([a], [{ ...a, isContext: true }])).toBe(
+        false,
+      );
+      // Path representation differences (./ segments) normalize away.
+      expect(
+        containsAllMatchIdentities([a], [{ ...a, absolutePath: '/w/./a.txt' }]),
+      ).toBe(true);
     });
   });
 });

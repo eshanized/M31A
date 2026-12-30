@@ -44,8 +44,10 @@ import { RIP_GREP_DEFINITION } from './definitions/coreTools.js';
 import { resolveToolDeclaration } from './definitions/resolver.js';
 import {
   type GrepMatch,
+  containsAllMatchIdentities,
   createRipgrepParseStats,
   formatGrepResults,
+  getGrepMatchIdentity,
   mergeEnrichedMatches,
   normalizePathForComparison,
   parseRipgrepJsonLine,
@@ -597,9 +599,11 @@ class GrepToolInvocation extends BaseToolInvocation<
       }
 
       const cancelledDuringEnrichment = signal.aborted;
-      const enrichedMatchCount = enrichedMatches.filter(
-        (m) => !m.isContext,
-      ).length;
+      // Count unique enrichment-pass match identities, not raw events:
+      // duplicates in enrichment output are one match.
+      const enrichedMatchCount = new Set(
+        enrichedMatches.filter((m) => !m.isContext).map(getGrepMatchIdentity),
+      ).size;
       if (enrichedMatches.length === 0) {
         // Empty enrichment must not replace confirmed first-pass matches.
         return {
@@ -613,12 +617,19 @@ class GrepToolInvocation extends BaseToolInvocation<
       }
 
       const merged = mergeEnrichedMatches(allMatches, enrichedMatches);
-      const mergedMatchCount = merged.filter((m) => !m.isContext).length;
+      // Completeness is identity-based: the merge preserves every
+      // authoritative match, so comparing merged vs initial counts can
+      // never detect a missing enrichment match. Incomplete iff any
+      // first-pass match identity is absent from the enrichment pass.
+      const missingFromEnrichment = !containsAllMatchIdentities(
+        allMatches,
+        enrichedMatches,
+      );
       return {
         matches: merged,
         effectiveContext: contextLines,
         ran: true,
-        incomplete: cancelledDuringEnrichment || mergedMatchCount < matchCount,
+        incomplete: cancelledDuringEnrichment || missingFromEnrichment,
         cancelled: cancelledDuringEnrichment,
         enrichedMatchCount,
         stats: enrichedResult.stats,
