@@ -30,8 +30,8 @@
 - **Understand a repository.** Search files, inspect Git changes, query installed language servers, and trace static dependencies with M31A Impact (`/impact`): direct and transitive dependents, callers, affected tests, and dependency paths.
 - **Make changes with control.** Propose and apply file edits, run shell commands, and track work with plans and tasks. Workspace trust, approval modes (`default`, `auto_edit`, `plan`, `yolo`), policy rules, and optional sandboxing govern what runs without your confirmation.
 - **Resume work across sessions.** Durable sessions and checkpoints support resume, rewind, and recovery of interrupted turns. Supported OpenCode sessions can be continued in M31A.
-- **Delegate and extend.** Focused subagents, MCP servers, Agent Skills, lifecycle hooks, and ACP clients fit M31A into your toolchain. Headless runs (`m31a --prompt ...`) support `text`, `json`, and `stream-json` output for scripts and CI.
-- **Work remotely (optional).** Pair a private Telegram chat with the local gateway to send tasks and answer approval requests away from your desk; the repository and provider key stay on your machine.
+- **Delegate and extend.** Focused subagents, MCP servers, Agent Skills, lifecycle hooks, and an ACP server endpoint for editor clients fit M31A into your toolchain. Headless runs (`m31a --prompt ...`) support `text`, `json`, and `stream-json` output for scripts and CI.
+- **Work remotely (optional).** Pair a private Telegram chat with the local gateway (bring your own Telegram bot and Telegram Serverless or self-hosted relay backend) to send tasks and answer approval requests away from your desk; the repository and provider key stay on your machine.
 
 Experimental features (agent teams, browser automation, voice dictation) are off by default, require explicit configuration, and are not required for normal use of this package.
 
@@ -41,7 +41,7 @@ This package installs the M31A binary only; it does not include a model subscrip
 
 ## About this Chocolatey package
 
-This package delivers the official standalone Windows x64 build of M31A. Node.js is bundled in the executable, so no separate Node.js installation is required. Installation downloads the official release ZIP from GitHub Releases, verifies its SHA-256 checksum, extracts `m31a.exe` and its companion resources (`worker/`, `builtin/`, `bundled/`, `docs/`), and puts `m31a` on your PATH through Chocolatey's shim. It does not install provider accounts, credentials, or language servers.
+This package delivers the official standalone Windows x64 build of M31A. Node.js is bundled in the executable, so no separate Node.js installation is required. Installation downloads the official release ZIP from GitHub Releases, verifies its SHA-256 checksum, extracts `m31a.exe` and its companion resources (`worker/`, `builtin/`, `bundled/`, `docs/`, `vendor/`, `fonts/`), and puts `m31a` on your PATH through Chocolatey's shim. It does not install provider accounts, credentials, or language servers.
 
 ## Installation and first run
 

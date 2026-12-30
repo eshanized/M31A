@@ -28,22 +28,61 @@ import {
 
 const REPO_ROOT = resolve(import.meta.dirname, '../..');
 
-/** Minimal well-formedness check: every opened element must close in order. */
+/**
+ * Minimal well-formedness check: every opened element must close in
+ * order. Scans tags in place (skipping declarations, comments, and
+ * quoted attribute values) instead of stripping markup with regex
+ * replacements.
+ */
 function expectWellFormedXml(xml: string) {
-  const withoutDeclarations = xml
-    .replace(/<\?xml[\s\S]*?\?>/g, '')
-    .replace(/<!--[\s\S]*?-->/g, '');
   const stack: string[] = [];
-  const tagPattern = /<(\/?)([A-Za-z][\w.-]*)((?:"[^"]*"|[^">])*)>/g;
-  let match: RegExpExecArray | null;
-  while ((match = tagPattern.exec(withoutDeclarations)) !== null) {
-    const [, closing, name] = match;
-    const selfClosing = match[0].endsWith('/>');
-    if (closing) {
+  let i = 0;
+  while (i < xml.length) {
+    const start = xml.indexOf('<', i);
+    if (start === -1) break;
+    if (xml.startsWith('<!--', start)) {
+      const end = xml.indexOf('-->', start + 4);
+      expect(end, 'unterminated XML comment').toBeGreaterThanOrEqual(0);
+      i = end + 3;
+      continue;
+    }
+    if (xml.startsWith('<?', start)) {
+      const end = xml.indexOf('?>', start + 2);
+      expect(end, 'unterminated XML declaration').toBeGreaterThanOrEqual(0);
+      i = end + 2;
+      continue;
+    }
+    if (xml.startsWith('<!', start)) {
+      const end = xml.indexOf('>', start + 2);
+      expect(end, 'unterminated XML declaration').toBeGreaterThanOrEqual(0);
+      i = end + 1;
+      continue;
+    }
+    // Find the tag's closing '>', ignoring '>' inside quoted attributes.
+    let end = start + 1;
+    let quote: string | null = null;
+    while (end < xml.length) {
+      const ch = xml[end];
+      if (quote !== null) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '>') {
+        break;
+      }
+      end++;
+    }
+    expect(end, 'unterminated XML tag').toBeLessThan(xml.length);
+    const inside = xml.slice(start + 1, end).trim();
+    const nameMatch = /^\/?([A-Za-z][\w.-]*)/.exec(inside);
+    expect(nameMatch, `malformed XML tag at offset ${start}`).not.toBeNull();
+    const name = nameMatch![1];
+    if (inside.startsWith('/')) {
       expect(stack.pop()).toBe(name);
-    } else if (!selfClosing) {
+    } else if (!inside.endsWith('/')) {
       stack.push(name);
     }
+    i = end + 1;
   }
   expect(stack).toEqual([]);
 }
@@ -199,6 +238,10 @@ describe('packaging metadata and templates', () => {
     for (const dir of REQUIRED_COMPANION_DIRS) {
       expect(uninstall).toContain(`'${dir}'`);
     }
+    // vendor/ and fonts/ also ship in the release ZIP payload, so the
+    // uninstaller must remove them too (guarded by Test-Path).
+    expect(uninstall).toContain("'vendor'");
+    expect(uninstall).toContain("'fonts'");
   });
 
   it('ships a 512x512 transparent PNG chocolatey icon from the official artwork', () => {
@@ -242,6 +285,9 @@ describe('packaging metadata and templates', () => {
       'choco install m31a -y',
       'm31a --help',
       'SHA-256',
+      '`vendor/`',
+      '`fonts/`',
+      'bring your own Telegram bot',
       'NVIDIA_API_KEY',
       'https://m31a.tonmoyinfrastructure.org/',
       'https://eshanized.is-a.dev/M31A/',
@@ -324,13 +370,22 @@ describe('packaging metadata and templates', () => {
     );
     expect(stampScript).toContain("'__ICON_URL__' = $IconUrl");
     expect(stampScript).toContain('assets\\chocolatey\\m31a.png');
-    expect(stampScript).toContain('raw\\.githubusercontent\\.com');
+    // iconUrl is allowlisted to pinned jsDelivr/Statically URLs for this
+    // repository, so arbitrary hosts and raw GitHub URLs are rejected.
+    expect(stampScript).toContain('cdn\\.jsdelivr\\.net/gh/');
+    expect(stampScript).toContain('cdn\\.statically\\.io/gh/');
+    expect(stampScript).toContain('$validIconUrlPattern');
     expect(stampScript).toContain('-gt 4000');
     expect(stampScript).toContain('choco install m31a -y');
     // Metadata-only revision support: four-part package version of the
-    // release version, leaving the download URL/checksum untouched.
+    // release version, leaving the download URL/checksum untouched. The
+    // revision must be a positive Int32-range integer (NuGet rejects
+    // larger values and normalizes '.0' away), and a revision requires
+    // an explicit -IconUrl because its tag may predate the icon asset.
     expect(stampScript).toContain('$PackageVersion');
     expect(stampScript).toContain('$effectivePackageVersion');
+    expect(stampScript).toContain('2147483647');
+    expect(stampScript).toContain('requires an explicit -IconUrl');
   });
 
   it('validates complete SEA payload directories and fails on missing assets', () => {

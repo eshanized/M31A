@@ -42,8 +42,21 @@ if (-not $Tag.StartsWith('v')) {
 
 $effectivePackageVersion = $Version
 if ($PackageVersion) {
-  if ($PackageVersion -ne $Version -and $PackageVersion -notmatch "^$([regex]::Escape($Version))\.\d+$") {
-    throw "PackageVersion must equal Version ('$Version') or be a four-part revision of it such as '$Version.20261229' (got '$PackageVersion')."
+  if ($PackageVersion -ne $Version) {
+    if ($PackageVersion -notmatch "^$([regex]::Escape($Version))\.(\d+)$") {
+      throw "PackageVersion must equal Version ('$Version') or be a four-part revision of it such as '$Version.20261229' (got '$PackageVersion')."
+    }
+    # NuGet/Chocolatey normalize a trailing '.0' away (colliding with the
+    # already-published three-part version) and reject revision numbers
+    # above Int32.MaxValue at pack time (CHCU0001); reject both here with
+    # a clear message instead of letting 'choco pack' discover them.
+    $revision = $Matches[1]
+    if ($revision -notmatch '^[1-9]\d*$') {
+      throw "PackageVersion revision must be a positive integer without leading zeros (got '$PackageVersion')."
+    }
+    if ($revision.Length -gt 10 -or [long]$revision -gt 2147483647) {
+      throw "PackageVersion revision exceeds the maximum supported value 2147483647 (got '$PackageVersion')."
+    }
   }
   $effectivePackageVersion = $PackageVersion
 }
@@ -87,7 +100,12 @@ if (-not $isPng -or (Read-BigEndianUInt32 $iconBytes 16) -ne 512 -or (Read-BigEn
 
 if (-not $IconUrl) {
   if ($effectivePackageVersion -ne $Version) {
-    Write-Warning "Metadata revision $effectivePackageVersion uses the tag-pinned icon URL for $Tag; if that tagged tree predates assets/chocolatey/m31a.png, pass -IconUrl pointing at a ref/commit that contains the asset."
+    # A metadata revision targets an already-published release whose tag
+    # may predate the icon asset; the tag-pinned default URL would then
+    # 404 and silently regress the listing to the placeholder icon.
+    # Refuse to stamp until the maintainer picks a ref/commit that
+    # actually contains assets/chocolatey/m31a.png.
+    throw "Metadata revision $effectivePackageVersion requires an explicit -IconUrl pointing at a ref/commit that contains assets/chocolatey/m31a.png (the tag-pinned URL for $Tag may not exist)."
   }
   $IconUrl = "https://cdn.jsdelivr.net/gh/$RepoSlug@$Tag/assets/chocolatey/m31a.png"
 }
@@ -142,20 +160,22 @@ try {
 }
 
 # Validate the stamped listing metadata so branding regressions fail the
-# release instead of reaching chocolatey.org: iconUrl must be an HTTPS
-# jsDelivr PNG for this package's icon asset (never a raw GitHub URL,
-# CPMR0076), and the description must be present, within the 4000-char
-# limit (CPMR0026), use valid Markdown headings (CPMR0030), and keep its
+# release instead of reaching chocolatey.org: iconUrl must be a
+# ref/commit-pinned jsDelivr (or Statically) HTTPS URL for this
+# repository's icon asset -- an allowlist, not just a suffix check, so an
+# arbitrary host or a raw GitHub URL (CPMR0076) cannot slip through --
+# and the description must be present, within the 4000-char limit
+# (CPMR0026), use valid Markdown headings (CPMR0030), and keep its
 # essential installation section.
 $metadata = $nuspec.package.metadata
 if ($metadata.version -ne $effectivePackageVersion) {
   throw "Generated nuspec version '$($metadata.version)' does not match expected package version '$effectivePackageVersion'."
 }
 $generatedIconUrl = [string]$metadata.iconUrl
-if ($generatedIconUrl -notmatch '^https://' -or
-    $generatedIconUrl -notlike '*/assets/chocolatey/m31a.png' -or
-    $generatedIconUrl -match 'raw\.githubusercontent\.com') {
-  throw "Generated nuspec iconUrl is missing or not the intended HTTPS PNG asset (got '$generatedIconUrl')."
+$repoSlugPattern = [regex]::Escape($RepoSlug)
+$validIconUrlPattern = "^(?:https://cdn\.jsdelivr\.net/gh/${repoSlugPattern}@[^/@?#]+/assets/chocolatey/m31a\.png|https://cdn\.statically\.io/gh/${repoSlugPattern}/[^/@?#]+/assets/chocolatey/m31a\.png)$"
+if ($generatedIconUrl -notmatch $validIconUrlPattern) {
+  throw "Generated nuspec iconUrl is missing or not a pinned jsDelivr/Statically URL for $RepoSlug's assets/chocolatey/m31a.png (got '$generatedIconUrl')."
 }
 $description = [string]$metadata.description
 if ($description.Length -lt 30 -or $description.Length -gt 4000) {
