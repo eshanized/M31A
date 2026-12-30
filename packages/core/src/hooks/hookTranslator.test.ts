@@ -488,6 +488,183 @@ describe('HookTranslator', () => {
     });
   });
 
+  // Regression tests for https://github.com/eshanized/M31A/issues/380:
+  // thought parts must not be exposed in hook request/response payloads,
+  // and the reverse merge must stay aligned with what the forward
+  // translation emitted.
+  describe('thought part exclusion (#380)', () => {
+    it('should exclude thought:true parts from hook request messages', () => {
+      const sdkRequest = {
+        model: 'm31a-1.5-flash',
+        contents: [
+          {
+            role: 'model',
+            parts: [
+              { text: 'ordinary-start ' },
+              { text: 'SECRET_THOUGHT', thought: true },
+              { text: 'ordinary-end' },
+              { text: ' explicit-false', thought: false },
+            ],
+          },
+        ],
+      } as unknown as GenerateContentParameters;
+
+      const hookRequest = translator.toHookLLMRequest(sdkRequest);
+
+      expect(hookRequest.messages).toEqual([
+        {
+          role: 'model',
+          content: 'ordinary-start ordinary-end explicit-false',
+        },
+      ]);
+    });
+
+    it('should not emit a hook message for thought-only content', () => {
+      const sdkRequest = {
+        model: 'm31a-1.5-flash',
+        contents: [
+          { role: 'user', parts: [{ text: 'Question' }] },
+          {
+            role: 'model',
+            parts: [{ text: 'ONLY_THOUGHT', thought: true }],
+          },
+          { role: 'model', parts: [{ text: 'Answer' }] },
+        ],
+      } as unknown as GenerateContentParameters;
+
+      const hookRequest = translator.toHookLLMRequest(sdkRequest);
+
+      expect(hookRequest.messages).toEqual([
+        { role: 'user', content: 'Question' },
+        { role: 'model', content: 'Answer' },
+      ]);
+    });
+
+    it('should exclude thought parts from response candidates with a consistent top-level text', () => {
+      const sdkResponse = {
+        candidates: [
+          {
+            content: {
+              role: 'model',
+              parts: [
+                { text: 'ordinary-start ' },
+                { text: 'SECRET_THOUGHT', thought: true },
+                { text: 'ordinary-end' },
+              ],
+            },
+            finishReason: 'STOP',
+            index: 0,
+          },
+          {
+            content: {
+              role: 'model',
+              parts: [
+                { text: 'cand2-ordinary ' },
+                { text: 'CAND2_THOUGHT', thought: true },
+              ],
+            },
+            finishReason: 'STOP',
+            index: 1,
+          },
+        ],
+      } as unknown as GenerateContentResponse;
+
+      const hookResponse = translator.toHookLLMResponse(sdkResponse);
+
+      expect(hookResponse.text).toBe('ordinary-start ordinary-end');
+      expect(hookResponse.candidates[0]?.content.parts).toEqual([
+        'ordinary-start ',
+        'ordinary-end',
+      ]);
+      expect(hookResponse.candidates[0]?.content.parts.join('')).toBe(
+        hookResponse.text,
+      );
+      expect(hookResponse.candidates[1]?.content.parts).toEqual([
+        'cand2-ordinary ',
+      ]);
+    });
+
+    it('should preserve thought parts untouched when merging hook text back', () => {
+      const thoughtPart = {
+        text: 'internal reasoning',
+        thought: true,
+        thoughtSignature: 'sig-123',
+      };
+      const baseRequest = {
+        model: 'm31a-2.0-flash',
+        contents: [
+          {
+            role: 'model',
+            parts: [
+              thoughtPart,
+              { text: 'Searching.' },
+              { functionCall: { name: 'search', args: { q: 'test' } } },
+            ],
+          },
+        ],
+      } as unknown as GenerateContentParameters;
+
+      // Forward: the hook only ever sees ordinary text.
+      const hookRequest = translator.toHookLLMRequest(baseRequest);
+      expect(hookRequest.messages).toEqual([
+        { role: 'model', content: 'Searching.' },
+      ]);
+
+      hookRequest.messages = [
+        { role: 'model', content: 'Searching. [MODIFIED]' },
+      ];
+      const result = translator.fromHookLLMRequest(hookRequest, baseRequest);
+      const contents = result.contents as Array<{
+        role: string;
+        parts: Array<Record<string, unknown>>;
+      }>;
+
+      expect(contents).toHaveLength(1);
+      expect(contents[0]?.parts).toEqual([
+        { text: 'Searching. [MODIFIED]' },
+        thoughtPart,
+        { functionCall: { name: 'search', args: { q: 'test' } } },
+      ]);
+    });
+
+    it('should not misalign hook messages when thought-only content is interleaved', () => {
+      const baseRequest = {
+        model: 'm31a-2.0-flash',
+        contents: [
+          { role: 'user', parts: [{ text: 'Q1' }] },
+          {
+            role: 'model',
+            parts: [{ text: 'SECRET_THOUGHT', thought: true }],
+          },
+          { role: 'model', parts: [{ text: 'A1' }] },
+        ],
+      } as unknown as GenerateContentParameters;
+
+      const hookRequest: LLMRequest = {
+        model: 'm31a-2.0-flash',
+        messages: [
+          { role: 'user', content: 'Q1-modified' },
+          { role: 'model', content: 'A1-modified' },
+        ],
+      };
+
+      const result = translator.fromHookLLMRequest(hookRequest, baseRequest);
+      const contents = result.contents as Array<{
+        role: string;
+        parts: Array<Record<string, unknown>>;
+      }>;
+
+      expect(contents).toHaveLength(3);
+      expect(contents[0]?.parts[0]?.['text']).toBe('Q1-modified');
+      // Thought-only entry was skipped by toHookLLMRequest, so it must be
+      // preserved untouched and must not consume the second hook message.
+      expect(contents[1]?.parts).toEqual([
+        { text: 'SECRET_THOUGHT', thought: true },
+      ]);
+      expect(contents[2]?.parts[0]?.['text']).toBe('A1-modified');
+    });
+  });
+
   describe('Tool Config Translation', () => {
     it('should convert SDK tool config to hook format', () => {
       const sdkToolConfig = {

@@ -87,14 +87,23 @@ export abstract class HookTranslator {
 }
 
 /**
- * Type guard to check if a value has a text property
+ * Type guard for text that may be exposed through the stable hook API.
+ *
+ * Thought parts (`thought: true`) carry internal reasoning, so they are not
+ * ordinary conversation text: the GenAI response-text accessor and
+ * `getResponseText()` both exclude them, and the hook translator must apply
+ * the same policy in every extraction path (#380). On the reverse path
+ * (`fromHookLLMRequest`) this guard classifies thought parts as
+ * non-visible parts so they are preserved untouched instead of being
+ * exposed to, or consumed by, hooks.
  */
-function hasTextProperty(value: unknown): value is { text: string } {
+function hasHookVisibleText(value: unknown): value is { text: string } {
   return (
     typeof value === 'object' &&
     value !== null &&
     'text' in value &&
-    typeof (value as { text: unknown }).text === 'string'
+    typeof value.text === 'string' &&
+    !('thought' in value && value.thought)
   );
 }
 
@@ -184,9 +193,10 @@ export class HookTranslatorGenAIv1 extends HookTranslator {
             ? content.parts
             : [content.parts];
 
-          // Extract only text parts - intentionally filtering out non-text content
+          // Extract only hook-visible text parts - intentionally filtering
+          // out non-text content and thought parts (see hasHookVisibleText)
           const textContent = parts
-            .filter(hasTextProperty)
+            .filter(hasHookVisibleText)
             .map((part) => part.text)
             .join('');
 
@@ -289,10 +299,19 @@ export class HookTranslatorGenAIv1 extends HookTranslator {
         }
 
         const parts: Part[] = content.parts ?? [];
-        const hasText = parts.some(hasTextProperty);
         const baseContent: Content = { ...content, parts };
 
-        if (!hasText) {
+        // Mirror toHookLLMRequest exactly: an entry contributed a hook
+        // message only when its hook-visible text joins to a non-empty
+        // string. Thought-only and empty-text entries are therefore
+        // preserved untouched below instead of consuming a hook message
+        // that belongs to a later entry (#380).
+        const visibleTextContent = parts
+          .filter(hasHookVisibleText)
+          .map((part) => part.text)
+          .join('');
+
+        if (!visibleTextContent) {
           // toHookLLMRequest skipped this entry — preserve it untouched so
           // tool-call/response history is not lost.
           merged.push(baseContent);
@@ -300,21 +319,22 @@ export class HookTranslatorGenAIv1 extends HookTranslator {
         }
 
         // This entry contributed a message — merge the hook's text back in
-        // and keep any non-text parts in their original order.
+        // and keep any non-visible parts (thought, function call/response,
+        // etc.) in their original order.
         if (messageIndex < hookRequest.messages.length) {
           const message = hookRequest.messages[messageIndex++];
           const newText =
             typeof message.content === 'string'
               ? message.content
               : String(message.content);
-          const nonTextParts = parts.filter(
-            (p): p is Part => !hasTextProperty(p),
+          const nonVisibleParts = parts.filter(
+            (p): p is Part => !hasHookVisibleText(p),
           );
 
           merged.push({
             ...baseContent,
             role: message.role === 'model' ? 'model' : message.role,
-            parts: [{ text: newText }, ...nonTextParts],
+            parts: [{ text: newText }, ...nonVisibleParts],
           });
         } else {
           merged.push(baseContent);
@@ -377,10 +397,12 @@ export class HookTranslatorGenAIv1 extends HookTranslator {
     return {
       text: getResponseText(sdkResponse) ?? undefined,
       candidates: (sdkResponse.candidates || []).map((candidate) => {
-        // Extract text parts from the candidate
+        // Extract ordinary (non-thought) text parts from the candidate so
+        // candidate-level content follows the same policy as the top-level
+        // `text` computed via getResponseText() above (#380).
         const textParts =
           candidate.content?.parts
-            ?.filter(hasTextProperty)
+            ?.filter(hasHookVisibleText)
             .map((part) => part.text) || [];
 
         return {
