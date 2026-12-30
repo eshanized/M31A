@@ -774,6 +774,135 @@ describe('HookEventHandler', () => {
     });
   });
 
+  // Regression tests for https://github.com/eshanized/M31A/issues/380:
+  // thought parts must not reach hooks in any model-event payload.
+  describe('thought part exclusion in model hook payloads (#380)', () => {
+    const thoughtRequest = {
+      model: 'm31a-pro',
+      contents: [
+        {
+          role: 'model',
+          parts: [
+            { text: 'ordinary-start ' },
+            { text: 'SECRET_THOUGHT', thought: true },
+            { text: 'ordinary-end' },
+          ],
+        },
+      ],
+    } as unknown as GenerateContentParameters;
+
+    const setupPlan = (eventName: HookEventName) => {
+      const mockHook: HookConfig = {
+        type: HookType.Command,
+        command: './model-hook.sh',
+      };
+      vi.mocked(mockHookPlanner.createExecutionPlan).mockReturnValue({
+        eventName,
+        hookConfigs: [mockHook],
+        sequential: false,
+      });
+      vi.mocked(mockHookRunner.executeHooksParallel).mockResolvedValue([]);
+      vi.mocked(mockHookAggregator.aggregateResults).mockReturnValue({
+        success: true,
+        allOutputs: [],
+        errors: [],
+        totalDuration: 0,
+      });
+      return mockHook;
+    };
+
+    it('should exclude thought parts from the BeforeModel llm_request', async () => {
+      setupPlan(HookEventName.BeforeModel);
+
+      await hookEventHandler.fireBeforeModelEvent(thoughtRequest);
+
+      expect(mockHookRunner.executeHooksParallel).toHaveBeenCalledWith(
+        expect.anything(),
+        HookEventName.BeforeModel,
+        expect.objectContaining({
+          llm_request: expect.objectContaining({
+            messages: [
+              { role: 'model', content: 'ordinary-start ordinary-end' },
+            ],
+          }),
+        }),
+        expect.any(Function),
+        expect.any(Function),
+      );
+    });
+
+    it('should exclude thought parts from the BeforeToolSelection llm_request', async () => {
+      setupPlan(HookEventName.BeforeToolSelection);
+
+      await hookEventHandler.fireBeforeToolSelectionEvent(thoughtRequest);
+
+      expect(mockHookRunner.executeHooksParallel).toHaveBeenCalledWith(
+        expect.anything(),
+        HookEventName.BeforeToolSelection,
+        expect.objectContaining({
+          llm_request: expect.objectContaining({
+            messages: [
+              { role: 'model', content: 'ordinary-start ordinary-end' },
+            ],
+          }),
+        }),
+        expect.any(Function),
+        expect.any(Function),
+      );
+    });
+
+    it('should exclude thought parts from the AfterModel llm_request and llm_response', async () => {
+      setupPlan(HookEventName.AfterModel);
+
+      const thoughtResponse = {
+        candidates: [
+          {
+            content: {
+              role: 'model',
+              parts: [
+                { text: 'ordinary-start ' },
+                { text: 'SECRET_THOUGHT', thought: true },
+                { text: 'ordinary-end' },
+              ],
+            },
+            finishReason: 'STOP',
+            index: 0,
+          },
+        ],
+      } as unknown as GenerateContentResponse;
+
+      await hookEventHandler.fireAfterModelEvent(
+        thoughtRequest,
+        thoughtResponse,
+      );
+
+      expect(mockHookRunner.executeHooksParallel).toHaveBeenCalledWith(
+        expect.anything(),
+        HookEventName.AfterModel,
+        expect.objectContaining({
+          llm_request: expect.objectContaining({
+            messages: [
+              { role: 'model', content: 'ordinary-start ordinary-end' },
+            ],
+          }),
+          llm_response: expect.objectContaining({
+            text: 'ordinary-start ordinary-end',
+            candidates: [
+              expect.objectContaining({
+                content: {
+                  role: 'model',
+                  parts: ['ordinary-start ', 'ordinary-end'],
+                },
+              }),
+            ],
+          }),
+        }),
+        expect.any(Function),
+        expect.any(Function),
+      );
+    });
+  });
+
   describe('failure suppression', () => {
     it('should suppress duplicate feedback for the same failing hook and request context', async () => {
       const mockHook: HookConfig = {
