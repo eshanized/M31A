@@ -144,7 +144,7 @@
     "@types/shell-quote": "1.7.5",
     "@types/ws": "8.18.2",
     "@vitest/eslint-plugin": "1.6.27",
-    "cross-env": "7.0.3",
+    "cross-env": "10.1.0",
     "depcheck": "1.4.7",
     "esbuild": "0.28.2",
     "esbuild-plugin-wasm": "1.1.0",
