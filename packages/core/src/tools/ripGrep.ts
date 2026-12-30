@@ -15,6 +15,8 @@ import {
   type ToolInvocation,
   type ToolResult,
   type ExecuteOptions,
+  type GrepSearchDiagnostics,
+  type GrepSearchOutcome,
 } from './tools.js';
 import { ToolErrorType } from './tool-error.js';
 import {
@@ -40,9 +42,34 @@ import {
 } from './constants.js';
 import { RIP_GREP_DEFINITION } from './definitions/coreTools.js';
 import { resolveToolDeclaration } from './definitions/resolver.js';
-import { type GrepMatch, formatGrepResults } from './grep-utils.js';
+import {
+  type GrepMatch,
+  containsAllMatchIdentities,
+  createRipgrepParseStats,
+  formatGrepResults,
+  getGrepMatchIdentity,
+  mergeEnrichedMatches,
+  normalizePathForComparison,
+  parseRipgrepJsonLine,
+  type RipgrepParseStats,
+} from './grep-utils.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function mergeParseStats(
+  target: RipgrepParseStats,
+  source: RipgrepParseStats,
+): void {
+  target.rawLines += source.rawLines;
+  target.matchEvents += source.matchEvents;
+  target.contextEvents += source.contextEvents;
+  target.parsedMatches += source.parsedMatches;
+  target.droppedMalformedJson += source.droppedMalformedJson;
+  target.droppedUndecodable += source.droppedUndecodable;
+  target.droppedOutsideBasePath += source.droppedOutsideBasePath;
+  target.ignoredNonMatchEvents += source.ignoredNonMatchEvents;
+  target.excludedByPattern += source.excludedByPattern;
+}
 
 /**
  * Resolves the path to the ripgrep binary, either bundled or system-level.
@@ -181,6 +208,11 @@ class GrepToolInvocation extends BaseToolInvocation<
     try {
       // Default to '.' if path is explicitly undefined/null.
       // This forces CWD search instead of 'all workspaces' search by default.
+      // NOTE: this intentionally differs from legacy GrepTool, which searches
+      // all workspace directories when dir_path is omitted. The ripgrep
+      // default (target dir only) is the tested contract for the primary
+      // SearchText backend; callers needing other workspaces pass dir_path
+      // explicitly, which is validated against the workspace below.
       const pathParam = this.params.dir_path || '.';
       const fsService = this.config.getFileSystemService();
       const rawDir = path.resolve(this.config.getTargetDir(), pathParam);
@@ -301,8 +333,16 @@ class GrepToolInvocation extends BaseToolInvocation<
 
       let allMatches: GrepMatch[];
       let effectiveContext: number | undefined;
+      const diagnostics: GrepSearchDiagnostics = { backend: 'ripgrep' };
+      const aggregateStats = createRipgrepParseStats();
+      let enrichmentIncomplete = false;
+      let cancelled = false;
+      const timeoutError = () =>
+        new Error(
+          `Operation timed out after ${timeoutMs}ms. In large repositories, consider narrowing your search scope by specifying a 'dir_path' or an 'include_pattern'.`,
+        );
       try {
-        allMatches = await this.performRipgrepSearch({
+        const initial = await this.performRipgrepSearch({
           pattern: this.params.pattern,
           path: searchDirAbs,
           include_pattern: this.params.include_pattern,
@@ -317,22 +357,55 @@ class GrepToolInvocation extends BaseToolInvocation<
           max_matches_per_file: this.params.max_matches_per_file,
           signal: timeoutController.signal,
         });
+        allMatches = initial.matches;
+        mergeParseStats(aggregateStats, initial.stats);
+
+        // execStreaming treats aborts as a silent early return; surface a
+        // cancellation/timeout during the authoritative first pass as an
+        // error instead of conflating it with a genuine zero-match result.
+        if (timeoutController.signal.aborted) {
+          if (signal.aborted) {
+            cancelled = true;
+            const abortError = new Error('Search cancelled by user.');
+            abortError.name = 'AbortError';
+            throw abortError;
+          }
+          throw timeoutError();
+        }
+
+        const nonContextCount = (ms: GrepMatch[]) =>
+          ms.filter((m) => !m.isContext).length;
+        diagnostics.matchesBeforeFilter = nonContextCount(allMatches);
+        diagnostics.initialMatchCount = diagnostics.matchesBeforeFilter;
 
         if (!this.params.no_ignore) {
           const getMatchAbsPath = (m: GrepMatch) =>
             m.absolutePath || path.resolve(searchDirAbs, m.filePath);
-          const uniqueFiles = Array.from(
-            new Set(allMatches.map(getMatchAbsPath)),
-          );
+          // Keep original path representations for filesystem operations;
+          // normalized forms are used only as comparison keys.
+          const uniqueByKey = new Map<string, string>();
+          for (const m of allMatches) {
+            const abs = getMatchAbsPath(m);
+            uniqueByKey.set(normalizePathForComparison(abs), abs);
+          }
+          const uniqueFiles = Array.from(uniqueByKey.values());
           const allowedFiles =
             this.fileDiscoveryService.filterFiles(uniqueFiles);
-          const allowedSet = new Set(allowedFiles);
+          // Compare on normalized identity, not raw strings, so a path
+          // representation difference cannot silently discard valid matches.
+          const allowedSet = new Set(
+            allowedFiles.map(normalizePathForComparison),
+          );
+          diagnostics.candidateFiles = uniqueFiles.length;
+          diagnostics.acceptedFiles = allowedFiles.length;
+          diagnostics.rejectedFiles = uniqueFiles.length - allowedFiles.length;
           allMatches = allMatches.filter((m) =>
-            allowedSet.has(getMatchAbsPath(m)),
+            allowedSet.has(normalizePathForComparison(getMatchAbsPath(m))),
           );
         }
+        diagnostics.matchesAfterFilter = nonContextCount(allMatches);
 
-        const matchCount = allMatches.filter((m) => !m.isContext).length;
+        const matchCount = nonContextCount(allMatches);
         const enriched = await this.enrichWithRipgrepAutoContext(
           allMatches,
           matchCount,
@@ -340,18 +413,72 @@ class GrepToolInvocation extends BaseToolInvocation<
           searchDirAbs,
           timeoutController.signal,
         );
+        // Enrichment is best-effort presentation only: the helper guarantees
+        // first-pass matches survive (see mergeEnrichedMatches), and reports
+        // incompleteness instead of throwing it over confirmed results.
         allMatches = enriched.matches;
         effectiveContext = enriched.effectiveContext;
+        enrichmentIncomplete = enriched.incomplete;
+        diagnostics.enrichmentRan = enriched.ran;
+        diagnostics.enrichmentIncomplete = enriched.incomplete;
+        diagnostics.enrichedMatchCount = enriched.enrichedMatchCount;
+        if (enriched.cancelled) {
+          cancelled = true;
+        }
+        if (enriched.stats) {
+          mergeParseStats(aggregateStats, enriched.stats);
+        }
       } catch (error) {
         if (timeoutController.signal.aborted && !signal.aborted) {
-          throw new Error(
-            `Operation timed out after ${timeoutMs}ms. In large repositories, consider narrowing your search scope by specifying a 'dir_path' or an 'include_pattern'.`,
-          );
+          throw timeoutError();
         }
         throw error;
       } finally {
         clearTimeout(timeoutId);
         signal.removeEventListener('abort', onAbort);
+      }
+
+      diagnostics.rawMatchEvents =
+        aggregateStats.matchEvents + aggregateStats.contextEvents;
+      diagnostics.parsedMatches = aggregateStats.parsedMatches;
+      diagnostics.droppedMalformedJson = aggregateStats.droppedMalformedJson;
+      diagnostics.droppedUndecodable = aggregateStats.droppedUndecodable;
+      diagnostics.droppedOutsideBasePath =
+        aggregateStats.droppedOutsideBasePath;
+      diagnostics.finalMatchCount = allMatches.filter(
+        (m) => !m.isContext,
+      ).length;
+      if (cancelled) {
+        diagnostics.cancelled = true;
+      }
+      debugLogger.debug(
+        `[GrepTool] search diagnostics: ${JSON.stringify(diagnostics)}`,
+      );
+
+      const droppedParseEvents =
+        aggregateStats.droppedMalformedJson + aggregateStats.droppedUndecodable;
+      let outcome: GrepSearchOutcome;
+      if (allMatches.some((m) => !m.isContext)) {
+        if (enrichmentIncomplete) {
+          outcome = 'enrichment_incomplete';
+        } else if (droppedParseEvents > 0) {
+          outcome = 'parse_incomplete';
+        } else if ((diagnostics.rejectedFiles ?? 0) > 0) {
+          outcome = 'partial_results';
+        } else {
+          outcome = 'matches_found';
+        }
+      } else if (
+        (diagnostics.matchesBeforeFilter ?? 0) > 0 &&
+        (diagnostics.matchesAfterFilter ?? 0) === 0
+      ) {
+        outcome = 'matches_filtered';
+      } else if (droppedParseEvents > 0) {
+        outcome = 'parse_incomplete';
+      } else if (enrichmentIncomplete) {
+        outcome = 'enrichment_incomplete';
+      } else {
+        outcome = 'no_matches';
       }
 
       const searchLocationDescription = `in path "${searchDirDisplay}"`;
@@ -364,6 +491,7 @@ class GrepToolInvocation extends BaseToolInvocation<
         searchLocationDescription,
         totalMaxMatches,
         fsService,
+        { outcome, diagnostics },
       );
       return {
         ...result,
@@ -391,27 +519,60 @@ class GrepToolInvocation extends BaseToolInvocation<
     }
   }
 
+  /**
+   * Best-effort second ripgrep pass that adds surrounding context lines.
+   *
+   * INVARIANT: the first-pass result set is authoritative. This helper must
+   * never erase a confirmed match -- an empty, failed, malformed, partial,
+   * or cancelled enrichment pass falls back to (or merges over) the initial
+   * matches and reports `incomplete` instead of throwing over them.
+   * Explicit user context options bypass this helper entirely, preserving
+   * their existing semantics.
+   */
   private async enrichWithRipgrepAutoContext(
     allMatches: GrepMatch[],
     matchCount: number,
     totalMaxMatches: number,
     searchDirAbs: string,
     signal: AbortSignal,
-  ): Promise<{ matches: GrepMatch[]; effectiveContext?: number }> {
-    if (
+  ): Promise<{
+    matches: GrepMatch[];
+    effectiveContext?: number;
+    ran: boolean;
+    incomplete: boolean;
+    cancelled: boolean;
+    enrichedMatchCount?: number;
+    stats?: RipgrepParseStats;
+  }> {
+    const notRan = {
+      matches: allMatches,
+      ran: false,
+      incomplete: false,
+      cancelled: false,
+    };
+    if (!(
       matchCount >= 1 &&
       matchCount <= 3 &&
       !this.params.names_only &&
       this.params.context === undefined &&
       this.params.before === undefined &&
       this.params.after === undefined
-    ) {
-      const contextLines = matchCount === 1 ? 50 : 15;
-      const uniqueFiles = Array.from(
-        new Set(allMatches.map((m) => m.absolutePath)),
-      );
+    )) {
+      return notRan;
+    }
 
-      let enrichedMatches = await this.performRipgrepSearch({
+    const contextLines = matchCount === 1 ? 50 : 15;
+    // Dedupe by normalized identity but pass original paths to ripgrep.
+    const uniqueByKey = new Map<string, string>();
+    for (const m of allMatches) {
+      if (m.isContext) continue;
+      const abs = m.absolutePath || path.resolve(searchDirAbs, m.filePath);
+      uniqueByKey.set(normalizePathForComparison(abs), abs);
+    }
+    const uniqueFiles = Array.from(uniqueByKey.values());
+
+    try {
+      const enrichedResult = await this.performRipgrepSearch({
         pattern: this.params.pattern,
         path: uniqueFiles,
         basePath: searchDirAbs,
@@ -425,19 +586,66 @@ class GrepToolInvocation extends BaseToolInvocation<
         max_matches_per_file: this.params.max_matches_per_file,
         signal,
       });
+      let enrichedMatches = enrichedResult.matches;
 
       if (!this.params.no_ignore) {
         const allowedFiles = this.fileDiscoveryService.filterFiles(uniqueFiles);
-        const allowedSet = new Set(allowedFiles);
+        const allowedSet = new Set(
+          allowedFiles.map(normalizePathForComparison),
+        );
         enrichedMatches = enrichedMatches.filter((m) =>
-          allowedSet.has(m.absolutePath),
+          allowedSet.has(normalizePathForComparison(m.absolutePath)),
         );
       }
 
-      return { matches: enrichedMatches, effectiveContext: contextLines };
-    }
+      const cancelledDuringEnrichment = signal.aborted;
+      // Count unique enrichment-pass match identities, not raw events:
+      // duplicates in enrichment output are one match.
+      const enrichedMatchCount = new Set(
+        enrichedMatches.filter((m) => !m.isContext).map(getGrepMatchIdentity),
+      ).size;
+      if (enrichedMatches.length === 0) {
+        // Empty enrichment must not replace confirmed first-pass matches.
+        return {
+          matches: allMatches,
+          ran: true,
+          incomplete: true,
+          cancelled: cancelledDuringEnrichment,
+          enrichedMatchCount,
+          stats: enrichedResult.stats,
+        };
+      }
 
-    return { matches: allMatches };
+      const merged = mergeEnrichedMatches(allMatches, enrichedMatches);
+      // Completeness is identity-based: the merge preserves every
+      // authoritative match, so comparing merged vs initial counts can
+      // never detect a missing enrichment match. Incomplete iff any
+      // first-pass match identity is absent from the enrichment pass.
+      const missingFromEnrichment = !containsAllMatchIdentities(
+        allMatches,
+        enrichedMatches,
+      );
+      return {
+        matches: merged,
+        effectiveContext: contextLines,
+        ran: true,
+        incomplete: cancelledDuringEnrichment || missingFromEnrichment,
+        cancelled: cancelledDuringEnrichment,
+        enrichedMatchCount,
+        stats: enrichedResult.stats,
+      };
+    } catch (error) {
+      debugLogger.debug(
+        `GrepLogic: auto-context enrichment failed, keeping first-pass matches: ${getErrorMessage(error)}`,
+      );
+      return {
+        matches: allMatches,
+        ran: true,
+        incomplete: true,
+        cancelled: signal.aborted,
+        stats: undefined,
+      };
+    }
   }
 
   private async performRipgrepSearch(options: {
@@ -455,7 +663,7 @@ class GrepToolInvocation extends BaseToolInvocation<
     maxMatches: number;
     max_matches_per_file?: number;
     signal: AbortSignal;
-  }): Promise<GrepMatch[]> {
+  }): Promise<{ matches: GrepMatch[]; stats: RipgrepParseStats }> {
     const {
       pattern,
       path,
@@ -534,6 +742,7 @@ class GrepToolInvocation extends BaseToolInvocation<
     rgArgs.push(...searchPaths);
 
     const results: GrepMatch[] = [];
+    const stats = createRipgrepParseStats();
     try {
       const rgPath = await this.config.getRipgrepPath();
       if (!rgPath) {
@@ -554,9 +763,10 @@ class GrepToolInvocation extends BaseToolInvocation<
       const parseBasePath = basePath || searchPaths[0];
 
       for await (const line of generator) {
-        const match = this.parseRipgrepJsonLine(line, parseBasePath);
+        const match = parseRipgrepJsonLine(line, parseBasePath, stats);
         if (match) {
           if (excludeRegex && excludeRegex.test(match.line)) {
+            stats.excludedByPattern++;
             continue;
           }
 
@@ -570,58 +780,11 @@ class GrepToolInvocation extends BaseToolInvocation<
         }
       }
 
-      return results;
+      return { matches: results, stats };
     } catch (error: unknown) {
       debugLogger.debug(`GrepLogic: ripgrep failed: ${getErrorMessage(error)}`);
       throw error;
     }
-  }
-
-  private parseRipgrepJsonLine(
-    line: string,
-    basePath: string,
-  ): GrepMatch | null {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      const json = JSON.parse(line);
-      if (json.type === 'match' || json.type === 'context') {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const data = json.data;
-        // Defensive check: ensure text properties exist (skips binary/invalid encoding)
-        if (data.path?.text && data.lines?.text) {
-          const absoluteFilePath = path.resolve(basePath, data.path.text);
-          const relativeCheck = path.relative(basePath, absoluteFilePath);
-          if (
-            relativeCheck === '..' ||
-            relativeCheck.startsWith(`..${path.sep}`) ||
-            path.isAbsolute(relativeCheck)
-          ) {
-            return null;
-          }
-
-          const relativeFilePath = path.relative(basePath, absoluteFilePath);
-
-          return {
-            absolutePath: absoluteFilePath,
-            filePath: relativeFilePath || path.basename(absoluteFilePath),
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-            lineNumber: data.line_number,
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-            line: data.lines.text.trimEnd(),
-            isContext: json.type === 'context',
-          };
-        }
-      }
-    } catch (error) {
-      // Only log if it's not a simple empty line or widely invalid
-      if (line.trim().length > 0) {
-        debugLogger.warn(
-          `Failed to parse ripgrep JSON line: ${line.substring(0, 100)}...`,
-          error,
-        );
-      }
-    }
-    return null;
   }
 
   /**

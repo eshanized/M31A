@@ -925,9 +925,62 @@ export function isStructuredToolResult(
 export const hasSummary = (res: unknown): res is { summary: string } =>
   isStructuredToolResult(res);
 
+/**
+ * Explicit outcome of a grep search. Distinguishes a genuine zero-match
+ * result from searches whose matches were filtered, could not be parsed,
+ * lost during context enrichment, failed, or were cancelled -- states that
+ * must never be conflated into a plain "No matches found".
+ */
+export type GrepSearchOutcome =
+  | 'matches_found'
+  | 'no_matches'
+  | 'matches_filtered'
+  | 'partial_results'
+  | 'parse_incomplete'
+  | 'enrichment_incomplete'
+  | 'execution_failed'
+  | 'cancelled';
+
+/**
+ * Bounded, content-free diagnostics for a grep search. Counts only -- never
+ * file contents or absolute workspace paths.
+ */
+export interface GrepSearchDiagnostics {
+  /** Backend that produced the result, e.g. 'ripgrep'. */
+  backend?: string;
+  /** Raw match/context JSON events seen. */
+  rawMatchEvents?: number;
+  /** Match/context events successfully parsed into matches. */
+  parsedMatches?: number;
+  /** Non-empty output lines that were not valid JSON. */
+  droppedMalformedJson?: number;
+  /** Match/context events missing decodable path/lines/line_number. */
+  droppedUndecodable?: number;
+  /** Match/context events rejected for escaping the search base path. */
+  droppedOutsideBasePath?: number;
+  /** Unique candidate files before ignore filtering. */
+  candidateFiles?: number;
+  /** Candidate files accepted by ignore filtering. */
+  acceptedFiles?: number;
+  /** Candidate files rejected by ignore filtering. */
+  rejectedFiles?: number;
+  /** Non-context matches before ignore filtering. */
+  matchesBeforeFilter?: number;
+  /** Non-context matches after ignore filtering. */
+  matchesAfterFilter?: number;
+  enrichmentRan?: boolean;
+  enrichmentIncomplete?: boolean;
+  initialMatchCount?: number;
+  enrichedMatchCount?: number;
+  finalMatchCount?: number;
+  cancelled?: boolean;
+}
+
 export interface GrepResult extends StructuredToolResult {
   matches: GrepMatch[];
   payload?: string;
+  outcome?: GrepSearchOutcome;
+  diagnostics?: GrepSearchDiagnostics;
 }
 
 export interface ListDirectoryResult extends StructuredToolResult {

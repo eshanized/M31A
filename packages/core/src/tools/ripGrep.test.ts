@@ -5,6 +5,13 @@ import {
   resolveRipgrepPath,
 } from './ripGrep.js';
 import type { GrepResult } from './tools.js';
+import {
+  containsAllMatchIdentities,
+  createRipgrepParseStats,
+  mergeEnrichedMatches,
+  parseRipgrepJsonLine,
+  type GrepMatch,
+} from './grep-utils.js';
 import path from 'node:path';
 import { isSubpath, resolveToRealPath } from '../utils/paths.js';
 import fs from 'node:fs/promises';
@@ -866,9 +873,13 @@ describe('RipGrepTool', () => {
       const result = await invocation.execute({
         abortSignal: controller.signal,
       });
-      expect((result.returnDisplay as GrepResult).summary).toContain(
-        'No matches found',
-      );
+      // Cancellation during the authoritative first pass is distinguishable
+      // from a genuine zero-match result: it surfaces as a structured error,
+      // not as "No matches found".
+      expect(result.error).toBeDefined();
+      expect(result.llmContent).toContain('cancelled');
+      expect(typeof result.returnDisplay).toBe('string');
+      expect(String(result.returnDisplay)).not.toContain('No matches found');
     });
   });
 
@@ -1764,6 +1775,574 @@ describe('RipGrepTool', () => {
       // MAX_LINE_LENGTH_TEXT_FILE is 2000. It should be truncated.
       expect(result.llmContent).toContain('... [truncated]');
       expect(result.llmContent).not.toContain(longString);
+    });
+  });
+
+  // Regression suite for issue #396: a successful first-pass search must
+  // never be reported as "No matches found" because a later stage
+  // (enrichment, parsing, filtering) lost the matches.
+  describe('false-empty-result regressions (#396)', () => {
+    const matchLine = (relPath: string, lineNumber: number, text: string) =>
+      JSON.stringify({
+        type: 'match',
+        data: {
+          path: { text: relPath },
+          line_number: lineNumber,
+          lines: { text: `${text}\n` },
+        },
+      }) + '\n';
+    const contextLine = (relPath: string, lineNumber: number, text: string) =>
+      JSON.stringify({
+        type: 'context',
+        data: {
+          path: { text: relPath },
+          line_number: lineNumber,
+          lines: { text: `${text}\n` },
+        },
+      }) + '\n';
+
+    it('preserves first-pass matches when enrichment returns no output', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData: matchLine('fileA.txt', 1, 'hello world'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(createMockSpawn({ exitCode: 1 }))
+        .mockImplementation(createMockSpawn({ exitCode: 1 }));
+
+      const result = await grepTool
+        .build({ pattern: 'world' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('Found 1 match');
+      expect(result.llmContent).toContain('L1: hello world');
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('enrichment_incomplete');
+      expect(display.diagnostics?.enrichmentIncomplete).toBe(true);
+      expect(display.diagnostics?.initialMatchCount).toBe(1);
+    });
+
+    it('preserves first-pass matches when enrichment process fails', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData: matchLine('fileA.txt', 1, 'hello world'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(createMockSpawn({ exitCode: 2 }))
+        .mockImplementation(createMockSpawn({ exitCode: 2 }));
+
+      const result = await grepTool
+        .build({ pattern: 'world' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('Found 1 match');
+      expect(result.llmContent).toContain('L1: hello world');
+      expect((result.returnDisplay as GrepResult).outcome).toBe(
+        'enrichment_incomplete',
+      );
+      expect(result.error).toBeUndefined();
+    });
+
+    it('preserves first-pass matches when enrichment output is malformed', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData: matchLine('fileA.txt', 1, 'hello world'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData: '{"type":"match",broken json\nnot json at all\n',
+            exitCode: 0,
+          }),
+        )
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool
+        .build({ pattern: 'world' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('Found 1 match');
+      expect(result.llmContent).toContain('L1: hello world');
+      expect((result.returnDisplay as GrepResult).outcome).toBe(
+        'enrichment_incomplete',
+      );
+    });
+
+    it('merges valid enrichment context without duplicating matches', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData: matchLine('fileA.txt', 2, 'second line with world'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              contextLine('fileA.txt', 1, 'hello world') +
+              matchLine('fileA.txt', 2, 'second line with world') +
+              contextLine('fileA.txt', 3, 'third line'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool
+        .build({ pattern: 'world' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('Found 1 match');
+      expect(result.llmContent).toContain('L1- hello world');
+      expect(result.llmContent).toContain('L2: second line with world');
+      expect(result.llmContent).toContain('L3- third line');
+      expect(String(result.llmContent).match(/L2:/g)).toHaveLength(1);
+      expect((result.returnDisplay as GrepResult).outcome).toBe(
+        'matches_found',
+      );
+    });
+
+    it('marks partial enrichment incomplete when enrichment returns only some matches (identity, not count)', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 2, 'beta needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData: matchLine('fileA.txt', 1, 'alpha needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool
+        .build({ pattern: 'needle' })
+        .execute({ abortSignal });
+      // Both authoritative matches survive the merge...
+      expect(result.llmContent).toContain('Found 2 matches');
+      expect(result.llmContent).toContain('alpha needle');
+      expect(result.llmContent).toContain('beta needle');
+      // ...but enrichment was partial, and must say so.
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('enrichment_incomplete');
+      expect(display.diagnostics?.enrichmentIncomplete).toBe(true);
+      expect(display.diagnostics?.enrichedMatchCount).toBe(1);
+      expect(display.diagnostics?.finalMatchCount).toBe(2);
+      expect(display.matches).toHaveLength(2);
+    });
+
+    it('marks enrichment incomplete when counts match but identities differ', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 2, 'beta needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 3, 'gamma needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool
+        .build({ pattern: 'needle' })
+        .execute({ abortSignal });
+      // Authoritative A and B are retained (C is a legitimate enrichment
+      // result and may be merged), but B missing from enrichment means the
+      // equal count (2 == 2) must not be misread as complete.
+      expect(result.llmContent).toContain('alpha needle');
+      expect(result.llmContent).toContain('beta needle');
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('enrichment_incomplete');
+      expect(display.diagnostics?.enrichmentIncomplete).toBe(true);
+      expect(display.diagnostics?.enrichedMatchCount).toBe(2);
+      expect(display.diagnostics?.finalMatchCount).toBe(3);
+    });
+
+    it('classifies enrichment complete when every match identity is returned with context', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 2, 'beta needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 2, 'beta needle') +
+              contextLine('fileA.txt', 3, 'surrounding line'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool
+        .build({ pattern: 'needle' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('Found 2 matches');
+      expect(result.llmContent).toContain('L3- surrounding line');
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('matches_found');
+      expect(display.diagnostics?.enrichmentIncomplete).toBe(false);
+      expect(display.diagnostics?.enrichedMatchCount).toBe(2);
+      expect(display.diagnostics?.finalMatchCount).toBe(2);
+    });
+
+    it('deduplicates duplicate enrichment events without affecting completeness', async () => {
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData: matchLine('fileA.txt', 1, 'alpha needle'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              matchLine('fileA.txt', 1, 'alpha needle') +
+              contextLine('fileA.txt', 2, 'second line with world'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool
+        .build({ pattern: 'needle' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('Found 1 match');
+      expect(String(result.llmContent).match(/L1:/g)).toHaveLength(1);
+      const display = result.returnDisplay as GrepResult;
+      expect(display.matches).toHaveLength(1);
+      expect(display.diagnostics?.enrichedMatchCount).toBe(1);
+      expect(display.outcome).toBe('matches_found');
+    });
+
+    it('merges enrichment when path representation differs between passes', async () => {
+      const absFile = path.join(tempRootDir, 'fileA.txt');
+      mockSpawn
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData: matchLine('fileA.txt', 1, 'hello world'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementationOnce(
+          createMockSpawn({
+            outputData:
+              matchLine(absFile, 1, 'hello world') +
+              contextLine(absFile, 2, 'second line with world'),
+            exitCode: 0,
+          }),
+        )
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool
+        .build({ pattern: 'world' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('Found 1 match');
+      expect(String(result.llmContent).match(/L1:/g)).toHaveLength(1);
+      expect(result.llmContent).toContain('L2- second line with world');
+      // Relative (first pass) vs absolute (enrichment) representations of
+      // the same file are the same identity: enrichment is complete.
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('matches_found');
+      expect(display.diagnostics?.enrichmentIncomplete).toBe(false);
+    });
+
+    it('preserves matches when cancellation happens during enrichment', async () => {
+      const controller = new AbortController();
+      const first = createMockSpawn({
+        outputData: matchLine('fileA.txt', 1, 'hello world'),
+        exitCode: 0,
+      });
+      const secondImpl = createMockSpawn({
+        outputData:
+          contextLine('fileA.txt', 1, 'hello world') +
+          matchLine('fileA.txt', 1, 'hello world'),
+        exitCode: 0,
+      });
+      const second = () => {
+        controller.abort();
+        return secondImpl();
+      };
+      mockSpawn
+        .mockImplementationOnce(first)
+        .mockImplementationOnce(second)
+        .mockImplementation(createMockSpawn({ exitCode: 0 }));
+
+      const result = await grepTool.build({ pattern: 'world' }).execute({
+        abortSignal: controller.signal,
+      });
+      expect(result.llmContent).toContain('Found 1 match');
+      expect(result.llmContent).toContain('L1: hello world');
+      expect(result.error).toBeUndefined();
+      const display = result.returnDisplay as GrepResult;
+      expect(
+        display.diagnostics?.enrichmentIncomplete ??
+          display.diagnostics?.cancelled,
+      ).toBeTruthy();
+    });
+
+    it('parses byte-encoded ripgrep path and line fields instead of dropping them', async () => {
+      const absPath = path.join(tempRootDir, 'fileA.txt');
+      const pathBytes = Buffer.from(absPath, 'utf8').toString('base64');
+      const lineBytes = Buffer.from(
+        'bad \xff needle line\n',
+        'latin1',
+      ).toString('base64');
+      const bytesEvent =
+        JSON.stringify({
+          type: 'match',
+          data: {
+            path: { bytes: pathBytes },
+            lines: { bytes: lineBytes },
+            line_number: 1,
+          },
+        }) + '\n';
+      mockSpawn.mockImplementation(
+        createMockSpawn({ outputData: bytesEvent, exitCode: 0 }),
+      );
+
+      const result = await grepTool
+        .build({ pattern: 'needle' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('Found 1 match');
+      expect(result.llmContent).toContain('needle line');
+      expect((result.returnDisplay as GrepResult).matches).toHaveLength(1);
+    });
+
+    it('classifies malformed-only output as parse_incomplete, not no_matches', async () => {
+      mockSpawn.mockImplementation(
+        createMockSpawn({
+          outputData: '{"type":"match",broken\n{"type":"match","data":{}}\n',
+          exitCode: 0,
+        }),
+      );
+      const result = await grepTool
+        .build({ pattern: 'world' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('could not be parsed');
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('parse_incomplete');
+      expect(display.summary).not.toBe('No matches found');
+      expect(display.diagnostics?.droppedMalformedJson).toBeGreaterThan(0);
+    });
+
+    it('classifies fully-filtered results as matches_filtered', async () => {
+      await fs.writeFile(
+        path.join(tempRootDir, M31A_IGNORE_FILE_NAME),
+        'fileA.txt',
+      );
+      const toolWithIgnore = new RipGrepTool(
+        mockConfig,
+        createMockMessageBus(),
+      );
+      mockSpawn.mockImplementation(
+        createMockSpawn({
+          outputData: matchLine('fileA.txt', 1, 'hello world'),
+          exitCode: 0,
+        }),
+      );
+      const result = await toolWithIgnore
+        .build({ pattern: 'world' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('excluded by ignore/filter rules');
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('matches_filtered');
+      expect(display.diagnostics?.matchesBeforeFilter).toBe(1);
+      expect(display.diagnostics?.matchesAfterFilter).toBe(0);
+      expect(display.diagnostics?.rejectedFiles).toBeGreaterThan(0);
+    });
+
+    it('reports a genuine zero-match search as no_matches', async () => {
+      mockSpawn.mockImplementation(createMockSpawn({ exitCode: 1 }));
+      const result = await grepTool
+        .build({ pattern: 'nonexistentpattern' })
+        .execute({ abortSignal });
+      expect(result.llmContent).toContain('No matches found');
+      const display = result.returnDisplay as GrepResult;
+      expect(display.outcome).toBe('no_matches');
+      expect(display.summary).toBe('No matches found');
+    });
+  });
+
+  describe('ripgrep JSON parsing and enrichment merge helpers', () => {
+    it('counts non-match events separately from dropped match events', () => {
+      const stats = createRipgrepParseStats();
+      expect(
+        parseRipgrepJsonLine(
+          JSON.stringify({ type: 'begin', data: { path: { text: 'a.txt' } } }),
+          '/base',
+          stats,
+        ),
+      ).toBeNull();
+      expect(stats.ignoredNonMatchEvents).toBe(1);
+      expect(stats.droppedMalformedJson).toBe(0);
+      expect(parseRipgrepJsonLine('not json', '/base', stats)).toBeNull();
+      expect(stats.droppedMalformedJson).toBe(1);
+      expect(
+        parseRipgrepJsonLine(
+          JSON.stringify({ type: 'match', data: { path: { text: 'a.txt' } } }),
+          '/base',
+          stats,
+        ),
+      ).toBeNull();
+      expect(stats.droppedUndecodable).toBe(1);
+    });
+
+    it('decodes bytes path/lines and rejects paths escaping the base', () => {
+      const stats = createRipgrepParseStats();
+      const ok = parseRipgrepJsonLine(
+        JSON.stringify({
+          type: 'match',
+          data: {
+            path: { bytes: Buffer.from('/base/sub/f.txt').toString('base64') },
+            lines: {
+              bytes: Buffer.from('hi \xff there\n', 'latin1').toString(
+                'base64',
+              ),
+            },
+            line_number: 3,
+          },
+        }),
+        '/base',
+        stats,
+      );
+      expect(ok?.lineNumber).toBe(3);
+      expect(ok?.line).toContain('there');
+      const escaping = parseRipgrepJsonLine(
+        JSON.stringify({
+          type: 'match',
+          data: {
+            path: { text: '../secret.txt' },
+            lines: { text: 'leak\n' },
+            line_number: 1,
+          },
+        }),
+        '/base',
+        stats,
+      );
+      expect(escaping).toBeNull();
+      expect(stats.droppedOutsideBasePath).toBe(1);
+    });
+
+    it('mergeEnrichedMatches preserves every initial match and dedupes overlaps', () => {
+      const initial: GrepMatch[] = [
+        {
+          absolutePath: '/w/a.txt',
+          filePath: 'a.txt',
+          lineNumber: 10,
+          line: 'm10',
+          isContext: false,
+        },
+        {
+          absolutePath: '/w/a.txt',
+          filePath: 'a.txt',
+          lineNumber: 12,
+          line: 'm12',
+          isContext: false,
+        },
+        {
+          absolutePath: '/w/b.txt',
+          filePath: 'b.txt',
+          lineNumber: 1,
+          line: 'mb1',
+          isContext: false,
+        },
+      ];
+      const enriched: GrepMatch[] = [
+        {
+          absolutePath: '/w/a.txt',
+          filePath: 'a.txt',
+          lineNumber: 9,
+          line: 'c9',
+          isContext: true,
+        },
+        {
+          absolutePath: '/w/a.txt',
+          filePath: 'a.txt',
+          lineNumber: 10,
+          line: 'm10',
+          isContext: false,
+        },
+        {
+          absolutePath: '/w/a.txt',
+          filePath: 'a.txt',
+          lineNumber: 11,
+          line: 'c11',
+          isContext: true,
+        },
+        {
+          absolutePath: '/w/a.txt',
+          filePath: 'a.txt',
+          lineNumber: 12,
+          line: 'm12',
+          isContext: false,
+        },
+        {
+          absolutePath: '/w/a.txt',
+          filePath: 'a.txt',
+          lineNumber: 13,
+          line: 'c13',
+          isContext: true,
+        },
+      ];
+      const merged = mergeEnrichedMatches(initial, enriched);
+      expect(merged.map((m) => `${m.filePath}:${m.lineNumber}`)).toEqual([
+        'a.txt:9',
+        'a.txt:10',
+        'a.txt:11',
+        'a.txt:12',
+        'a.txt:13',
+        'b.txt:1',
+      ]);
+      expect(merged.filter((m) => !m.isContext)).toHaveLength(3);
+      // Empty enrichment returns the initial set untouched.
+      expect(mergeEnrichedMatches(initial, [])).toEqual(initial);
+    });
+
+    it('containsAllMatchIdentities compares identities, not counts or duplicates', () => {
+      const a: GrepMatch = {
+        absolutePath: '/w/a.txt',
+        filePath: 'a.txt',
+        lineNumber: 10,
+        line: 'a',
+        isContext: false,
+      };
+      const b: GrepMatch = { ...a, lineNumber: 12, line: 'b' };
+      const c: GrepMatch = { ...a, lineNumber: 99, line: 'c' };
+      // Same-size candidate set with a different identity is incomplete.
+      expect(containsAllMatchIdentities([a, b], [a, c])).toBe(false);
+      // Duplicates of A cannot substitute for B.
+      expect(containsAllMatchIdentities([a, b], [a, a])).toBe(false);
+      // Complete when every identity is present, regardless of order/extras.
+      expect(containsAllMatchIdentities([a, b], [b, a, c])).toBe(true);
+      // Context lines in the candidate set do not count as matches.
+      expect(containsAllMatchIdentities([a], [{ ...a, isContext: true }])).toBe(
+        false,
+      );
+      // Path representation differences (./ segments) normalize away.
+      expect(
+        containsAllMatchIdentities([a], [{ ...a, absolutePath: '/w/./a.txt' }]),
+      ).toBe(true);
     });
   });
 });
