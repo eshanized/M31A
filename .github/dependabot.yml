@@ -8,10 +8,16 @@ updates:
     open-pull-requests-limit: 10
     reviewers:
       - 'eshanized'
+    commit-message:
+      prefix: 'chore(deps)'
+    labels:
+      - 'dependencies'
+    # Patch/minor releases wait days, not weeks: a flat 14-day cooldown on
+    # every level plus a weekly schedule delayed even patch PRs by ~3 weeks.
     cooldown:
       semver-major-days: 14
-      semver-minor-days: 14
-      semver-patch-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 3
     groups:
       npm-dependencies:
         patterns:
@@ -28,10 +34,14 @@ updates:
     open-pull-requests-limit: 10
     reviewers:
       - 'eshanized'
+    commit-message:
+      prefix: 'chore(ci)'
+    labels:
+      - 'dependencies'
     cooldown:
       semver-major-days: 14
-      semver-minor-days: 14
-      semver-patch-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 3
     groups:
       actions-dependencies:
         patterns:
@@ -39,3 +49,34 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
+
+  # Base-image updates for the two Dockerfiles (previously uncovered).
+  - package-ecosystem: 'docker'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+    open-pull-requests-limit: 5
+    reviewers:
+      - 'eshanized'
+    commit-message:
+      prefix: 'chore(docker)'
+    labels:
+      - 'dependencies'
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: 'docker'
+    directory: '/integrations/remote-cloud'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+    open-pull-requests-limit: 5
+    reviewers:
+      - 'eshanized'
+    commit-message:
+      prefix: 'chore(docker)'
+    labels:
+      - 'dependencies'
+    cooldown:
+      default-days: 7
