@@ -482,31 +482,61 @@ function sanitizeJsonSchema(
 
 function m31aToolsToOpenAI(
   tools: Array<Tool | CallableTool> | undefined,
+  allowedFunctionNames?: readonly string[],
 ): OpenAITool[] | undefined {
-  if (!tools || tools.length === 0) return undefined;
   const out: OpenAITool[] = [];
-  for (const tool of tools) {
-    if (!('functionDeclarations' in tool)) continue;
-    for (const fn of tool.functionDeclarations ?? []) {
-      const rawJsonSchema =
-        'parametersJsonSchema' in fn && isPlainRecord(fn.parametersJsonSchema)
-          ? sanitizeJsonSchema(fn.parametersJsonSchema)
-          : undefined;
-      out.push({
-        type: 'function',
-        function: {
-          name: fn.name ?? '',
-          description: fn.description,
-          parameters: m31aSchemaToJsonSchema(fn.parameters) ??
-            rawJsonSchema ?? {
-              type: 'object',
-              properties: {},
-            },
-        },
-      });
+  if (tools) {
+    for (const tool of tools) {
+      if (!('functionDeclarations' in tool)) continue;
+      for (const fn of tool.functionDeclarations ?? []) {
+        const rawJsonSchema =
+          'parametersJsonSchema' in fn && isPlainRecord(fn.parametersJsonSchema)
+            ? sanitizeJsonSchema(fn.parametersJsonSchema)
+            : undefined;
+        out.push({
+          type: 'function',
+          function: {
+            name: fn.name ?? '',
+            description: fn.description,
+            parameters: m31aSchemaToJsonSchema(fn.parameters) ??
+              rawJsonSchema ?? {
+                type: 'object',
+                properties: {},
+              },
+          },
+        });
+      }
     }
   }
-  return out.length ? out : undefined;
+
+  // Omitted or empty allowlists preserve the unrestricted M31A contract.
+  if (!allowedFunctionNames || allowedFunctionNames.length === 0) {
+    return out.length ? out : undefined;
+  }
+
+  const declaredNames = new Set(out.map((tool) => tool.function.name));
+  const missingNames = Array.from(new Set(allowedFunctionNames)).filter(
+    (name) => !declaredNames.has(name),
+  );
+  if (missingNames.length > 0) {
+    const declaredText = Array.from(declaredNames)
+      .filter(Boolean)
+      .map((name) => JSON.stringify(name))
+      .join(', ');
+    const missingText = missingNames
+      .map((name) => JSON.stringify(name))
+      .join(', ');
+    throw new ApiError({
+      message:
+        `toolConfig.functionCallingConfig.allowedFunctionNames references undeclared function(s): ${missingText}. ` +
+        `Declared function(s): ${declaredText || 'none'}.`,
+      status: 400,
+    });
+  }
+
+  const allowedNames = new Set(allowedFunctionNames);
+  const filtered = out.filter((tool) => allowedNames.has(tool.function.name));
+  return filtered.length ? filtered : undefined;
 }
 
 function partToOpenAIContent(part: Part): OpenAIContentPart | null {
@@ -1032,7 +1062,10 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       this.behavior.requireExplicitToolCallingSupport &&
       this.behavior.modelCapabilities?.toolCalling !== true
         ? undefined
-        : m31aToolsToOpenAI(cfg.tools);
+        : m31aToolsToOpenAI(
+            cfg.tools,
+            cfg.toolConfig?.functionCallingConfig?.allowedFunctionNames,
+          );
     const includeEmptyTools =
       this.behavior.includeEmptyToolsOnHistory &&
       !tools &&
