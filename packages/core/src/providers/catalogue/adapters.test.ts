@@ -952,16 +952,14 @@ describe('Provider Discovery Adapters', () => {
     });
 
     it('validates the key via /auth/key before trusting the public catalogue', async () => {
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValue(
-          new Response(
-            JSON.stringify({
-              error: { message: 'User not found.', code: 401 },
-            }),
-            { status: 401, headers: { 'content-type': 'application/json' } },
-          ),
-        );
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: { message: 'User not found.', code: 401 },
+          }),
+          { status: 401, headers: { 'content-type': 'application/json' } },
+        ),
+      );
 
       await expect(
         adapter.discover({

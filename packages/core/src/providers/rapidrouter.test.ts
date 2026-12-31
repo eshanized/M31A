@@ -52,8 +52,17 @@ describe('RapidRouter provider', () => {
   });
 
   it('discovers model metadata without rewriting IDs or treating unavailable models as live', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.endsWith('/auth/key')) {
+        return new Response(
+          JSON.stringify({ ok: true, data: { label: 'test' } }),
+          {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          },
+        );
+      }
+      return new Response(
         JSON.stringify({
           data: [
             {
@@ -85,8 +94,8 @@ describe('RapidRouter provider', () => {
           ],
         }),
         { status: 200, headers: { etag: '"rapidrouter-v1"' } },
-      ),
-    );
+      );
+    });
 
     const adapter = createDiscoveryAdapter(RAPIDROUTER_PROVIDER_ID);
     expect(adapter).toBeInstanceOf(RapidRouterDiscoveryAdapter);
@@ -98,12 +107,18 @@ describe('RapidRouter provider', () => {
       now: 1700000000000,
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://rapidrouter.ai/api/v1/models');
-    expect((init.headers as Record<string, string>)['Authorization']).toBe(
-      'Bearer rr-test-key',
-    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const authCall = fetchMock.mock.calls.find(([callUrl]) =>
+      String(callUrl).endsWith('/auth/key'),
+    ) as [string, RequestInit] | undefined;
+    expect(authCall?.[0]).toBe('https://rapidrouter.ai/api/v1/auth/key');
+    const modelsCall = fetchMock.mock.calls.find(([callUrl]) =>
+      String(callUrl).endsWith('/models'),
+    ) as [string, RequestInit] | undefined;
+    expect(modelsCall?.[0]).toBe('https://rapidrouter.ai/api/v1/models');
+    expect(
+      (modelsCall?.[1].headers as Record<string, string>)['Authorization'],
+    ).toBe('Bearer rr-test-key');
     expect(result.etag).toBe('"rapidrouter-v1"');
     expect(result.models).toHaveLength(2);
     expect(result.models[0]).toMatchObject({
