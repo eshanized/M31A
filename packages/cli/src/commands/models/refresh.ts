@@ -64,7 +64,7 @@ function serializeSnapshotSummary(snapshot: ProviderCatalogueSnapshot) {
 
 export async function handleRefresh(
   options?: HandleRefreshOptions,
-): Promise<void> {
+): Promise<ProviderCatalogueSnapshot[]> {
   const workspaceDir = process.cwd();
   const settings = options?.loadedSettings ?? loadSettings(workspaceDir);
   const argv: CliArgs = {
@@ -109,7 +109,7 @@ export async function handleRefresh(
         2,
       ) + '\n',
     );
-    return;
+    return snapshots;
   }
 
   process.stdout.write(chalk.bold('Model Catalogue Refresh:') + '\n\n');
@@ -127,6 +127,7 @@ export async function handleRefresh(
       process.stdout.write(`  Note: ${snap.error.message}\n`);
     }
   }
+  return snapshots;
 }
 
 interface RefreshArgs extends Partial<CliArgs> {
@@ -163,13 +164,17 @@ export const refreshCommand: CommandModule<object, RefreshArgs> = {
     const outputFormat = argv['output-format'] === 'json' ? 'json' : 'text';
     let exitCode: number | undefined;
     try {
-      await handleRefresh({
+      const snapshots = await handleRefresh({
         provider: argv.provider,
         all: argv.all,
         outputFormat,
         loadedSettings: argv.loadedSettings,
         argv,
       });
+      if (snapshots.some((snapshot) => snapshot.status === 'auth_failed')) {
+        process.exitCode = 1;
+        exitCode = 1;
+      }
     } catch (error) {
       process.stderr.write(
         'Error: ' +

@@ -149,6 +149,7 @@ interface ErrorSignals {
   messages: string[];
   statuses: Set<number>;
   codes: Set<string>;
+  explicitlyNonRetryable: boolean;
 }
 
 function recordStatus(signals: ErrorSignals, value: unknown): void {
@@ -224,6 +225,11 @@ function collectSignals(
   if (!isRecord(value)) {
     return;
   }
+  // Structured errors (e.g. ApiError) may explicitly opt out of retries even
+  // when their HTTP status would normally look transient (429, 5xx).
+  if (value['retryable'] === false) {
+    signals.explicitlyNonRetryable = true;
+  }
   for (const key of STATUS_KEYS) {
     recordStatus(signals, value[key]);
   }
@@ -250,6 +256,7 @@ function collectSignalsFrom(error: unknown): ErrorSignals {
     messages: [],
     statuses: new Set(),
     codes: new Set(),
+    explicitlyNonRetryable: false,
   };
   try {
     collectSignals(error, signals, new Set(), 0);
@@ -272,6 +279,10 @@ function verdictFromSignals(signals: ErrorSignals): RetryErrorClass {
   }
   if (statuses.some((status) => AUTH_STATUSES.has(status))) {
     return 'auth';
+  }
+
+  if (signals.explicitlyNonRetryable) {
+    return 'non_retryable';
   }
 
   // Veto before the rate-limit check below: an upstream shared-pool 429 is

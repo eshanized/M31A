@@ -644,6 +644,38 @@ describe('Provider conformance suite (all 7 built-ins + custom endpoint)', () =>
       ).toBe(true);
     });
 
+    it('surfaces OpenRouter metadata.raw and NVIDIA title/detail in discovery errors', () => {
+      const orErr = classifyHttpDiscoveryError(
+        OPENROUTER_PROVIDER_ID,
+        429,
+        JSON.stringify({
+          error: {
+            message: 'Provider returned error',
+            code: 429,
+            metadata: {
+              raw: 'some/model:free is temporarily rate-limited upstream. Add your own provider key.',
+              limit_source: 'upstream_provider_shared_pool',
+            },
+          },
+        }),
+      );
+      expect(orErr.code).toBe('rate_limited');
+      expect(orErr.message).toContain('Provider returned error');
+      expect(orErr.message).toContain('temporarily rate-limited upstream');
+
+      const nimErr = classifyHttpDiscoveryError(
+        NVIDIA_NIM_PROVIDER_ID,
+        403,
+        JSON.stringify({
+          status: 403,
+          title: 'Forbidden',
+          detail: 'Authorization failed',
+        }),
+      );
+      expect(nimErr.code).toBe('insufficient_permissions');
+      expect(nimErr.message).toContain('Forbidden: Authorization failed');
+    });
+
     it('redacts API keys in Anthropic and OpenAI Responses protocol generator errors and handles SSE error events', async () => {
       const antKey = 'sk-ant-secret-value-9999';
       const antFetch = vi

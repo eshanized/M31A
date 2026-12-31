@@ -48,6 +48,25 @@ describe('classifyRetryError', () => {
     ).toBe('transient');
   });
 
+  it('honors an explicit retryable === false flag over transient status', () => {
+    expect(
+      classifyRetryError({ status: 429, retryable: false, message: 'limit' }),
+    ).toBe('non_retryable');
+    // Nested structured error objects (e.g. { error: { retryable: false } }).
+    expect(
+      classifyRetryError({
+        status: 503,
+        cause: { retryable: false },
+        message: 'service unavailable',
+      }),
+    ).toBe('non_retryable');
+    // retryable: true / absent keeps normal status-based behavior.
+    expect(classifyRetryError({ status: 429, retryable: true })).toBe(
+      'transient',
+    );
+    expect(classifyRetryError({ status: 503 })).toBe('transient');
+  });
+
   it('classifies upstream shared-pool rate limits as non-retryable', () => {
     // Flattened ApiError message after the generator surfaces metadata.raw.
     expect(

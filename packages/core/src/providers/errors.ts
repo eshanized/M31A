@@ -113,10 +113,20 @@ interface ErrorPayloadShape {
   error?: unknown;
   errors?: unknown;
   message?: unknown;
+  detail?: unknown;
+  title?: unknown;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : undefined;
+  }
+  return undefined;
 }
 
 function extractSafeErrorDetail(bodyText: string, secret?: string): string {
@@ -130,28 +140,52 @@ function extractSafeErrorDetail(bodyText: string, secret?: string): string {
     if (isPlainRecord(parsed)) {
       const record: ErrorPayloadShape = parsed;
       const err = record.error;
+      let candidate: string | undefined;
       if (isPlainRecord(err)) {
         const nested: ErrorPayloadShape = err;
-        if (typeof nested.message === 'string') {
-          detail = nested.message;
+        const message = nonEmptyString(nested.message);
+        const metadata = isPlainRecord(err['metadata'])
+          ? err['metadata']
+          : undefined;
+        // Gateways such as OpenRouter return a generic top-level message
+        // ("Provider returned error") and put the actionable cause in
+        // error.metadata.raw. Surface it instead of failing opaque.
+        const raw = metadata ? nonEmptyString(metadata['raw']) : undefined;
+        if (message && raw && raw !== message) {
+          candidate = `${message}: ${raw}`;
+        } else {
+          candidate =
+            raw ??
+            message ??
+            nonEmptyString(nested.detail) ??
+            nonEmptyString(nested.title);
         }
       } else if (Array.isArray(record.errors) && record.errors.length > 0) {
         const firstErr: unknown = record.errors[0];
         if (isPlainRecord(firstErr)) {
           const nestedErr: ErrorPayloadShape = firstErr;
-          if (typeof nestedErr.message === 'string') {
-            detail = nestedErr.message;
-          }
+          candidate = nonEmptyString(nestedErr.message);
         }
       } else if (typeof record.message === 'string') {
-        detail = record.message;
+        candidate = nonEmptyString(record.message);
+      } else {
+        // NVIDIA NIM and similar APIs use top-level { title, detail }.
+        const title = nonEmptyString(record.title);
+        const detailField = nonEmptyString(record.detail);
+        candidate =
+          title && detailField
+            ? `${title}: ${detailField}`
+            : (detailField ?? title);
+      }
+      if (candidate) {
+        detail = candidate;
       }
     }
   } catch {
     // Keep raw text snippet when response is not JSON.
   }
   const redacted = redactSecret(detail, secret);
-  return redacted.length > 300 ? `${redacted.slice(0, 297)}...` : redacted;
+  return redacted.length > 500 ? `${redacted.slice(0, 497)}...` : redacted;
 }
 
 export function classifyHttpDiscoveryError(
