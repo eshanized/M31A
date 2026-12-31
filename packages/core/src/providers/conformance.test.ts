@@ -626,6 +626,54 @@ describe('Provider conformance suite (all 7 built-ins + custom endpoint)', () =>
       expect(
         isRetryableError(new ApiError({ message: 'no credits', status: 402 })),
       ).toBe(false);
+      // Explicitly non-retryable ApiErrors (upstream shared-pool 429) fail
+      // fast even though 429 is normally transient; plain 429s still retry.
+      expect(
+        isRetryableError(
+          new ApiError({
+            message: 'OpenRouter stream error 429: Provider returned error',
+            status: 429,
+            retryable: false,
+          }),
+        ),
+      ).toBe(false);
+      expect(
+        isRetryableError(
+          new ApiError({ message: 'Too many requests', status: 429 }),
+        ),
+      ).toBe(true);
+    });
+
+    it('surfaces OpenRouter metadata.raw and NVIDIA title/detail in discovery errors', () => {
+      const orErr = classifyHttpDiscoveryError(
+        OPENROUTER_PROVIDER_ID,
+        429,
+        JSON.stringify({
+          error: {
+            message: 'Provider returned error',
+            code: 429,
+            metadata: {
+              raw: 'some/model:free is temporarily rate-limited upstream. Add your own provider key.',
+              limit_source: 'upstream_provider_shared_pool',
+            },
+          },
+        }),
+      );
+      expect(orErr.code).toBe('rate_limited');
+      expect(orErr.message).toContain('Provider returned error');
+      expect(orErr.message).toContain('temporarily rate-limited upstream');
+
+      const nimErr = classifyHttpDiscoveryError(
+        NVIDIA_NIM_PROVIDER_ID,
+        403,
+        JSON.stringify({
+          status: 403,
+          title: 'Forbidden',
+          detail: 'Authorization failed',
+        }),
+      );
+      expect(nimErr.code).toBe('insufficient_permissions');
+      expect(nimErr.message).toContain('Forbidden: Authorization failed');
     });
 
     it('redacts API keys in Anthropic and OpenAI Responses protocol generator errors and handles SSE error events', async () => {

@@ -32,6 +32,16 @@ export interface FetchDiscoveryJsonResult {
   payload?: Record<string, unknown>;
 }
 
+export interface ProbeProviderAuthOptions {
+  providerId: string;
+  url: string;
+  apiKey: string;
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  fetchImpl?: typeof fetch;
+}
+
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -246,6 +256,90 @@ export async function fetchDiscoveryJson(
     if (timeoutHandle) {
       clearTimeout(timeoutHandle);
     }
+    signal?.removeEventListener('abort', onCallerAbort);
+  }
+}
+
+/**
+ * Probes an authenticated provider endpoint to verify the API key is accepted.
+ *
+ * Some providers (OpenRouter, RapidRouter) serve a public `/models` catalogue
+ * that returns 200 even for an invalid key, so model discovery alone cannot
+ * distinguish a working key from a revoked one. This probe hits the provider's
+ * authenticated key-info endpoint first. Only 401/403 are treated as fatal
+ * auth failures; unsupported endpoints (404/405) and transient probe issues
+ * are ignored so model discovery still runs and reports its own result.
+ */
+export async function probeProviderAuth(
+  options: ProbeProviderAuthOptions,
+): Promise<void> {
+  const {
+    providerId,
+    url,
+    apiKey,
+    headers,
+    timeoutMs = DEFAULT_DISCOVERY_TIMEOUT_MS,
+    signal,
+    fetchImpl = fetch,
+  } = options;
+
+  const requestHeaders = mergeHeadersCaseInsensitive(
+    { Accept: 'application/json' },
+    headers,
+    { Authorization: `Bearer ${apiKey}` },
+  );
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutHandle =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : undefined;
+  const onCallerAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) {
+      if (timeoutHandle) clearTimeout(timeoutHandle);
+      return;
+    }
+    signal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+
+  try {
+    const res = await fetchImpl(url, {
+      method: 'GET',
+      headers: requestHeaders,
+      signal: controller.signal,
+    });
+    if (res.status === 401 || res.status === 403) {
+      const errText = await readResponseTextBounded(
+        res,
+        Math.min(MAX_DISCOVERY_RESPONSE_BYTES, 64 * 1024),
+        providerId,
+      ).catch(() => '');
+      throw classifyHttpDiscoveryError(
+        providerId,
+        res.status,
+        errText,
+        res.headers,
+        apiKey,
+      );
+    }
+    // Drain/cancel the probe body; nothing else from it is needed.
+    await res.body?.cancel().catch(() => undefined);
+  } catch (error) {
+    if (error instanceof ProviderDiscoveryError) {
+      throw error;
+    }
+    // Transient/unreachable probe must not block model discovery; the models
+    // request will surface a real network/auth error if the endpoint is down.
+    if (timedOut) {
+      return;
+    }
+  } finally {
+    if (timeoutHandle) clearTimeout(timeoutHandle);
     signal?.removeEventListener('abort', onCallerAbort);
   }
 }

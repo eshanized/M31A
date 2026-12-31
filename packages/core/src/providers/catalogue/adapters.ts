@@ -24,7 +24,11 @@ import {
   isValidCloudflareAccountId,
 } from '../types.js';
 import { ProviderDiscoveryError } from '../errors.js';
-import { MAX_DISCOVERY_RESPONSE_BYTES, fetchDiscoveryJson } from './http.js';
+import {
+  MAX_DISCOVERY_RESPONSE_BYTES,
+  fetchDiscoveryJson,
+  probeProviderAuth,
+} from './http.js';
 import type {
   DiscoveredModel,
   DiscoveredModelCapabilities,
@@ -657,6 +661,18 @@ export class OpenRouterDiscoveryAdapter implements ProviderDiscoveryAdapter {
           'OpenRouter API key is not configured (set OPENROUTER_API_KEY).',
       });
     }
+
+    // OpenRouter's /models endpoint is public; verify the key via /auth/key so
+    // an invalid/revoked key is reported as auth_failed instead of connected.
+    await probeProviderAuth({
+      providerId: this.providerId,
+      url: buildProviderEndpointUrl(context.baseUrl, '/auth/key'),
+      apiKey: context.apiKey,
+      headers: context.headers,
+      timeoutMs: context.timeoutMs,
+      signal: context.signal,
+      fetchImpl: context.fetchImpl,
+    });
 
     const url = discoveryModelsUrl(context.baseUrl, context.modelsPath);
     const response = await fetchDiscoveryJson({
@@ -2333,6 +2349,17 @@ export class RapidRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
           'RapidRouter API key is not configured (set RAPIDROUTER_API_KEY).',
       });
     }
+    // RapidRouter's /models endpoint is public; verify the key via /auth/key so
+    // an invalid/revoked key is reported as auth_failed instead of connected.
+    await probeProviderAuth({
+      providerId: this.providerId,
+      url: buildProviderEndpointUrl(context.baseUrl, '/auth/key'),
+      apiKey: context.apiKey,
+      headers: context.headers,
+      timeoutMs: context.timeoutMs,
+      signal: context.signal,
+      fetchImpl: context.fetchImpl,
+    });
     return super.discover(context);
   }
 }

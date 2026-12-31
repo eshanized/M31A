@@ -48,6 +48,51 @@ describe('classifyRetryError', () => {
     ).toBe('transient');
   });
 
+  it('honors an explicit retryable === false flag over transient status', () => {
+    expect(
+      classifyRetryError({ status: 429, retryable: false, message: 'limit' }),
+    ).toBe('non_retryable');
+    // Nested structured error objects (e.g. { error: { retryable: false } }).
+    expect(
+      classifyRetryError({
+        status: 503,
+        cause: { retryable: false },
+        message: 'service unavailable',
+      }),
+    ).toBe('non_retryable');
+    // retryable: true / absent keeps normal status-based behavior.
+    expect(classifyRetryError({ status: 429, retryable: true })).toBe(
+      'transient',
+    );
+    expect(classifyRetryError({ status: 503 })).toBe('transient');
+  });
+
+  it('classifies upstream shared-pool rate limits as non-retryable', () => {
+    // Flattened ApiError message after the generator surfaces metadata.raw.
+    expect(
+      classifyRetryError({
+        status: 429,
+        message:
+          'OpenRouter stream error 429: Provider returned error: ' +
+          'prime-intellect/intellect-4:free is temporarily rate-limited upstream.',
+      }),
+    ).toBe('non_retryable');
+    // Raw gateway payload shape: cause nested under error.metadata.raw.
+    expect(
+      classifyRetryError({
+        error: {
+          message: 'Provider returned error',
+          code: 429,
+          metadata: {
+            raw: 'some/model:free is temporarily rate-limited upstream. Please retry shortly.',
+            provider_error_code: 'rate_limited',
+            limit_source: 'upstream_provider_shared_pool',
+          },
+        },
+      }),
+    ).toBe('non_retryable');
+  });
+
   it('does not let an echoed overflow string turn a 5xx into a client error', () => {
     expect(
       classifyRetryError({

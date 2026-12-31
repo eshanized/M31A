@@ -780,13 +780,32 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
   ): Promise<never> {
     const detail = await res.text().catch(() => '');
     let messageDetail = detail;
+    let upstreamSharedPoolRateLimited = false;
     try {
       const parsed: unknown = JSON.parse(detail);
       if (isPlainRecord(parsed) && isPlainRecord(parsed['error'])) {
-        const errMsg = asString(parsed['error']['message']);
-        if (errMsg) {
+        const errRecord = parsed['error'];
+        const errMsg = asString(errRecord['message']);
+        // Gateways such as OpenRouter return a generic top-level message
+        // ("Provider returned error") and put the actionable cause in
+        // error.metadata.raw. Surface it instead of failing opaque.
+        const metadata = isPlainRecord(errRecord['metadata'])
+          ? errRecord['metadata']
+          : undefined;
+        const rawDetail = metadata ? asString(metadata['raw']) : undefined;
+        if (errMsg && rawDetail && rawDetail !== errMsg) {
+          messageDetail = `${errMsg}: ${rawDetail}`;
+        } else if (rawDetail) {
+          messageDetail = rawDetail;
+        } else if (errMsg) {
           messageDetail = errMsg;
         }
+        // An upstream provider's shared (e.g. free-tier) pool being
+        // rate-limited will not clear by re-issuing the identical request
+        // seconds later; fail fast so callers can switch model/provider.
+        upstreamSharedPoolRateLimited =
+          res.status === 429 &&
+          metadata?.['limit_source'] === 'upstream_provider_shared_pool';
       }
     } catch {
       // Keep raw text body when error response is not JSON.
@@ -824,6 +843,7 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       message: errorMessage,
       status: res.status,
       ...(safeHeaders ? { headers: safeHeaders } : {}),
+      ...(upstreamSharedPoolRateLimited ? { retryable: false } : {}),
     });
   }
 

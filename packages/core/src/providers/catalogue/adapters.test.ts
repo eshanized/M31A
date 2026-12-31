@@ -4,6 +4,7 @@ import {
   NvidiaNimDiscoveryAdapter,
   OpenRouterDiscoveryAdapter,
   OrcaRouterDiscoveryAdapter,
+  RapidRouterDiscoveryAdapter,
   TokenRouterDiscoveryAdapter,
   createDiscoveryAdapter,
   getCuratedNimCatalogModels,
@@ -15,6 +16,7 @@ import {
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_DEFAULT_BASE_URL,
   ORCAROUTER_PROVIDER_ID,
+  RAPIDROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
 } from '../types.js';
 
@@ -777,98 +779,105 @@ describe('Provider Discovery Adapters', () => {
     const adapter = new OpenRouterDiscoveryAdapter();
 
     it('normalizes OpenRouter metadata, pricing per million, and free detection strictly from pricing metadata', async () => {
-      const fetchMock = vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            data: [
-              {
-                id: 'anthropic/claude-3.5-sonnet',
-                name: 'Claude 3.5 Sonnet',
-                description: 'Anthropic model on OpenRouter',
-                context_length: 200000,
-                architecture: {
-                  modality: 'text+image->text',
-                  input_modalities: ['text', 'image'],
-                  output_modalities: ['text'],
-                },
-                pricing: {
-                  prompt: '0.000003',
-                  completion: '0.000015',
-                  request: '0',
-                },
-                top_provider: {
-                  context_length: 200000,
-                  max_completion_tokens: 8192,
-                },
-                supported_parameters: ['tools', 'temperature', 'max_tokens'],
-              },
-              {
-                id: 'meta-llama/llama-3.3-70b-instruct:free',
-                name: 'Llama 3.3 70B Free',
-                context_length: 131072,
-                architecture: {
-                  input_modalities: ['text'],
-                  output_modalities: ['text'],
-                },
-                pricing: {
-                  prompt: '0',
-                  completion: '0',
-                },
-                supported_parameters: ['tools', 'reasoning'],
-              },
-              {
-                // Ends with `:free` in ID, but pricing is non-zero -> MUST NOT be marked free!
-                id: 'vendor/misleading-name:free',
-                name: 'Misleading Paid Model',
-                context_length: 32768,
-                architecture: {
-                  input_modalities: ['text'],
-                  output_modalities: ['text'],
-                },
-                pricing: {
-                  prompt: '0.000001',
-                  completion: '0.000002',
-                },
-                supported_parameters: [],
-              },
-              {
-                // Variable/unknown pricing `-1` -> MUST NOT be marked free!
-                id: 'openrouter/auto',
-                name: 'Auto Router',
-                context_length: 2000000,
-                architecture: {
-                  input_modalities: ['text'],
-                  output_modalities: ['text'],
-                },
-                pricing: {
-                  prompt: '-1',
-                  completion: '-1',
-                },
-              },
-              {
-                // Embedding / image-output-only model -> filtered out of chat choices
-                id: 'openai/text-embedding-3-large',
-                name: 'Embedding 3 Large',
-                architecture: {
-                  modality: 'text->embeddings',
-                  input_modalities: ['text'],
-                  output_modalities: ['embeddings'],
-                },
-              },
-              {
-                id: 'black-forest-labs/flux-pro',
-                name: 'Flux Pro',
-                architecture: {
-                  modality: 'text->image',
-                  input_modalities: ['text'],
-                  output_modalities: ['image'],
-                },
-              },
-            ],
-          }),
-          { status: 200 },
-        ),
-      );
+      const modelsPayload = {
+        data: [
+          {
+            id: 'anthropic/claude-3.5-sonnet',
+            name: 'Claude 3.5 Sonnet',
+            description: 'Anthropic model on OpenRouter',
+            context_length: 200000,
+            architecture: {
+              modality: 'text+image->text',
+              input_modalities: ['text', 'image'],
+              output_modalities: ['text'],
+            },
+            pricing: {
+              prompt: '0.000003',
+              completion: '0.000015',
+              request: '0',
+            },
+            top_provider: {
+              context_length: 200000,
+              max_completion_tokens: 8192,
+            },
+            supported_parameters: ['tools', 'temperature', 'max_tokens'],
+          },
+          {
+            id: 'meta-llama/llama-3.3-70b-instruct:free',
+            name: 'Llama 3.3 70B Free',
+            context_length: 131072,
+            architecture: {
+              input_modalities: ['text'],
+              output_modalities: ['text'],
+            },
+            pricing: {
+              prompt: '0',
+              completion: '0',
+            },
+            supported_parameters: ['tools', 'reasoning'],
+          },
+          {
+            // Ends with `:free` in ID, but pricing is non-zero -> MUST NOT be marked free!
+            id: 'vendor/misleading-name:free',
+            name: 'Misleading Paid Model',
+            context_length: 32768,
+            architecture: {
+              input_modalities: ['text'],
+              output_modalities: ['text'],
+            },
+            pricing: {
+              prompt: '0.000001',
+              completion: '0.000002',
+            },
+            supported_parameters: [],
+          },
+          {
+            // Variable/unknown pricing `-1` -> MUST NOT be marked free!
+            id: 'openrouter/auto',
+            name: 'Auto Router',
+            context_length: 2000000,
+            architecture: {
+              input_modalities: ['text'],
+              output_modalities: ['text'],
+            },
+            pricing: {
+              prompt: '-1',
+              completion: '-1',
+            },
+          },
+          {
+            // Embedding / image-output-only model -> filtered out of chat choices
+            id: 'openai/text-embedding-3-large',
+            name: 'Embedding 3 Large',
+            architecture: {
+              modality: 'text->embeddings',
+              input_modalities: ['text'],
+              output_modalities: ['embeddings'],
+            },
+          },
+          {
+            id: 'black-forest-labs/flux-pro',
+            name: 'Flux Pro',
+            architecture: {
+              modality: 'text->image',
+              input_modalities: ['text'],
+              output_modalities: ['image'],
+            },
+          },
+        ],
+      };
+      const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+        if (url.endsWith('/auth/key')) {
+          return new Response(JSON.stringify({ data: { label: 'test' } }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify(modelsPayload), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      });
 
       const result = await adapter.discover({
         providerId: OPENROUTER_PROVIDER_ID,
@@ -877,11 +886,17 @@ describe('Provider Discovery Adapters', () => {
         fetchImpl: fetchMock as unknown as typeof fetch,
       });
 
-      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('https://openrouter.ai/api/v1/models');
-      expect((init.headers as Record<string, string>)['Authorization']).toBe(
-        'Bearer sk-or-v1-test',
-      );
+      const authCall = fetchMock.mock.calls.find(([callUrl]) =>
+        String(callUrl).endsWith('/auth/key'),
+      ) as [string, RequestInit] | undefined;
+      expect(authCall?.[0]).toBe('https://openrouter.ai/api/v1/auth/key');
+      const modelsCall = fetchMock.mock.calls.find(([callUrl]) =>
+        String(callUrl).endsWith('/models'),
+      ) as [string, RequestInit] | undefined;
+      expect(modelsCall?.[0]).toBe('https://openrouter.ai/api/v1/models');
+      expect(
+        (modelsCall?.[1].headers as Record<string, string>)['Authorization'],
+      ).toBe('Bearer sk-or-v1-test');
 
       const ids = result.models.map((m) => m.id);
       expect(ids).toEqual([
@@ -934,6 +949,101 @@ describe('Provider Discovery Adapters', () => {
       const autoRouter = result.models.find((m) => m.id === 'openrouter/auto')!;
       expect(autoRouter.pricing).toBeUndefined();
       expect(autoRouter.capabilities.toolCalling).toBeUndefined();
+    });
+
+    it('validates the key via /auth/key before trusting the public catalogue', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: { message: 'User not found.', code: 401 },
+          }),
+          { status: 401, headers: { 'content-type': 'application/json' } },
+        ),
+      );
+
+      await expect(
+        adapter.discover({
+          providerId: OPENROUTER_PROVIDER_ID,
+          baseUrl: 'https://openrouter.ai/api/v1',
+          apiKey: 'sk-or-v1-invalid',
+          fetchImpl: fetchMock as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({
+        code: 'invalid_credentials',
+        status: 401,
+        retryable: false,
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://openrouter.ai/api/v1/auth/key');
+    });
+
+    it('still discovers models when /auth/key is unsupported (404)', async () => {
+      const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+        if (url.endsWith('/auth/key')) {
+          return new Response('not found', { status: 404 });
+        }
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 'openai/gpt-4.1-mini',
+                name: 'GPT-4.1 Mini',
+                architecture: {
+                  input_modalities: ['text'],
+                  output_modalities: ['text'],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      });
+
+      const result = await adapter.discover({
+        providerId: OPENROUTER_PROVIDER_ID,
+        baseUrl: 'https://openrouter.ai/api/v1',
+        apiKey: 'sk-or-v1-test',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
+      expect(result.models.map((m) => m.id)).toEqual(['openai/gpt-4.1-mini']);
+    });
+  });
+
+  describe('RapidRouterDiscoveryAdapter', () => {
+    const adapter = new RapidRouterDiscoveryAdapter();
+
+    it('validates the key via /auth/key before trusting the public catalogue', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: 'unauthorized',
+              message: 'Unknown or revoked API key',
+            },
+          }),
+          { status: 401, headers: { 'content-type': 'application/json' } },
+        ),
+      );
+
+      await expect(
+        adapter.discover({
+          providerId: RAPIDROUTER_PROVIDER_ID,
+          baseUrl: 'https://rapidrouter.ai/api/v1',
+          apiKey: 'sk-rr-v1-invalid',
+          fetchImpl: fetchMock as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({
+        code: 'invalid_credentials',
+        status: 401,
+        retryable: false,
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://rapidrouter.ai/api/v1/auth/key');
     });
   });
 

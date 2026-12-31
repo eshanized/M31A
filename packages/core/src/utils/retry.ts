@@ -351,6 +351,11 @@ export function isRetryableError(
 
   // Priority check for ApiError
   if (error instanceof ApiError) {
+    // An explicitly non-retryable ApiError (e.g. upstream shared-pool 429)
+    // must fail fast regardless of its transient-looking status.
+    if (error.retryable === false) {
+      return false;
+    }
     return isTransientHttpStatus(error.status, options);
   }
 
