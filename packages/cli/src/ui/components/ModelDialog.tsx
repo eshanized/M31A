@@ -587,7 +587,13 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
       activeProviderId === NVIDIA_NIM_PROVIDER_ID
         ? getNimCatalogEntry(resolvedConcreteModel)
         : undefined;
-    return NIM_THINKING_EFFORT_OPTIONS.map((effort) => {
+    const allowedEfforts = catalog?.effortValues
+      ? new Set(['default', ...catalog.effortValues, activeThinkingEffort])
+      : undefined;
+    const efforts = allowedEfforts
+      ? NIM_THINKING_EFFORT_OPTIONS.filter((e) => allowedEfforts.has(e))
+      : NIM_THINKING_EFFORT_OPTIONS;
+    return efforts.map((effort) => {
       let description = '';
       if (effort === 'default') {
         description = catalog

@@ -24,6 +24,17 @@ function applyEffort(
     effort,
   );
   const entry = getNimCatalogEntry(activeModel);
+  if (
+    effort !== 'default' &&
+    entry?.effortValues &&
+    !entry.effortValues.includes(effort)
+  ) {
+    return {
+      type: 'message',
+      messageType: 'info',
+      content: `Thinking effort set to \`${effort}\`, but ${entry.name} only lists: ${entry.effortValues.join(', ')} (unsupported efforts may be normalized or rejected by the provider).`,
+    };
+  }
   const note = entry?.effortValues
     ? ` (catalog supported efforts for ${entry.name}: ${entry.effortValues.join(', ')})`
     : '';
