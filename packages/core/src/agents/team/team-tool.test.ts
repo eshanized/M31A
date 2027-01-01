@@ -29,7 +29,14 @@ describe('TeamTool', () => {
     );
   });
 
-  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+  afterEach(() =>
+    fs.rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 50,
+    }),
+  );
 
   it('maps task text into the selected specialist input schema', () => {
     expect(

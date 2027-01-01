@@ -729,6 +729,7 @@ describe('BaseSettingsDialog', () => {
         stdin.write('3');
       });
       await waitForEditBuffer(lastFrame, '42123');
+      await waitUntilReady();
 
       // Commit
       await act(async () => {
@@ -761,6 +762,7 @@ describe('BaseSettingsDialog', () => {
       });
       await waitForFrameChange(lastFrameRaw, beforeEntry);
       await waitForEditBuffer(lastFrame, '5');
+      await waitUntilReady();
 
       // Commit to verify
       await act(async () => {

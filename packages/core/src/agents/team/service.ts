@@ -838,6 +838,7 @@ export class TeamService {
         this.waiters.set(runId, pending);
       });
     }
+    await this.saveQueue.catch(() => undefined);
     const settled = this.runs.get(runId) ?? run;
     return copyRun(settled);
   }
@@ -1238,9 +1239,9 @@ export class TeamService {
         this.activeRuns.delete(run.id);
         this.activeAgentIds.delete(run.agentId);
         this.refreshMemberStatus(run.agentId);
+        void this.persistStateBestEffort();
         this.notifyWaiters(run.id);
         this.dispatch();
-        void this.persistStateBestEffort();
       });
     this.activeRuns.set(run.id, promise);
   }
