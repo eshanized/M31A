@@ -543,16 +543,57 @@ export function isApplyPatchToolParams(
   );
 }
 
+export interface ApplyPatchOperationOutcome {
+  readonly operation: 'add' | 'update' | 'delete' | 'move';
+  readonly path: string;
+  readonly sourcePath?: string;
+  readonly rollbackAction: 'restore' | 'delete';
+  readonly status: 'rolled_back' | 'rollback_failed';
+  readonly rollbackError?: string;
+}
+
+export interface ApplyPatchFailureData extends Record<string, unknown> {
+  readonly rolledBack: boolean;
+  readonly failedOperation: {
+    readonly operation: 'add' | 'update' | 'delete' | 'move';
+    readonly path: string;
+    readonly sourcePath?: string;
+    readonly error: string;
+  };
+  readonly partialCommits: readonly ApplyPatchOperationOutcome[];
+  readonly rollbackFailures: readonly ApplyPatchOperationOutcome[];
+}
+
+interface RollbackJournalEntry {
+  readonly operation: 'add' | 'update' | 'delete' | 'move';
+  readonly path: string;
+  readonly sourcePath?: string;
+  readonly rollbackAction: 'restore' | 'delete';
+  readonly content?: string;
+}
+
 interface PreparedFileOp {
   readonly type: 'add' | 'delete' | 'update';
+  readonly isMove: boolean;
   readonly sourcePath: string;
   readonly targetPath: string;
   readonly before: string;
   readonly after: string;
   readonly hadBom: boolean;
   readonly lineEnding: '\r\n' | '\n';
+  /** Exact unmodified source text for lossless rollback on update/delete/move. */
+  readonly originalRaw?: string;
+  /** Pre-patch snapshot for move destinations that already existed. */
+  readonly targetExisted?: boolean;
+  readonly targetOriginalRaw?: string;
   /** Non-zero when a hunk was matched fuzzily rather than exactly. */
   readonly fuzz?: readonly number[];
+}
+
+function buildWrittenContent(op: PreparedFileOp): string {
+  const withLineEndings =
+    op.lineEnding === '\r\n' ? op.after.replace(/\r?\n/g, '\r\n') : op.after;
+  return joinBom(withLineEndings, op.hadBom);
 }
 
 interface ResolvedPatchTarget {
@@ -715,12 +756,43 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
     }
   }
 
+  private async readOptionalTextFile(
+    filePath: string,
+  ): Promise<{ exists: true; content: string } | { exists: false }> {
+    const fsService = this.config.getFileSystemService();
+    const caps = getFileSystemCapabilities(fsService, filePath);
+    if (caps.stat && typeof fsService.exists === 'function') {
+      if (!(await fsService.exists(filePath))) {
+        return { exists: false };
+      }
+    } else if (caps.stat && typeof fsService.stat === 'function') {
+      try {
+        await fsService.stat(filePath);
+      } catch (err: unknown) {
+        if (isNodeError(err) && err.code === 'ENOENT') {
+          return { exists: false };
+        }
+        throw err;
+      }
+    }
+    try {
+      const content = await fsService.readTextFile(filePath);
+      return { exists: true, content };
+    } catch (err: unknown) {
+      if (isNodeError(err) && err.code === 'ENOENT') {
+        return { exists: false };
+      }
+      throw err;
+    }
+  }
+
   private async prepareOperations(): Promise<PreparedFileOp[]> {
     const conflictError = validateUniquePatchTargets(this.resolvedTargets);
     if (conflictError) {
       throw new Error(conflictError);
     }
 
+    const fsService = this.config.getFileSystemService();
     const ops: PreparedFileOp[] = [];
     for (const { hunk, sourcePath, targetPath } of this.resolvedTargets) {
       for (const candidate of [sourcePath, targetPath]) {
@@ -730,12 +802,31 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
         }
       }
 
+      const isMove =
+        hunk.type === 'update' &&
+        toPathKey(sourcePath) !== toPathKey(targetPath);
+
+      if (hunk.type === 'delete' || isMove) {
+        const delCaps = getFileSystemCapabilities(fsService, sourcePath);
+        if (!delCaps.delete || typeof fsService.deleteFile !== 'function') {
+          throw createUnsupportedCapabilityError('delete', sourcePath);
+        }
+      }
+
+      if (hunk.type === 'add' || hunk.type === 'update') {
+        const writeCaps = getFileSystemCapabilities(fsService, targetPath);
+        if (!writeCaps.write || typeof fsService.writeTextFile !== 'function') {
+          throw createUnsupportedCapabilityError('write', targetPath);
+        }
+      }
+
       if (hunk.type === 'add') {
         if (await this.fileExistsInBackend(sourcePath)) {
           throw new Error(`Cannot add file that already exists: ${sourcePath}`);
         }
         ops.push({
           type: 'add',
+          isMove: false,
           sourcePath,
           targetPath,
           before: '',
@@ -746,31 +837,38 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
           lineEnding: '\n',
         });
       } else if (hunk.type === 'delete') {
-        const raw = await this.config
-          .getFileSystemService()
-          .readTextFile(sourcePath);
+        const raw = await fsService.readTextFile(sourcePath);
         ops.push({
           type: 'delete',
+          isMove: false,
           sourcePath,
           targetPath,
           before: splitBom(raw).text,
           after: '',
           hadBom: splitBom(raw).bom,
           lineEnding: '\n',
+          originalRaw: raw,
         });
       } else {
-        const raw = await this.config
-          .getFileSystemService()
-          .readTextFile(sourcePath);
+        const raw = await fsService.readTextFile(sourcePath);
         const derived = deriveUpdatedContent(hunk.path, hunk.chunks, raw);
+        const targetSnapshot = isMove
+          ? await this.readOptionalTextFile(targetPath)
+          : undefined;
         ops.push({
           type: 'update',
+          isMove,
           sourcePath,
           targetPath,
           before: splitBom(raw).text,
           after: derived.content,
           hadBom: derived.bom,
           lineEnding: derived.lineEnding,
+          originalRaw: raw,
+          targetExisted: targetSnapshot?.exists,
+          targetOriginalRaw: targetSnapshot?.exists
+            ? targetSnapshot.content
+            : undefined,
           fuzz: derived.fuzz,
         });
       }
@@ -863,42 +961,38 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
           };
         }
 
-        const summaryLines: string[] = [];
         const changedFiles: string[] = [];
         const updatedOps: PreparedFileOp[] = [];
+        const journal: RollbackJournalEntry[] = [];
+        const fsService = this.config.getFileSystemService();
+        let failedOp: ApplyPatchFailureData['failedOperation'] | undefined;
 
         try {
-          const fsService = this.config.getFileSystemService();
+          // Commit phase: perform all filesystem mutations while holding path
+          // locks, recording reverse-order rollback actions as each mutation
+          // succeeds. Side effects (LSP notifications, build-file tracking,
+          // formatting, telemetry) are deferred until the entire patch commits.
           for (const op of ops) {
+            const opKind = op.isMove ? 'move' : op.type;
+            failedOp = {
+              operation: opKind,
+              path: op.type === 'delete' ? op.sourcePath : op.targetPath,
+              ...(op.isMove ? { sourcePath: op.sourcePath } : {}),
+              error: '',
+            };
+
+            if (abortSignal.aborted) {
+              throw new Error('Patch aborted');
+            }
+
             if (op.type === 'delete') {
-              const delCaps = getFileSystemCapabilities(
-                fsService,
-                op.sourcePath,
-              );
-              if (
-                !delCaps.delete ||
-                typeof fsService.deleteFile !== 'function'
-              ) {
-                throw createUnsupportedCapabilityError('delete', op.sourcePath);
-              }
-              await fsService.deleteFile(op.sourcePath);
-              if (isBuildFile(op.sourcePath)) {
-                recordModifiedBuildFile(op.sourcePath, this.config);
-              }
-              changedFiles.push(`D ${op.sourcePath}`);
-              summaryLines.push(`Deleted ${op.sourcePath}`);
-              updatedOps.push(op);
-              logFileOperation(
-                this.config,
-                new FileOperationEvent(
-                  APPLY_PATCH_TOOL_NAME,
-                  FileOperation.DELETE,
-                  op.before.split('\n').length,
-                  getSpecificMimeType(op.sourcePath),
-                  path.extname(op.sourcePath),
-                  getLanguageFromFilePath(op.sourcePath),
-                ),
-              );
+              await fsService.deleteFile!(op.sourcePath);
+              journal.push({
+                operation: 'delete',
+                path: op.sourcePath,
+                rollbackAction: 'restore',
+                content: op.originalRaw ?? '',
+              });
               continue;
             }
 
@@ -907,85 +1001,235 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
             if (dirCaps.mkdir && typeof fsService.mkdir === 'function') {
               await fsService.mkdir(parentDir, { recursive: true });
             }
-            let written =
-              op.lineEnding === '\r\n'
-                ? op.after.replace(/\r?\n/g, '\r\n')
-                : op.after;
-            written = joinBom(written, op.hadBom);
-
-            const isMove =
-              op.type === 'update' &&
-              toPathKey(op.sourcePath) !== toPathKey(op.targetPath);
-            if (isMove) {
-              const srcDelCaps = getFileSystemCapabilities(
-                fsService,
-                op.sourcePath,
-              );
-              if (
-                !srcDelCaps.delete ||
-                typeof fsService.deleteFile !== 'function'
-              ) {
-                throw createUnsupportedCapabilityError('delete', op.sourcePath);
-              }
-            }
+            const written = buildWrittenContent(op);
 
             await fsService.writeTextFile(op.targetPath, written);
-            void this.config.notifyLspFileChanged?.(op.targetPath);
+            if (op.type === 'add') {
+              journal.push({
+                operation: 'add',
+                path: op.targetPath,
+                rollbackAction: 'delete',
+              });
+            } else if (op.isMove) {
+              journal.push(
+                op.targetExisted
+                  ? {
+                      operation: 'move',
+                      path: op.targetPath,
+                      sourcePath: op.sourcePath,
+                      rollbackAction: 'restore',
+                      content: op.targetOriginalRaw ?? '',
+                    }
+                  : {
+                      operation: 'move',
+                      path: op.targetPath,
+                      sourcePath: op.sourcePath,
+                      rollbackAction: 'delete',
+                    },
+              );
+            } else {
+              journal.push({
+                operation: 'update',
+                path: op.targetPath,
+                rollbackAction: 'restore',
+                content: op.originalRaw ?? '',
+              });
+            }
 
-            if (isMove) {
+            if (op.isMove) {
+              let sourceDeleted = true;
               try {
                 await fsService.deleteFile!(op.sourcePath);
               } catch (err: unknown) {
-                if (!isNodeError(err) || err.code !== 'ENOENT') {
+                if (isNodeError(err) && err.code === 'ENOENT') {
+                  sourceDeleted = false;
+                } else {
                   throw err;
                 }
               }
+              if (sourceDeleted) {
+                journal.push({
+                  operation: 'move',
+                  path: op.sourcePath,
+                  sourcePath: op.sourcePath,
+                  rollbackAction: 'restore',
+                  content: op.originalRaw ?? '',
+                });
+              }
             }
-
-            if (isBuildFile(op.targetPath)) {
-              recordModifiedBuildFile(op.targetPath, this.config);
-            }
-
-            const formatterUsed = await formatEditedFile(
-              op.targetPath,
-              this.config.getTargetDir(),
-              {
-                sandboxManager: this.config.sandboxManager,
-                fileSystemService: fsService,
-                filePath: op.targetPath,
-              },
-            );
-            const finalAfter = formatterUsed
-              ? await rereadFormattedContent(fsService, op.targetPath, op.after)
-              : op.after;
-            updatedOps.push(formatterUsed ? { ...op, after: finalAfter } : op);
-
-            const codeLabel = op.type === 'add' ? 'A' : isMove ? 'R' : 'M';
-            changedFiles.push(`${codeLabel} ${op.targetPath}`);
-            summaryLines.push(`${codeLabel} ${op.targetPath}`);
-
-            logFileOperation(
-              this.config,
-              new FileOperationEvent(
-                APPLY_PATCH_TOOL_NAME,
-                op.type === 'add' ? FileOperation.CREATE : FileOperation.UPDATE,
-                finalAfter.split('\n').length,
-                getSpecificMimeType(op.targetPath),
-                path.extname(op.targetPath),
-                getLanguageFromFilePath(op.targetPath),
-              ),
-            );
           }
         } catch (error) {
           const msg = getErrorMessage(error);
+          const partialCommits: ApplyPatchOperationOutcome[] = [];
+          const rollbackFailures: ApplyPatchOperationOutcome[] = [];
+
+          // Roll back in reverse order while keeping all path locks held.
+          // Always attempt every entry so a single rollback error does not
+          // prevent earlier paths from being restored.
+          for (let i = journal.length - 1; i >= 0; i--) {
+            const entry = journal[i];
+            try {
+              if (entry.rollbackAction === 'delete') {
+                const delCaps = getFileSystemCapabilities(
+                  fsService,
+                  entry.path,
+                );
+                if (
+                  !delCaps.delete ||
+                  typeof fsService.deleteFile !== 'function'
+                ) {
+                  throw createUnsupportedCapabilityError('delete', entry.path);
+                }
+                try {
+                  await fsService.deleteFile(entry.path);
+                } catch (err: unknown) {
+                  if (!isNodeError(err) || err.code !== 'ENOENT') {
+                    throw err;
+                  }
+                }
+              } else {
+                const writeCaps = getFileSystemCapabilities(
+                  fsService,
+                  entry.path,
+                );
+                if (
+                  !writeCaps.write ||
+                  typeof fsService.writeTextFile !== 'function'
+                ) {
+                  throw createUnsupportedCapabilityError('write', entry.path);
+                }
+                await fsService.writeTextFile(entry.path, entry.content ?? '');
+              }
+              partialCommits.push({
+                operation: entry.operation,
+                path: entry.path,
+                ...(entry.sourcePath ? { sourcePath: entry.sourcePath } : {}),
+                rollbackAction: entry.rollbackAction,
+                status: 'rolled_back',
+              });
+            } catch (rollbackErr: unknown) {
+              const outcome: ApplyPatchOperationOutcome = {
+                operation: entry.operation,
+                path: entry.path,
+                ...(entry.sourcePath ? { sourcePath: entry.sourcePath } : {}),
+                rollbackAction: entry.rollbackAction,
+                status: 'rollback_failed',
+                rollbackError: getErrorMessage(rollbackErr),
+              };
+              partialCommits.push(outcome);
+              rollbackFailures.push(outcome);
+            }
+          }
+
+          const rolledBack = rollbackFailures.length === 0;
+          const rolledBackEntries = partialCommits.filter(
+            (entry) => entry.status === 'rolled_back',
+          );
+          const formatEntry = (entry: ApplyPatchOperationOutcome) =>
+            `${entry.rollbackAction === 'delete' ? 'deleted' : 'restored'} ${entry.path}`;
+          const rolledBackSummary = rolledBackEntries
+            .map(formatEntry)
+            .join(', ');
+          const failedSummary = rollbackFailures
+            .map(
+              (entry) =>
+                `${entry.path} (${entry.rollbackAction}: ${entry.rollbackError})`,
+            )
+            .join(', ');
+
+          let llmContent: string;
+          if (journal.length === 0) {
+            llmContent = `Failed while applying patch: ${msg}. No files were modified.`;
+          } else if (rolledBack) {
+            llmContent = `Failed while applying patch: ${msg}. Rolled back ${rolledBackEntries.length} earlier mutation(s): ${rolledBackSummary}.`;
+          } else {
+            llmContent = `Failed while applying patch: ${msg}. Rollback incomplete (${rollbackFailures.length} failure(s)).${rolledBackSummary ? ` Rolled back: ${rolledBackSummary}.` : ''} Rollback failed: ${failedSummary}.`;
+          }
+
+          const failureData: ApplyPatchFailureData = {
+            rolledBack,
+            failedOperation: {
+              operation: failedOp?.operation ?? 'update',
+              path: failedOp?.path ?? '',
+              ...(failedOp?.sourcePath
+                ? { sourcePath: failedOp.sourcePath }
+                : {}),
+              error: msg,
+            },
+            partialCommits,
+            rollbackFailures,
+          };
+
           return {
-            llmContent: `Failed while applying patch: ${msg}${summaryLines.length ? `. Completed: ${summaryLines.join(', ')}` : ''}`,
-            returnDisplay: `Error applying patch: ${msg}`,
+            llmContent,
+            returnDisplay: rolledBack
+              ? `Error applying patch: ${msg}${journal.length > 0 ? ' (changes rolled back)' : ''}`
+              : `Error applying patch: ${msg} (rollback incomplete: ${rollbackFailures.length} failure(s))`,
             error: {
               message: msg,
               type: ToolErrorType.FILE_WRITE_FAILURE,
             },
+            data: failureData,
           };
+        }
+
+        // Post-commit phase: run notifications, tracking, formatting, and
+        // telemetry only after every patch operation has committed.
+        for (const op of ops) {
+          if (op.type === 'delete') {
+            if (isBuildFile(op.sourcePath)) {
+              recordModifiedBuildFile(op.sourcePath, this.config);
+            }
+            changedFiles.push(`D ${op.sourcePath}`);
+            updatedOps.push(op);
+            logFileOperation(
+              this.config,
+              new FileOperationEvent(
+                APPLY_PATCH_TOOL_NAME,
+                FileOperation.DELETE,
+                op.before.split('\n').length,
+                getSpecificMimeType(op.sourcePath),
+                path.extname(op.sourcePath),
+                getLanguageFromFilePath(op.sourcePath),
+              ),
+            );
+            continue;
+          }
+
+          void this.config.notifyLspFileChanged?.(op.targetPath);
+
+          if (isBuildFile(op.targetPath)) {
+            recordModifiedBuildFile(op.targetPath, this.config);
+          }
+
+          const formatterUsed = await formatEditedFile(
+            op.targetPath,
+            this.config.getTargetDir(),
+            {
+              sandboxManager: this.config.sandboxManager,
+              fileSystemService: fsService,
+              filePath: op.targetPath,
+            },
+          );
+          const finalAfter = formatterUsed
+            ? await rereadFormattedContent(fsService, op.targetPath, op.after)
+            : op.after;
+          updatedOps.push(formatterUsed ? { ...op, after: finalAfter } : op);
+
+          const codeLabel = op.type === 'add' ? 'A' : op.isMove ? 'R' : 'M';
+          changedFiles.push(`${codeLabel} ${op.targetPath}`);
+
+          logFileOperation(
+            this.config,
+            new FileOperationEvent(
+              APPLY_PATCH_TOOL_NAME,
+              op.type === 'add' ? FileOperation.CREATE : FileOperation.UPDATE,
+              finalAfter.split('\n').length,
+              getSpecificMimeType(op.targetPath),
+              path.extname(op.targetPath),
+              getLanguageFromFilePath(op.targetPath),
+            ),
+          );
         }
 
         const primaryOp = updatedOps[0];
