@@ -267,9 +267,20 @@ export function formatPricingLabel(model: DiscoveredModel): string {
     if (val < 0.01) return `$${val.toFixed(4)}`;
     return `$${val.toFixed(2)}`;
   };
-  return `${formatUsd(pricing.inputPerMillion)} in / ${formatUsd(
+  if (
+    pricing.inputPerMillion === undefined &&
+    pricing.outputPerMillion === undefined &&
+    pricing.requestFee !== undefined
+  ) {
+    return `${formatUsd(pricing.requestFee)} / request`;
+  }
+  const base = `${formatUsd(pricing.inputPerMillion)} in / ${formatUsd(
     pricing.outputPerMillion,
   )} out per 1M`;
+  if (pricing.requestFee !== undefined && pricing.requestFee > 0) {
+    return `${base} + ${formatUsd(pricing.requestFee)}/req`;
+  }
+  return base;
 }
 
 export function formatCapabilityValue(val: boolean | undefined): string {
