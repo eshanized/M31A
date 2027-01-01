@@ -7,7 +7,7 @@
  * Endpoint:  POST {baseUrl}/chat/completions   (OpenAI-compatible)
  * Auth:      Authorization: Bearer ${NVIDIA_API_KEY}
  * Default base URL: https://integrate.api.nvidia.com/v1
- * Default model:    nvidia/nemotron-3-ultra-550b-a55b
+ * Default model:    qwen/qwen4-35b-a3b
  *
  * Extends `OpenAICompatibleChatGenerator` with NVIDIA NIM-specific behavior:
  * - Uses `max_tokens` (never `max_completion_tokens`) and omits `strict` / `store`.

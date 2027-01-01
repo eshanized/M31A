@@ -707,4 +707,55 @@ describe('NvidiaNimContentGenerator', () => {
         err.headers?.['x-ratelimit-reset'] === '15',
     );
   });
+
+  it('normalizes unsupported minimal/medium efforts for qwen4-35b-a3b and avoids broad catalog substring matches', async () => {
+    const { getNimCatalogEntry, getNimModelTokenLimits } =
+      await import('./nvidiaNimProtocolHelpers.js');
+    expect(getNimCatalogEntry('qwen/qwen4-35b-a3b')?.effortValues).toEqual([
+      'off',
+      'low',
+      'high',
+    ]);
+    expect(
+      getNimCatalogEntry('custom/qwen/qwen4-35b-a3b-quant'),
+    ).toBeUndefined();
+    expect(
+      getNimModelTokenLimits('custom/qwen4-35b-a3b-experimental'),
+    ).toBeUndefined();
+
+    const captureEffort = async (thinkingLevel: ThinkingLevel) => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+          }),
+          { status: 200 },
+        ),
+      );
+      const generator = new NvidiaNimContentGenerator({
+        model: 'qwen/qwen4-35b-a3b',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
+      await generator.generateContent(
+        {
+          model: 'qwen/qwen4-35b-a3b',
+          contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+          config: { thinkingConfig: { thinkingLevel } },
+        },
+        'p-qwen-effort',
+        LlmRole.MAIN,
+      );
+      return JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<
+        string,
+        unknown
+      >;
+    };
+
+    expect(
+      (await captureEffort(ThinkingLevel.MINIMAL))['reasoning_effort'],
+    ).toBe('low');
+    expect(
+      (await captureEffort(ThinkingLevel.MEDIUM))['reasoning_effort'],
+    ).toBe('high');
+  });
 });

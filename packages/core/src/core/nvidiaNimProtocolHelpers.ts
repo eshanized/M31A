@@ -56,7 +56,8 @@ export const NIM_MODEL_CATALOG: readonly NimCatalogModelEntry[] = [
     maxOutputTokens: 1_048_576,
     supportsTools: true,
     thinkingMode: 'effort',
-    effortValues: ['off', 'minimal', 'low', 'medium', 'high'],
+    // Live NVIDIA NIM rejects `minimal` and `medium` with HTTP 400 on qwen4-35b-a3b.
+    effortValues: ['off', 'low', 'high'],
     modalities: ['text', 'image'],
   },
   {
@@ -211,21 +212,32 @@ export function formatTokenCountShort(tokens: number): string {
 export function getNimCatalogEntry(
   modelId: string,
 ): NimCatalogModelEntry | undefined {
-  const lower = modelId.toLowerCase();
-  return NIM_MODEL_CATALOG.find(
-    (entry) =>
-      entry.id.toLowerCase() === lower ||
-      lower.includes(entry.id.toLowerCase()),
+  const lower = modelId.trim().toLowerCase();
+  const exact = NIM_MODEL_CATALOG.find(
+    (entry) => entry.id.toLowerCase() === lower,
+  );
+  if (exact) {
+    return exact;
+  }
+  return NIM_MODEL_CATALOG.find((entry) =>
+    lower.endsWith(`/${entry.id.toLowerCase()}`),
   );
 }
 
 export function getNimModelTokenLimits(
   modelId: string,
 ): NimModelTokenLimits | undefined {
-  const lower = modelId.toLowerCase();
+  const lower = modelId.trim().toLowerCase();
+  const exactCatalog = getNimCatalogEntry(modelId);
+  if (exactCatalog) {
+    return {
+      context: exactCatalog.contextWindow,
+      output: exactCatalog.maxOutputTokens,
+    };
+  }
   const catalog = NIM_MODEL_CATALOG.find((entry) => {
-    const shortName = entry.id.split('/').pop() ?? entry.id;
-    return lower.includes(shortName.toLowerCase());
+    const shortName = (entry.id.split('/').pop() ?? entry.id).toLowerCase();
+    return lower === shortName || lower.endsWith(`/${shortName}`);
   });
   if (catalog) {
     return {
@@ -494,6 +506,15 @@ export function resolveNimThinkingBodyPatch(
       return {
         reasoningEffort: normalizedEffort,
         chatTemplateKwargs: { enable_thinking: true },
+      };
+    }
+    if (lower.includes('qwen4-35b-a3b')) {
+      // Live NVIDIA NIM rejects `minimal` and `medium` with HTTP 400 on qwen4-35b-a3b.
+      const normalizedEffort =
+        effort === 'minimal' ? 'low' : effort === 'medium' ? 'high' : effort;
+      return {
+        chatTemplateKwargs: { enable_thinking: true },
+        reasoningEffort: normalizedEffort,
       };
     }
     return isNemotronOrQwenOrGemma
