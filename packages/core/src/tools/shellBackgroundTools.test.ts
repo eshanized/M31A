@@ -4,6 +4,7 @@ import { ExecutionLifecycleService } from '../services/executionLifecycleService
 import {
   KillBackgroundProcessTool,
   ListBackgroundProcessesTool,
+  MAX_READ_BACKGROUND_DELAY_MS,
   ReadBackgroundOutputTool,
 } from './shellBackgroundTools.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
@@ -620,5 +621,114 @@ describe('Background Tools', () => {
     });
     expect(okRes.error).toBeUndefined();
     expect(killSpy).toHaveBeenCalledWith(pid);
+  });
+
+  it('read_background_output rejects immediately when signal is already aborted without reading history or logs', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const listSpy = vi.spyOn(ShellExecutionService, 'listBackgroundProcesses');
+    const accessSpy = vi.spyOn(fs.promises, 'access');
+    const openSpy = vi.spyOn(fs.promises, 'open');
+
+    const invocation = readTool.build({ pid: 33333, delay_ms: 5000 });
+    await expect(
+      invocation.execute({ abortSignal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    expect(listSpy).not.toHaveBeenCalled();
+    expect(accessSpy).not.toHaveBeenCalled();
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it('read_background_output cancels pending delay_ms immediately on abort and clears timer/listener', async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const removeListenerSpy = vi.spyOn(
+        controller.signal,
+        'removeEventListener',
+      );
+      const listSpy = vi.spyOn(
+        ShellExecutionService,
+        'listBackgroundProcesses',
+      );
+      const accessSpy = vi.spyOn(fs.promises, 'access');
+      const openSpy = vi.spyOn(fs.promises, 'open');
+
+      const invocation = readTool.build({
+        pid: 33334,
+        delay_ms: MAX_READ_BACKGROUND_DELAY_MS,
+      });
+      const promise = invocation.execute({ abortSignal: controller.signal });
+      expect(vi.getTimerCount()).toBe(1);
+
+      controller.abort();
+      await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+
+      expect(vi.getTimerCount()).toBe(0);
+      expect(removeListenerSpy).toHaveBeenCalledWith(
+        'abort',
+        expect.any(Function),
+      );
+      expect(listSpy).not.toHaveBeenCalled();
+      expect(accessSpy).not.toHaveBeenCalled();
+      expect(openSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('read_background_output completes normally after delay_ms when not aborted and removes abort listener', async () => {
+    vi.useFakeTimers();
+    try {
+      const pid = 33335;
+      const logPath = ShellExecutionService.getLogFilePath(pid);
+      const logDir = ShellExecutionService.getLogDir();
+      const history = new Map();
+      history.set(pid, {
+        command: 'echo delayed',
+        status: 'running',
+        startTime: Date.now(),
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (ShellExecutionService as any).backgroundProcessHistory.set(
+        'default',
+        history,
+      );
+      fs.mkdirSync(logDir, { recursive: true });
+      fs.writeFileSync(logPath, 'delayed output\n');
+
+      const controller = new AbortController();
+      const removeListenerSpy = vi.spyOn(
+        controller.signal,
+        'removeEventListener',
+      );
+
+      const invocation = readTool.build({ pid, delay_ms: 250 });
+      const promise = invocation.execute({ abortSignal: controller.signal });
+      await vi.advanceTimersByTimeAsync(250);
+      const result = await promise;
+
+      expect(result.error).toBeUndefined();
+      expect(result.llmContent).toContain('delayed output');
+      expect(removeListenerSpy).toHaveBeenCalledWith(
+        'abort',
+        expect.any(Function),
+      );
+
+      fs.unlinkSync(logPath);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('read_background_output rejects delay_ms outside [0, MAX_READ_BACKGROUND_DELAY_MS]', () => {
+    expect(() => readTool.build({ pid: 33336, delay_ms: -1 })).toThrow();
+    expect(() =>
+      readTool.build({
+        pid: 33336,
+        delay_ms: MAX_READ_BACKGROUND_DELAY_MS + 1,
+      }),
+    ).toThrow();
   });
 });
