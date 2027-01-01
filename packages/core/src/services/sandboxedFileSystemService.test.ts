@@ -458,14 +458,10 @@ describe('SandboxedFileSystemService', () => {
       expect.objectContaining({
         command: '__glob',
         args: [cwd],
-        policy: {
-          additionalPermissions: {
-            fileSystem: {
-              read: [cwd],
-            },
-          },
-        },
       }),
+    );
+    expect(sandboxManager.prepareCommand).toHaveBeenCalledWith(
+      expect.not.objectContaining({ policy: expect.anything() }),
     );
     const payload = JSON.parse(written.join(''));
     expect(payload.rawPatterns).toEqual(['**/*.ts']);
@@ -561,5 +557,72 @@ describe('SandboxedFileSystemService', () => {
       globService.glob('**/*.ts', { cwd, timeoutMs: 25 }),
     ).rejects.toMatchObject({ code: 'ETIMEDOUT' });
     expect(slowKill).toHaveBeenCalledWith('SIGKILL');
+  });
+
+  it('supports stat, lstat, exists, and readDir via virtual commands without policy overrides', async () => {
+    const metaSandboxManager: SandboxManager = Object.assign(
+      new MockSandboxManager(),
+      {
+        supportsVirtualCommand: (cmd: string) =>
+          cmd === '__read' ||
+          cmd === '__write' ||
+          cmd === '__glob' ||
+          cmd === '__stat' ||
+          cmd === '__lstat' ||
+          cmd === '__readdir',
+      },
+    );
+    const metaService = new SandboxedFileSystemService(metaSandboxManager, cwd);
+    expect(metaService.getCapabilities()).toMatchObject({
+      stat: true,
+      readdir: true,
+      glob: true,
+    });
+
+    const targetFile = path.resolve('/test/cwd/file.txt');
+    const mockEmit = (payload: unknown) => {
+      const child = new EventEmitter() as unknown as ChildProcess;
+      Object.assign(child, {
+        stdout: new EventEmitter(),
+        stderr: new EventEmitter(),
+        kill: vi.fn(() => true),
+      });
+      vi.mocked(spawn).mockReturnValueOnce(child);
+      setImmediate(() => {
+        child.stdout!.emit('data', Buffer.from(JSON.stringify(payload)));
+        child.emit('close', 0);
+      });
+    };
+
+    mockEmit({
+      exists: true,
+      size: 42,
+      isFile: true,
+      isDirectory: false,
+      isSymbolicLink: false,
+      mtimeMs: 1000,
+    });
+    const stats = await metaService.stat(targetFile);
+    expect(stats).toMatchObject({
+      size: 42,
+      isFile: true,
+      isDirectory: false,
+      isSymbolicLink: false,
+      mtimeMs: 1000,
+    });
+    expect(metaSandboxManager.prepareCommand).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ policy: expect.anything() }),
+    );
+
+    mockEmit({ exists: false, code: 'ENOENT' });
+    await expect(metaService.exists(targetFile)).resolves.toBe(false);
+
+    mockEmit({ exists: true, entries: ['a.ts', 'sub'] });
+    await expect(metaService.readDir(cwd)).resolves.toEqual(['a.ts', 'sub']);
+
+    mockEmit({ exists: false, code: 'ENOENT' });
+    await expect(metaService.readDir(cwd)).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
   });
 });

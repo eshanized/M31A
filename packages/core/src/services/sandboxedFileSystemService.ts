@@ -100,14 +100,20 @@ export class SandboxedFileSystemService implements FileSystemService {
   }
 
   getCapabilities(): ResolvedFileSystemCapabilities {
+    const supportsVirtual =
+      typeof this.sandboxManager.supportsVirtualCommand === 'function';
     const supportsGlob =
-      typeof this.sandboxManager.supportsVirtualCommand === 'function' &&
-      this.sandboxManager.supportsVirtualCommand('__glob');
+      supportsVirtual && this.sandboxManager.supportsVirtualCommand!('__glob');
+    const supportsStat =
+      supportsVirtual && this.sandboxManager.supportsVirtualCommand!('__stat');
+    const supportsReaddir =
+      supportsVirtual &&
+      this.sandboxManager.supportsVirtualCommand!('__readdir');
     return {
       text: true,
       binary: true,
-      stat: false,
-      readdir: false,
+      stat: supportsStat,
+      readdir: supportsReaddir,
       mkdir: false,
       glob: supportsGlob,
       delete: false,
@@ -117,36 +123,263 @@ export class SandboxedFileSystemService implements FileSystemService {
     };
   }
 
-  async stat(filePath: string): Promise<FileSystemStats> {
-    throw createUnsupportedCapabilityError(
-      'stat',
+  private async runReadOnlyJsonVirtualCommand(
+    command: '__stat' | '__lstat' | '__readdir',
+    targetPath: string,
+    capability: 'stat' | 'readdir',
+  ): Promise<object> {
+    const supported =
+      typeof this.sandboxManager.supportsVirtualCommand === 'function' &&
+      this.sandboxManager.supportsVirtualCommand(command);
+    if (!supported) {
+      throw createUnsupportedCapabilityError(
+        capability,
+        targetPath,
+        'Sandbox filesystem backend',
+      );
+    }
+
+    const safePath = this.sanitizeAndValidatePath(targetPath, 'read');
+    const prepared = await this.sandboxManager.prepareCommand({
+      command,
+      args: [safePath],
+      cwd: this.cwd,
+      env: process.env,
+    });
+
+    try {
+      return await new Promise<object>((resolve, reject) => {
+        let stdout = '';
+        let stderr = '';
+        const MAX_META_BYTES = 8 * 1024 * 1024;
+        let stdoutBytes = 0;
+
+        const child = spawn(prepared.program, prepared.args, {
+          cwd: this.cwd,
+          env: prepared.env,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+
+        child.stdout?.on('data', (data: Buffer | string) => {
+          const chunk = Buffer.isBuffer(data) ? data : Buffer.from(data);
+          stdoutBytes += chunk.length;
+          if (stdoutBytes > MAX_META_BYTES) {
+            child.kill?.('SIGKILL');
+            reject(
+              new Error(
+                `Sandbox Error: ${command} output exceeded maximum allowed size for '${safePath}'.`,
+              ),
+            );
+            return;
+          }
+          stdout += chunk.toString('utf8');
+        });
+
+        child.stderr?.on('data', (data: Buffer | string) => {
+          if (stderr.length < 4096) {
+            stderr += data.toString();
+          }
+        });
+
+        child.on('error', (err) => {
+          reject(
+            new Error(
+              `Sandbox Error: Failed to spawn ${command} for '${safePath}': ${err.message}`,
+            ),
+          );
+        });
+
+        child.on('close', (code) => {
+          if (code !== 0) {
+            reject(
+              new Error(
+                `Sandbox Error: ${command} failed for '${safePath}'. Exit code ${code}.${stderr ? ` Details: ${stderr.trim()}` : ''}`,
+              ),
+            );
+            return;
+          }
+          try {
+            const parsed: unknown = JSON.parse(stdout.trim());
+            if (
+              !parsed ||
+              typeof parsed !== 'object' ||
+              Array.isArray(parsed)
+            ) {
+              throw new Error('Expected JSON object.');
+            }
+            resolve(parsed);
+          } catch (err) {
+            reject(
+              new Error(
+                `Sandbox Error: Failed to parse ${command} output for '${safePath}': ${err instanceof Error ? err.message : String(err)}`,
+              ),
+            );
+          }
+        });
+      });
+    } finally {
+      prepared.cleanup?.();
+    }
+  }
+
+  private async statWithCommand(
+    filePath: string,
+    command: '__stat' | '__lstat',
+  ): Promise<FileSystemStats> {
+    interface SandboxStatPayload {
+      exists?: boolean;
+      code?: string;
+      size?: number;
+      isFile?: boolean;
+      isDirectory?: boolean;
+      isSymbolicLink?: boolean;
+      mtimeMs?: number;
+      dev?: number;
+      ino?: number;
+    }
+    const isStatPayload = (value: object): value is SandboxStatPayload => {
+      if (
+        'exists' in value &&
+        value.exists !== undefined &&
+        typeof value.exists !== 'boolean'
+      ) {
+        return false;
+      }
+      if (
+        'code' in value &&
+        value.code !== undefined &&
+        typeof value.code !== 'string'
+      ) {
+        return false;
+      }
+      if (
+        'size' in value &&
+        value.size !== undefined &&
+        typeof value.size !== 'number'
+      ) {
+        return false;
+      }
+      if (
+        'mtimeMs' in value &&
+        value.mtimeMs !== undefined &&
+        typeof value.mtimeMs !== 'number'
+      ) {
+        return false;
+      }
+      return true;
+    };
+    const raw = await this.runReadOnlyJsonVirtualCommand(
+      command,
       filePath,
-      'Sandbox filesystem backend',
+      'stat',
     );
+    if (!isStatPayload(raw)) {
+      throw new Error(
+        `Sandbox Error: Invalid ${command} payload for '${filePath}'.`,
+      );
+    }
+    const result = raw;
+    if (result.exists === false) {
+      const code = typeof result.code === 'string' ? result.code : 'ENOENT';
+      const err = new Error(
+        `${code}: no such file or directory, ${command === '__lstat' ? 'lstat' : 'stat'} '${filePath}'`,
+      ) as NodeJS.ErrnoException;
+      err.code = code;
+      throw err;
+    }
+    const mtimeMs = typeof result.mtimeMs === 'number' ? result.mtimeMs : 0;
+    return {
+      size: typeof result.size === 'number' ? result.size : 0,
+      isFile: Boolean(result.isFile),
+      isDirectory: Boolean(result.isDirectory),
+      isSymbolicLink: Boolean(result.isSymbolicLink),
+      mtimeMs,
+      mtime: new Date(mtimeMs),
+      ...(typeof result.dev === 'number' ? { dev: result.dev } : {}),
+      ...(typeof result.ino === 'number' ? { ino: result.ino } : {}),
+    };
+  }
+
+  async stat(filePath: string): Promise<FileSystemStats> {
+    return this.statWithCommand(filePath, '__stat');
   }
 
   async lstat(filePath: string): Promise<FileSystemStats> {
-    throw createUnsupportedCapabilityError(
-      'stat',
-      filePath,
-      'Sandbox filesystem backend',
-    );
+    return this.statWithCommand(filePath, '__lstat');
   }
 
   async exists(filePath: string): Promise<boolean> {
-    throw createUnsupportedCapabilityError(
-      'stat',
-      filePath,
-      'Sandbox filesystem backend',
-    );
+    try {
+      await this.stat(filePath);
+      return true;
+    } catch (err) {
+      if (
+        isNodeError(err) &&
+        (err.code === 'ENOENT' || err.code === 'ENOTDIR')
+      ) {
+        return false;
+      }
+      throw err;
+    }
   }
 
   async readDir(dirPath: string): Promise<string[]> {
-    throw createUnsupportedCapabilityError(
-      'readdir',
+    interface SandboxReaddirPayload {
+      exists?: boolean;
+      code?: string;
+      entries?: unknown[];
+    }
+    const isReaddirPayload = (
+      value: object,
+    ): value is SandboxReaddirPayload => {
+      if (
+        'exists' in value &&
+        value.exists !== undefined &&
+        typeof value.exists !== 'boolean'
+      ) {
+        return false;
+      }
+      if (
+        'code' in value &&
+        value.code !== undefined &&
+        typeof value.code !== 'string'
+      ) {
+        return false;
+      }
+      if (
+        'entries' in value &&
+        value.entries !== undefined &&
+        !Array.isArray(value.entries)
+      ) {
+        return false;
+      }
+      return true;
+    };
+    const raw = await this.runReadOnlyJsonVirtualCommand(
+      '__readdir',
       dirPath,
-      'Sandbox filesystem backend',
+      'readdir',
     );
+    if (!isReaddirPayload(raw)) {
+      throw new Error(
+        `Sandbox Error: Invalid __readdir payload for '${dirPath}'.`,
+      );
+    }
+    const result = raw;
+    if (result.exists === false) {
+      const code = typeof result.code === 'string' ? result.code : 'ENOENT';
+      const err = new Error(
+        `${code}: no such file or directory, scandir '${dirPath}'`,
+      ) as NodeJS.ErrnoException;
+      err.code = code;
+      throw err;
+    }
+    if (!Array.isArray(result.entries)) {
+      throw new Error(
+        `Sandbox Error: Invalid __readdir output for '${dirPath}'.`,
+      );
+    }
+    return result.entries.map((entry) => String(entry));
   }
 
   async mkdir(dirPath: string): Promise<void> {
@@ -190,13 +423,6 @@ export class SandboxedFileSystemService implements FileSystemService {
       args: [safeCwd],
       cwd: safeCwd,
       env: process.env,
-      policy: {
-        additionalPermissions: {
-          fileSystem: {
-            read: [safeCwd],
-          },
-        },
-      },
     });
 
     try {

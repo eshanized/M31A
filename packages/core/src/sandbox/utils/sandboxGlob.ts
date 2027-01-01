@@ -5,6 +5,8 @@ import type {
   FileSystemGlobEntry,
   FileSystemGlobOptions,
 } from '../../services/fileSystemService.js';
+import { isTrustedSystemPath, resolveToRealPath } from '../../utils/paths.js';
+import { resolveExecutable } from '../../utils/shell-utils.js';
 
 export const DEFAULT_MAX_GLOB_RESULTS = 1000;
 export const DEFAULT_MAX_SANDBOX_GLOB_ENTRIES = 10_000;
@@ -54,12 +56,14 @@ export interface SandboxGlobResult {
 const requireFromHere = createRequire(import.meta.url);
 
 /**
- * Returns the Node.js executable path when available for running the
- * self-contained sandbox discovery helper. Returns undefined when running
- * inside a Node Single Executable Application (SEA), where `process.execPath`
- * is the bundled CLI binary rather than a standalone Node runtime.
+ * Returns a Node.js executable path suitable for running self-contained
+ * read-only sandbox discovery helpers (`__glob`, `__stat`, `__lstat`,
+ * `__readdir`). Inside a Node Single Executable Application (SEA), where
+ * `process.execPath` is the bundled CLI binary rather than a standalone Node
+ * runtime, falls back to a trusted system `node` binary on PATH.
  */
 export function getSandboxNodeExecutable(): string | undefined {
+  let isSea = false;
   try {
     const sea: unknown = requireFromHere('node:sea');
     if (
@@ -69,12 +73,24 @@ export function getSandboxNodeExecutable(): string | undefined {
       typeof sea.isSea === 'function' &&
       sea.isSea() === true
     ) {
-      return undefined;
+      isSea = true;
     }
   } catch {
     // Older/minimal environments without node:sea are standard Node processes.
   }
-  return process.execPath || undefined;
+  if (!isSea) {
+    return process.execPath || undefined;
+  }
+  const systemNode = resolveExecutable('node');
+  if (!systemNode) {
+    return undefined;
+  }
+  try {
+    const realPath = resolveToRealPath(systemNode);
+    return isTrustedSystemPath(realPath) ? realPath : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function toPosixPattern(pattern: string): string {
@@ -409,6 +425,60 @@ try {
   const result = runDiscovery(req);
   process.stdout.write(JSON.stringify(result));
 } catch (err) {
+  process.stderr.write((err && err.message ? err.message : String(err)) + '\\n');
+  process.exit(1);
+}
+`;
+
+export const SANDBOX_STAT_SCRIPT = `
+'use strict';
+const fs = require('node:fs');
+const target = process.argv[1];
+const useLstat = process.argv[2] === 'lstat';
+if (!target) {
+  process.stderr.write('Missing target path.\\n');
+  process.exit(1);
+}
+try {
+  const st = useLstat ? fs.lstatSync(target) : fs.statSync(target);
+  process.stdout.write(JSON.stringify({
+    exists: true,
+    size: st.size,
+    isFile: st.isFile(),
+    isDirectory: st.isDirectory(),
+    isSymbolicLink: st.isSymbolicLink(),
+    mtimeMs: st.mtimeMs,
+    dev: st.dev,
+    ino: st.ino,
+  }));
+} catch (err) {
+  const code = err && typeof err.code === 'string' ? err.code : undefined;
+  if (code === 'ENOENT' || code === 'ENOTDIR') {
+    process.stdout.write(JSON.stringify({ exists: false, code }));
+    process.exit(0);
+  }
+  process.stderr.write((err && err.message ? err.message : String(err)) + '\\n');
+  process.exit(1);
+}
+`;
+
+export const SANDBOX_READDIR_SCRIPT = `
+'use strict';
+const fs = require('node:fs');
+const target = process.argv[1];
+if (!target) {
+  process.stderr.write('Missing target path.\\n');
+  process.exit(1);
+}
+try {
+  const entries = fs.readdirSync(target);
+  process.stdout.write(JSON.stringify({ exists: true, entries }));
+} catch (err) {
+  const code = err && typeof err.code === 'string' ? err.code : undefined;
+  if (code === 'ENOENT' || code === 'ENOTDIR') {
+    process.stdout.write(JSON.stringify({ exists: false, code }));
+    process.exit(0);
+  }
   process.stderr.write((err && err.message ? err.message : String(err)) + '\\n');
   process.exit(1);
 }

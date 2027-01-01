@@ -410,4 +410,35 @@ describe.skipIf(os.platform() === 'win32')('buildBwrapArgs', () => {
     expect(worktreeBindIndex).toBeGreaterThan(-1);
     expect(worktreeBindIndex).toBeGreaterThan(writeBindIndex);
   });
+
+  it('bind-mounts readOnlyBindPaths after --tmpfs /tmp and skips forbidden paths', async () => {
+    const runtimeRg =
+      '/tmp/m31a-runtime-2.7.1-user/vendor/ripgrep/rg-linux-x64';
+    const forbiddenBin = '/tmp/m31a-runtime-2.7.1-user/vendor/forbidden';
+
+    const args = await buildBwrapArgs({
+      ...defaultOptions,
+      resolvedPaths: createResolvedPaths({
+        forbidden: [forbiddenBin],
+      }),
+      readOnlyBindPaths: [runtimeRg, forbiddenBin],
+    });
+
+    const tmpfsIdx = args.findIndex(
+      (a, i) => a === '--tmpfs' && args[i + 1] === '/tmp',
+    );
+    const rgIdx = args.findIndex(
+      (a, i) =>
+        a === '--ro-bind-try' &&
+        args[i + 1] === runtimeRg &&
+        args[i + 2] === runtimeRg,
+    );
+    const forbiddenRoBindIdx = args.findIndex(
+      (a, i) => a === '--ro-bind-try' && args[i + 1] === forbiddenBin,
+    );
+
+    expect(tmpfsIdx).toBeGreaterThan(-1);
+    expect(rgIdx).toBeGreaterThan(tmpfsIdx);
+    expect(forbiddenRoBindIdx).toBe(-1);
+  });
 });

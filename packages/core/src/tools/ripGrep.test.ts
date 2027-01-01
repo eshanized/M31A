@@ -5,6 +5,7 @@ import {
   resolveRipgrepPath,
 } from './ripGrep.js';
 import type { GrepResult } from './tools.js';
+import { ToolErrorType } from './tool-error.js';
 import {
   containsAllMatchIdentities,
   createRipgrepParseStats,
@@ -2343,6 +2344,53 @@ describe('RipGrepTool', () => {
       expect(
         containsAllMatchIdentities([a], [{ ...a, absolutePath: '/w/./a.txt' }]),
       ).toBe(true);
+    });
+
+    it('surfaces bwrap stderr failure instead of returning false no_matches', async () => {
+      vi.mocked(spawn).mockImplementationOnce(() => {
+        const child = new EventEmitter() as ChildProcess;
+        child.stdout = Readable.from([]) as typeof child.stdout;
+        const stderrStream = new PassThrough();
+        child.stderr = stderrStream as unknown as typeof child.stderr;
+        child.stdin = new PassThrough() as unknown as typeof child.stdin;
+        child.kill = vi.fn().mockReturnValue(true);
+        process.nextTick(() => {
+          stderrStream.end(
+            'bwrap: execvp /tmp/m31a-runtime/vendor/ripgrep/rg-linux-x64: No such file or directory\n',
+          );
+          Object.defineProperty(child, 'exitCode', { value: 1 });
+          child.emit('close', 1, null);
+        });
+        return child;
+      });
+      const result = await grepTool
+        .build({ pattern: 'world' })
+        .execute({ abortSignal });
+      expect(result.error?.type).toBe(ToolErrorType.EXECUTION_FAILED);
+      expect(result.llmContent).toContain('ripgrep sandbox execution failed');
+      expect(result.llmContent).toContain('bwrap: execvp');
+    });
+
+    it('still returns no_matches when stderr only contains non-bwrap ripgrep warnings', async () => {
+      vi.mocked(spawn).mockImplementationOnce(() => {
+        const child = new EventEmitter() as ChildProcess;
+        child.stdout = Readable.from([]) as typeof child.stdout;
+        const stderrStream = new PassThrough();
+        child.stderr = stderrStream as unknown as typeof child.stderr;
+        child.stdin = new PassThrough() as unknown as typeof child.stdin;
+        child.kill = vi.fn().mockReturnValue(true);
+        process.nextTick(() => {
+          stderrStream.end('rg: /some/dir: Permission denied (os error 13)\n');
+          Object.defineProperty(child, 'exitCode', { value: 1 });
+          child.emit('close', 1, null);
+        });
+        return child;
+      });
+      const result = await grepTool
+        .build({ pattern: 'nonexistent_warning_case' })
+        .execute({ abortSignal });
+      expect(result.error).toBeUndefined();
+      expect((result.returnDisplay as GrepResult)?.outcome).toBe('no_matches');
     });
   });
 });

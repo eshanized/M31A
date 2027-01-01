@@ -3765,6 +3765,7 @@ export async function* execStreaming(
     signal?: AbortSignal;
     allowedExitCodes?: number[];
     sandboxManager?: SandboxManager;
+    onStderr?: (chunk: string) => void;
   },
 ): AsyncGenerator<string, void, void> {
   const sandboxManager = options?.sandboxManager ?? new NoopSandboxManager();
@@ -3799,6 +3800,7 @@ export async function* execStreaming(
         errorChunks.push(chunk);
         stderrTotalBytes += chunk.length;
       }
+      options?.onStderr?.(chunk.toString('utf8'));
     });
 
     let error: Error | null = null;
