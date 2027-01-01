@@ -230,7 +230,8 @@ describe('Cloudflare Workers AI model discovery', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(result.models).toHaveLength(101);
-    expect(result.models.at(-1)?.id).toBe('@cf/test/model-100');
+    expect(result.models.some((m) => m.id === '@cf/test/model-100')).toBe(true);
+    expect(result.models.at(-1)?.id).toBe('@cf/test/model-99');
   });
 
   it('rejects a missing Account ID before making an HTTP request', async () => {
@@ -385,10 +386,15 @@ describe('Cloudflare Workers AI model discovery', () => {
       fetchImpl: fetchMock as unknown as typeof fetch,
     });
 
-    expect(result.models.map((m) => m.capabilities.toolCalling)).toEqual([
-      true,
-      true,
-      false,
+    expect(
+      result.models.map((m) => ({
+        id: m.id,
+        toolCalling: m.capabilities.toolCalling,
+      })),
+    ).toEqual([
+      { id: '@cf/test/labelled', toolCalling: true },
+      { id: '@cf/test/no-tools', toolCalling: false },
+      { id: '@cf/test/params', toolCalling: true },
     ]);
   });
 
