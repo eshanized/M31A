@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   ApiError,
   FinishReason,
+  Type,
   type GenerateContentParameters,
 } from '@m31a/genai';
 import { NvidiaNimContentGenerator } from '../core/nvidiaNimContentGenerator.js';
@@ -267,5 +268,170 @@ describe('createOpenAICompatibleContentGenerator', () => {
     expect(chunks.at(-1)?.candidates?.[0]?.finishReason).toBe(
       FinishReason.STOP,
     );
+  });
+
+  it('captures signature_delta, orders tool_result first, matches synthetic IDs by name, and enforces allowedFunctionNames on Anthropic', async () => {
+    const sse = [
+      'data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}',
+      'data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"step 1"}}',
+      'data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig_abc"}}',
+      'data: {"type":"content_block_stop","index":0}',
+      'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3}}',
+    ].join('\n');
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(sse, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            content: [{ type: 'text', text: 'done' }],
+            stop_reason: 'end_turn',
+          }),
+          { status: 200 },
+        ),
+      );
+
+    const generator = new AnthropicContentGenerator({
+      baseUrl: 'https://api.anthropic.com/v1',
+      apiKey: 'sk-ant',
+      model: 'claude-sonnet',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const stream = await generator.generateContentStream(
+      {
+        model: 'claude-sonnet',
+        contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+      },
+      'p-sig',
+      LlmRole.MAIN,
+    );
+    const streamChunks = [];
+    for await (const c of stream) streamChunks.push(c);
+    expect(streamChunks[0]?.candidates?.[0]?.content?.parts?.[0]).toEqual({
+      text: 'step 1',
+      thought: true,
+      thoughtSignature: 'sig_abc',
+    });
+
+    await generator.generateContent(
+      {
+        model: 'claude-sonnet',
+        contents: [
+          {
+            role: 'model',
+            parts: [
+              { functionCall: { name: 'tool_a', args: {} } },
+              { functionCall: { name: 'tool_b', args: {} } },
+            ],
+          },
+          {
+            role: 'user',
+            parts: [
+              { text: 'follow-up' },
+              { functionResponse: { name: 'tool_b', response: { b: 2 } } },
+              { functionResponse: { name: 'tool_a', response: { a: 1 } } },
+            ],
+          },
+        ],
+        config: {
+          tools: [
+            {
+              functionDeclarations: [
+                { name: 'tool_a', parameters: { type: Type.OBJECT } },
+                { name: 'tool_b', parameters: { type: Type.OBJECT } },
+              ],
+            },
+          ],
+          toolConfig: {
+            functionCallingConfig: {
+              mode: 'ANY' as never,
+              allowedFunctionNames: ['tool_b'],
+            },
+          },
+        },
+      },
+      'p-order',
+      LlmRole.MAIN,
+    );
+    const sent = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body)) as {
+      messages: Array<{
+        role: string;
+        content: Array<Record<string, unknown>>;
+      }>;
+      tools: Array<{ name: string }>;
+      tool_choice?: Record<string, unknown>;
+    };
+    const userBlocks = sent.messages[1]?.content ?? [];
+    expect(userBlocks.map((b) => b['type'])).toEqual([
+      'tool_result',
+      'tool_result',
+      'text',
+    ]);
+    expect(userBlocks[0]?.['tool_use_id']).toBe('tool_1');
+    expect(userBlocks[1]?.['tool_use_id']).toBe('tool_0');
+    expect(sent.tools.map((t) => t.name)).toEqual(['tool_b']);
+    expect(sent.tool_choice).toEqual({ type: 'tool', name: 'tool_b' });
+
+    await expect(
+      generator.generateContent(
+        {
+          model: 'claude-sonnet',
+          contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+          config: {
+            tools: [{ functionDeclarations: [{ name: 'tool_a' }] }],
+            toolConfig: {
+              functionCallingConfig: { allowedFunctionNames: ['missing'] },
+            },
+          },
+        },
+        'p-missing',
+        LlmRole.MAIN,
+      ),
+    ).rejects.toSatisfy(
+      (e: unknown) => e instanceof ApiError && e.status === 400,
+    );
+  });
+
+  it('throws 501 from OpenAIResponsesContentGenerator.embedContent and omits temperature for reasoning models', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ output: [], status: 'completed' }), {
+        status: 200,
+      }),
+    );
+    const generator = new OpenAIResponsesContentGenerator({
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'sk-test',
+      model: 'o3-mini',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    await expect(
+      generator.embedContent({
+        model: 'text-embedding-3-small',
+        contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+      }),
+    ).rejects.toSatisfy(
+      (e: unknown) => e instanceof ApiError && e.status === 501,
+    );
+
+    await generator.generateContent(
+      {
+        model: 'o3-mini',
+        contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+        config: { temperature: 0.7 },
+      },
+      'p-o3',
+      LlmRole.MAIN,
+    );
+    const body = JSON.parse(
+      String(fetchMock.mock.calls[0]?.[1]?.body),
+    ) as Record<string, unknown>;
+    expect(body).not.toHaveProperty('temperature');
   });
 });

@@ -5,19 +5,21 @@
  */
 import {
   ApiError,
-  EmbedContentResponse,
   FinishReason,
+  FunctionCallingConfigMode,
   GenerateContentResponse,
   type Content,
   type ContentUnion,
   type CountTokensParameters,
   type CountTokensResponse,
   type EmbedContentParameters,
+  type EmbedContentResponse,
   type FunctionCall,
   type GenerateContentParameters,
   type Part,
   type Schema,
   type Tool,
+  type ToolConfig,
   type CallableTool,
   Type,
 } from '@m31a/genai';
@@ -272,38 +274,122 @@ function sanitizePlainJsonSchema(
 
 function extractFunctionDeclarations(
   tools: Array<Tool | CallableTool> | undefined,
+  allowedFunctionNames?: readonly string[],
 ): Array<{
   name: string;
   description?: string;
   parameters: Record<string, unknown>;
 }> {
-  if (!tools?.length) return [];
   const out: Array<{
     name: string;
     description?: string;
     parameters: Record<string, unknown>;
   }> = [];
-  for (const tool of tools) {
-    if (!('functionDeclarations' in tool)) continue;
-    for (const fn of tool.functionDeclarations ?? []) {
-      if (!fn.name) continue;
-      const hasPopulatedParams =
-        isPlainRecord(fn.parameters) && Object.keys(fn.parameters).length > 0;
-      const parameters = hasPopulatedParams
-        ? schemaToPlainJson(fn.parameters)
-        : isPlainRecord(fn.parametersJsonSchema)
-          ? sanitizePlainJsonSchema(fn.parametersJsonSchema)
-          : isPlainRecord(fn.parameters)
-            ? schemaToPlainJson(fn.parameters)
-            : schemaToPlainJson({ type: Type.OBJECT });
-      out.push({
-        name: fn.name,
-        ...(fn.description ? { description: fn.description } : {}),
-        parameters,
-      });
+  if (tools?.length) {
+    for (const tool of tools) {
+      if (!('functionDeclarations' in tool)) continue;
+      for (const fn of tool.functionDeclarations ?? []) {
+        if (!fn.name) continue;
+        const hasPopulatedParams =
+          isPlainRecord(fn.parameters) && Object.keys(fn.parameters).length > 0;
+        const parameters = hasPopulatedParams
+          ? schemaToPlainJson(fn.parameters)
+          : isPlainRecord(fn.parametersJsonSchema)
+            ? sanitizePlainJsonSchema(fn.parametersJsonSchema)
+            : isPlainRecord(fn.parameters)
+              ? schemaToPlainJson(fn.parameters)
+              : schemaToPlainJson({ type: Type.OBJECT });
+        out.push({
+          name: fn.name,
+          ...(fn.description ? { description: fn.description } : {}),
+          parameters,
+        });
+      }
     }
   }
-  return out;
+
+  if (!allowedFunctionNames || allowedFunctionNames.length === 0) {
+    return out;
+  }
+
+  const declaredNames = new Set(out.map((fn) => fn.name));
+  const missingNames = Array.from(new Set(allowedFunctionNames)).filter(
+    (name) => !declaredNames.has(name),
+  );
+  if (missingNames.length > 0) {
+    const declaredText = Array.from(declaredNames)
+      .filter(Boolean)
+      .map((name) => JSON.stringify(name))
+      .join(', ');
+    const missingText = missingNames
+      .map((name) => JSON.stringify(name))
+      .join(', ');
+    throw new ApiError({
+      message:
+        `toolConfig.functionCallingConfig.allowedFunctionNames references undeclared function(s): ${missingText}. ` +
+        `Declared function(s): ${declaredText || 'none'}.`,
+      status: 400,
+    });
+  }
+
+  const allowedNames = new Set(allowedFunctionNames);
+  return out.filter((fn) => allowedNames.has(fn.name));
+}
+
+function mapAnthropicToolChoice(
+  toolConfig: ToolConfig | undefined,
+): Record<string, unknown> | undefined {
+  const fc = toolConfig?.functionCallingConfig;
+  if (!fc?.mode) {
+    return undefined;
+  }
+  switch (fc.mode) {
+    case FunctionCallingConfigMode.NONE:
+      return { type: 'none' };
+    case FunctionCallingConfigMode.ANY:
+    case FunctionCallingConfigMode.VALIDATED:
+      if (fc.allowedFunctionNames?.length === 1) {
+        return { type: 'tool', name: fc.allowedFunctionNames[0] };
+      }
+      return { type: 'any' };
+    case FunctionCallingConfigMode.AUTO:
+      return { type: 'auto' };
+    case FunctionCallingConfigMode.MODE_UNSPECIFIED:
+    default:
+      return undefined;
+  }
+}
+
+function mapOpenAIResponsesToolChoice(
+  toolConfig: ToolConfig | undefined,
+): string | { type: 'function'; name: string } | undefined {
+  const fc = toolConfig?.functionCallingConfig;
+  if (!fc?.mode) {
+    return undefined;
+  }
+  switch (fc.mode) {
+    case FunctionCallingConfigMode.NONE:
+      return 'none';
+    case FunctionCallingConfigMode.ANY:
+    case FunctionCallingConfigMode.VALIDATED:
+      if (fc.allowedFunctionNames?.length === 1) {
+        return { type: 'function', name: fc.allowedFunctionNames[0] };
+      }
+      return 'required';
+    case FunctionCallingConfigMode.AUTO:
+      return 'auto';
+    case FunctionCallingConfigMode.MODE_UNSPECIFIED:
+    default:
+      return undefined;
+  }
+}
+
+function isOpenAIResponsesReasoningModel(model: string): boolean {
+  const lower = model.trim().toLowerCase();
+  const shortName = lower.split('/').pop() ?? lower;
+  return (
+    /^o[134](?:$|[-._])/.test(shortName) || /^gpt-5(?:$|[-._])/.test(shortName)
+  );
 }
 
 function estimateTokenCount(
@@ -411,6 +497,7 @@ export class AnthropicContentGenerator implements ContentGenerator {
       content: Array<Record<string, unknown>>;
     }> = [];
     let fallbackToolIdx = 0;
+    const pendingSyntheticIdsByName = new Map<string, string[]>();
     const pendingSyntheticIds: string[] = [];
     for (const c of toContents(request.contents)) {
       const role = c.role === 'model' ? 'assistant' : 'user';
@@ -441,6 +528,12 @@ export class AnthropicContentGenerator implements ContentGenerator {
           const toolId = p.functionCall.id || `tool_${fallbackToolIdx++}`;
           if (!p.functionCall.id) {
             pendingSyntheticIds.push(toolId);
+            if (p.functionCall.name) {
+              const queue =
+                pendingSyntheticIdsByName.get(p.functionCall.name) ?? [];
+              queue.push(toolId);
+              pendingSyntheticIdsByName.set(p.functionCall.name, queue);
+            }
           }
           blocks.push({
             type: 'tool_use',
@@ -471,8 +564,12 @@ export class AnthropicContentGenerator implements ContentGenerator {
             text: `[Attached file: ${p.fileData.fileUri}${p.fileData.mimeType ? ` (${p.fileData.mimeType})` : ''}]`,
           });
         } else if ('functionResponse' in p && p.functionResponse) {
+          const matchedSynthetic = p.functionResponse.name
+            ? pendingSyntheticIdsByName.get(p.functionResponse.name)?.shift()
+            : undefined;
           const toolUseId =
             p.functionResponse.id ||
+            matchedSynthetic ||
             pendingSyntheticIds.shift() ||
             `tool_${fallbackToolIdx++}`;
           const nestedParts = p.functionResponse.parts;
@@ -520,19 +617,39 @@ export class AnthropicContentGenerator implements ContentGenerator {
         }
       }
       if (blocks.length > 0) {
+        const orderedBlocks =
+          role === 'user'
+            ? [
+                ...blocks.filter((b) => b['type'] === 'tool_result'),
+                ...blocks.filter((b) => b['type'] !== 'tool_result'),
+              ]
+            : blocks;
         const prev = messages[messages.length - 1];
         if (prev && prev.role === role) {
-          prev.content.push(...blocks);
+          if (role === 'user') {
+            const combined = [...prev.content, ...orderedBlocks];
+            prev.content = [
+              ...combined.filter((b) => b['type'] === 'tool_result'),
+              ...combined.filter((b) => b['type'] !== 'tool_result'),
+            ];
+          } else {
+            prev.content.push(...orderedBlocks);
+          }
         } else {
-          messages.push({ role, content: blocks });
+          messages.push({ role, content: orderedBlocks });
         }
       }
     }
-    const tools = extractFunctionDeclarations(cfg.tools).map((fn) => ({
+    const tools = extractFunctionDeclarations(
+      cfg.tools,
+      cfg.toolConfig?.functionCallingConfig?.allowedFunctionNames,
+    ).map((fn) => ({
       name: fn.name,
       ...(fn.description ? { description: fn.description } : {}),
       input_schema: fn.parameters,
     }));
+    const toolChoice =
+      tools.length > 0 ? mapAnthropicToolChoice(cfg.toolConfig) : undefined;
     return {
       model: resolveModelName(request.model, this.model),
       max_tokens: cfg.maxOutputTokens ?? 8192,
@@ -547,6 +664,7 @@ export class AnthropicContentGenerator implements ContentGenerator {
         ? { stop_sequences: cfg.stopSequences }
         : {}),
       ...(tools.length > 0 ? { tools } : {}),
+      ...(toolChoice ? { tool_choice: toolChoice } : {}),
     };
   }
 
@@ -653,6 +771,10 @@ export class AnthropicContentGenerator implements ContentGenerator {
         number,
         { id: string; name: string; inputJson: string; closed: boolean }
       >();
+      const thinkingBlocks = new Map<
+        number,
+        { text: string; signature: string }
+      >();
       let inputTokens = 0;
       let outputTokens = 0;
       let finish: FinishReason | undefined = undefined;
@@ -695,26 +817,47 @@ export class AnthropicContentGenerator implements ContentGenerator {
           idxVal !== undefined
         ) {
           const cb = getRecord(parsed, 'content_block');
+          const cbType = cb ? getString(cb, 'type') : undefined;
           const cbName = cb ? getString(cb, 'name') : undefined;
-          if (
-            cb &&
-            getString(cb, 'type') === 'tool_use' &&
-            cbName !== undefined
-          ) {
+          if (cb && cbType === 'tool_use' && cbName !== undefined) {
             toolBlocks.set(idxVal, {
               id: getString(cb, 'id') ?? `tool_${idxVal}`,
               name: cbName,
               inputJson: '',
               closed: false,
             });
+          } else if (cb && cbType === 'thinking') {
+            thinkingBlocks.set(idxVal, {
+              text: getString(cb, 'thinking') ?? '',
+              signature: getString(cb, 'signature') ?? '',
+            });
           }
         } else if (eventType === 'content_block_stop' && idxVal !== undefined) {
           const entry = toolBlocks.get(idxVal);
           if (entry) entry.closed = true;
+          const thinking = thinkingBlocks.get(idxVal);
+          if (thinking) {
+            thinkingBlocks.delete(idxVal);
+            if (thinking.text || thinking.signature) {
+              yield makeResponse(
+                [
+                  {
+                    text: thinking.text,
+                    thought: true,
+                    ...(thinking.signature
+                      ? { thoughtSignature: thinking.signature }
+                      : {}),
+                  },
+                ],
+                undefined,
+              );
+            }
+          }
         } else if (eventType === 'content_block_delta' && delta) {
           const deltaType = getString(delta, 'type');
           const deltaText = getString(delta, 'text');
           const deltaThinking = getString(delta, 'thinking');
+          const deltaSignature = getString(delta, 'signature');
           const partialJson = getString(delta, 'partial_json');
           if (deltaType === 'text_delta' && deltaText !== undefined) {
             yield makeResponse([{ text: deltaText }], undefined);
@@ -722,10 +865,30 @@ export class AnthropicContentGenerator implements ContentGenerator {
             deltaType === 'thinking_delta' &&
             deltaThinking !== undefined
           ) {
-            yield makeResponse(
-              [{ text: deltaThinking, thought: true }],
-              undefined,
-            );
+            if (idxVal !== undefined) {
+              const entry = thinkingBlocks.get(idxVal) ?? {
+                text: '',
+                signature: '',
+              };
+              entry.text += deltaThinking;
+              thinkingBlocks.set(idxVal, entry);
+            } else {
+              yield makeResponse(
+                [{ text: deltaThinking, thought: true }],
+                undefined,
+              );
+            }
+          } else if (
+            deltaType === 'signature_delta' &&
+            deltaSignature !== undefined &&
+            idxVal !== undefined
+          ) {
+            const entry = thinkingBlocks.get(idxVal) ?? {
+              text: '',
+              signature: '',
+            };
+            entry.signature += deltaSignature;
+            thinkingBlocks.set(idxVal, entry);
           } else if (
             deltaType === 'input_json_delta' &&
             partialJson !== undefined &&
@@ -784,6 +947,24 @@ export class AnthropicContentGenerator implements ContentGenerator {
         reader.releaseLock();
       }
 
+      for (const [, thinking] of [...thinkingBlocks.entries()].sort(
+        (a, b) => a[0] - b[0],
+      )) {
+        if (thinking.text || thinking.signature) {
+          yield makeResponse(
+            [
+              {
+                text: thinking.text,
+                thought: true,
+                ...(thinking.signature
+                  ? { thoughtSignature: thinking.signature }
+                  : {}),
+              },
+            ],
+            undefined,
+          );
+        }
+      }
       const toolParts: Part[] = [...toolBlocks.entries()]
         .sort((a, b) => a[0] - b[0])
         .map(([, tb]) => {
@@ -869,6 +1050,7 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
     const instructions = extractSystemText(cfg.systemInstruction);
     const input: Array<Record<string, unknown>> = [];
     let fallbackCallIdx = 0;
+    const pendingCallIdsByName = new Map<string, string[]>();
     const pendingCallIds: string[] = [];
     for (const c of toContents(request.contents)) {
       const role = c.role === 'model' ? 'assistant' : 'user';
@@ -881,6 +1063,11 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
           const callId = p.functionCall.id || `call_${fallbackCallIdx++}`;
           if (!p.functionCall.id) {
             pendingCallIds.push(callId);
+            if (p.functionCall.name) {
+              const queue = pendingCallIdsByName.get(p.functionCall.name) ?? [];
+              queue.push(callId);
+              pendingCallIdsByName.set(p.functionCall.name, queue);
+            }
           }
           input.push({
             type: 'function_call',
@@ -925,8 +1112,12 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
             });
           }
         } else if ('functionResponse' in p && p.functionResponse) {
+          const matchedSynthetic = p.functionResponse.name
+            ? pendingCallIdsByName.get(p.functionResponse.name)?.shift()
+            : undefined;
           const callId =
             p.functionResponse.id ||
+            matchedSynthetic ||
             pendingCallIds.shift() ||
             `call_${fallbackCallIdx++}`;
           const nestedParts = p.functionResponse.parts;
@@ -955,24 +1146,34 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
         }
       }
     }
-    const tools = extractFunctionDeclarations(cfg.tools).map((fn) => ({
+    const effectiveModel = resolveModelName(request.model, this.model);
+    const tools = extractFunctionDeclarations(
+      cfg.tools,
+      cfg.toolConfig?.functionCallingConfig?.allowedFunctionNames,
+    ).map((fn) => ({
       type: 'function',
       name: fn.name,
       ...(fn.description ? { description: fn.description } : {}),
       parameters: fn.parameters,
     }));
+    const toolChoice =
+      tools.length > 0
+        ? mapOpenAIResponsesToolChoice(cfg.toolConfig)
+        : undefined;
+    const includeTemperature =
+      cfg.temperature !== undefined &&
+      !isOpenAIResponsesReasoningModel(effectiveModel);
     return {
-      model: resolveModelName(request.model, this.model),
+      model: effectiveModel,
       input,
       stream,
       ...(instructions ? { instructions } : {}),
       ...(cfg.maxOutputTokens !== undefined
         ? { max_output_tokens: cfg.maxOutputTokens }
         : {}),
-      ...(cfg.temperature !== undefined
-        ? { temperature: cfg.temperature }
-        : {}),
+      ...(includeTemperature ? { temperature: cfg.temperature } : {}),
       ...(tools.length > 0 ? { tools } : {}),
+      ...(toolChoice ? { tool_choice: toolChoice } : {}),
     };
   }
 
@@ -1279,6 +1480,10 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
   async embedContent(
     _request: EmbedContentParameters,
   ): Promise<EmbedContentResponse> {
-    return new EmbedContentResponse();
+    throw new ApiError({
+      message:
+        'OpenAI Responses protocol does not expose an embeddings endpoint.',
+      status: 501,
+    });
   }
 }
