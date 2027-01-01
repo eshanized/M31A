@@ -392,6 +392,34 @@ function isOpenAIResponsesReasoningModel(model: string): boolean {
   );
 }
 
+function consumeSyntheticToolId(
+  name: string | undefined,
+  byName: Map<string, string[]>,
+  allPending: string[],
+): string | undefined {
+  if (name) {
+    const matched = byName.get(name)?.shift();
+    if (matched) {
+      const globalIdx = allPending.indexOf(matched);
+      if (globalIdx !== -1) {
+        allPending.splice(globalIdx, 1);
+      }
+      return matched;
+    }
+  }
+  const fallback = allPending.shift();
+  if (fallback) {
+    for (const queue of byName.values()) {
+      const idx = queue.indexOf(fallback);
+      if (idx !== -1) {
+        queue.splice(idx, 1);
+        break;
+      }
+    }
+  }
+  return fallback;
+}
+
 function estimateTokenCount(
   request: CountTokensParameters,
 ): CountTokensResponse {
@@ -564,13 +592,13 @@ export class AnthropicContentGenerator implements ContentGenerator {
             text: `[Attached file: ${p.fileData.fileUri}${p.fileData.mimeType ? ` (${p.fileData.mimeType})` : ''}]`,
           });
         } else if ('functionResponse' in p && p.functionResponse) {
-          const matchedSynthetic = p.functionResponse.name
-            ? pendingSyntheticIdsByName.get(p.functionResponse.name)?.shift()
-            : undefined;
           const toolUseId =
             p.functionResponse.id ||
-            matchedSynthetic ||
-            pendingSyntheticIds.shift() ||
+            consumeSyntheticToolId(
+              p.functionResponse.name,
+              pendingSyntheticIdsByName,
+              pendingSyntheticIds,
+            ) ||
             `tool_${fallbackToolIdx++}`;
           const nestedParts = p.functionResponse.parts;
           if (Array.isArray(nestedParts) && nestedParts.length > 0) {
@@ -1112,13 +1140,13 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
             });
           }
         } else if ('functionResponse' in p && p.functionResponse) {
-          const matchedSynthetic = p.functionResponse.name
-            ? pendingCallIdsByName.get(p.functionResponse.name)?.shift()
-            : undefined;
           const callId =
             p.functionResponse.id ||
-            matchedSynthetic ||
-            pendingCallIds.shift() ||
+            consumeSyntheticToolId(
+              p.functionResponse.name,
+              pendingCallIdsByName,
+              pendingCallIds,
+            ) ||
             `call_${fallbackCallIdx++}`;
           const nestedParts = p.functionResponse.parts;
           const basePayload = p.functionResponse.response ?? {};

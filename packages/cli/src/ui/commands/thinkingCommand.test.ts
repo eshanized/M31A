@@ -32,4 +32,32 @@ describe('thinkingCommand', () => {
     const invalid = await thinkingCommand.action?.(context, 'ultra');
     expect(invalid).toMatchObject({ type: 'message', messageType: 'error' });
   });
+
+  it('rejects catalog-unsupported efforts without persisting them', async () => {
+    const setThinkingEffort = vi.fn();
+    const setValue = vi.fn();
+    const context = createMockCommandContext({
+      services: {
+        agentContext: {
+          config: {
+            getModel: () => 'qwen/qwen4-35b-a3b',
+            getThinkingEffort: () => 'default',
+            setThinkingEffort,
+          },
+        } as never,
+        settings: {
+          merged: { model: { thinkingEffort: 'default' } },
+          setValue,
+        } as never,
+      },
+    });
+
+    const unsupported = await thinkingCommand.action?.(context, 'minimal');
+    expect(unsupported).toMatchObject({
+      type: 'message',
+      messageType: 'error',
+    });
+    expect(setThinkingEffort).not.toHaveBeenCalled();
+    expect(setValue).not.toHaveBeenCalled();
+  });
 });

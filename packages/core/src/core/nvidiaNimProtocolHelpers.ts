@@ -489,6 +489,22 @@ export function resolveNimThinkingBodyPatch(
     return { chatTemplateKwargs: { enable_thinking: false } };
   }
 
+  const catalogEntry = getNimCatalogEntry(modelId);
+  const normalizedEffort = effort
+    ? lower.includes('nemotron-3-ultra')
+      ? effort === 'minimal'
+        ? 'low'
+        : effort
+      : catalogEntry?.id === 'qwen/qwen4-35b-a3b'
+        ? // Live NVIDIA NIM rejects `minimal` and `medium` with HTTP 400 on qwen/qwen4-35b-a3b.
+          effort === 'minimal'
+          ? 'low'
+          : effort === 'medium'
+            ? 'high'
+            : effort
+        : effort
+    : undefined;
+
   if (thinkingBudget !== undefined && thinkingBudget > 0) {
     const cappedBudget = compat.maxReasoningBudget
       ? Math.min(thinkingBudget, compat.maxReasoningBudget)
@@ -496,22 +512,15 @@ export function resolveNimThinkingBodyPatch(
     return {
       chatTemplateKwargs: { enable_thinking: true },
       ...(compat.maxReasoningBudget ? { reasoningBudget: cappedBudget } : {}),
-      ...(effort ? { reasoningEffort: effort } : {}),
+      ...(normalizedEffort ? { reasoningEffort: normalizedEffort } : {}),
     };
   }
 
-  if (effort) {
-    if (lower.includes('nemotron-3-ultra')) {
-      const normalizedEffort = effort === 'minimal' ? 'low' : effort;
-      return {
-        reasoningEffort: normalizedEffort,
-        chatTemplateKwargs: { enable_thinking: true },
-      };
-    }
-    if (lower.includes('qwen4-35b-a3b')) {
-      // Live NVIDIA NIM rejects `minimal` and `medium` with HTTP 400 on qwen4-35b-a3b.
-      const normalizedEffort =
-        effort === 'minimal' ? 'low' : effort === 'medium' ? 'high' : effort;
+  if (normalizedEffort) {
+    if (
+      lower.includes('nemotron-3-ultra') ||
+      catalogEntry?.id === 'qwen/qwen4-35b-a3b'
+    ) {
       return {
         chatTemplateKwargs: { enable_thinking: true },
         reasoningEffort: normalizedEffort,
@@ -520,9 +529,9 @@ export function resolveNimThinkingBodyPatch(
     return isNemotronOrQwenOrGemma
       ? {
           chatTemplateKwargs: { enable_thinking: true },
-          reasoningEffort: effort,
+          reasoningEffort: normalizedEffort,
         }
-      : { reasoningEffort: effort };
+      : { reasoningEffort: normalizedEffort };
   }
 
   if (includeThoughts === true || thinkingBudget === -1) {

@@ -723,7 +723,11 @@ describe('NvidiaNimContentGenerator', () => {
       getNimModelTokenLimits('custom/qwen4-35b-a3b-experimental'),
     ).toBeUndefined();
 
-    const captureEffort = async (thinkingLevel: ThinkingLevel) => {
+    const captureEffort = async (
+      model: string,
+      thinkingLevel: ThinkingLevel,
+      thinkingBudget?: number,
+    ) => {
       const fetchMock = vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
@@ -733,14 +737,19 @@ describe('NvidiaNimContentGenerator', () => {
         ),
       );
       const generator = new NvidiaNimContentGenerator({
-        model: 'qwen/qwen4-35b-a3b',
+        model,
         fetchImpl: fetchMock as unknown as typeof fetch,
       });
       await generator.generateContent(
         {
-          model: 'qwen/qwen4-35b-a3b',
+          model,
           contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
-          config: { thinkingConfig: { thinkingLevel } },
+          config: {
+            thinkingConfig: {
+              thinkingLevel,
+              ...(thinkingBudget !== undefined ? { thinkingBudget } : {}),
+            },
+          },
         },
         'p-qwen-effort',
         LlmRole.MAIN,
@@ -752,10 +761,27 @@ describe('NvidiaNimContentGenerator', () => {
     };
 
     expect(
-      (await captureEffort(ThinkingLevel.MINIMAL))['reasoning_effort'],
+      (await captureEffort('qwen/qwen4-35b-a3b', ThinkingLevel.MINIMAL))[
+        'reasoning_effort'
+      ],
     ).toBe('low');
     expect(
-      (await captureEffort(ThinkingLevel.MEDIUM))['reasoning_effort'],
+      (await captureEffort('qwen/qwen4-35b-a3b', ThinkingLevel.MEDIUM))[
+        'reasoning_effort'
+      ],
     ).toBe('high');
+    expect(
+      (await captureEffort('qwen/qwen4-35b-a3b', ThinkingLevel.MINIMAL, 4096))[
+        'reasoning_effort'
+      ],
+    ).toBe('low');
+    expect(
+      (
+        await captureEffort(
+          'custom/qwen/qwen4-35b-a3b-quant',
+          ThinkingLevel.MINIMAL,
+        )
+      )['reasoning_effort'],
+    ).toBe('minimal');
   });
 });

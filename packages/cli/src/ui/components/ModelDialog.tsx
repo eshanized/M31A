@@ -588,7 +588,7 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
         ? getNimCatalogEntry(resolvedConcreteModel)
         : undefined;
     const allowedEfforts = catalog?.effortValues
-      ? new Set(['default', ...catalog.effortValues, activeThinkingEffort])
+      ? new Set(['default', ...catalog.effortValues])
       : undefined;
     const efforts = allowedEfforts
       ? NIM_THINKING_EFFORT_OPTIONS.filter((e) => allowedEfforts.has(e))

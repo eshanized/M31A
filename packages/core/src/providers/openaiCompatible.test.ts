@@ -336,7 +336,7 @@ describe('createOpenAICompatibleContentGenerator', () => {
             parts: [
               { text: 'follow-up' },
               { functionResponse: { name: 'tool_b', response: { b: 2 } } },
-              { functionResponse: { name: 'tool_a', response: { a: 1 } } },
+              { functionResponse: { response: { a: 1 } } },
             ],
           },
         ],
