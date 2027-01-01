@@ -2,9 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   FinishReason,
+  FunctionCallingConfigMode,
   ThinkingLevel,
   Type,
   type GenerateContentParameters,
+  type Tool,
+  type ToolConfig,
 } from '@m31a/genai';
 import { LlmRole } from '../telemetry/llmRole.js';
 import { CoreEvent, coreEvents } from '../utils/events.js';
@@ -283,6 +286,174 @@ describe('OpenAI-compatible provider separation from NIM', () => {
       promptTokenCount: 10,
       candidatesTokenCount: 4,
       totalTokenCount: 14,
+    });
+  });
+
+  describe('allowedFunctionNames enforcement', () => {
+    const requestTools: Tool[] = [
+      {
+        functionDeclarations: [
+          {
+            name: 'read_file',
+            parameters: { type: Type.OBJECT, properties: {} },
+          },
+          {
+            name: 'write_file',
+            parameters: { type: Type.OBJECT, properties: {} },
+          },
+          {
+            name: 'delete_file',
+            parameters: { type: Type.OBJECT, properties: {} },
+          },
+        ],
+      },
+    ];
+
+    const jsonResponse = () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'OK' }, finish_reason: 'stop' }],
+        }),
+        { status: 200 },
+      );
+
+    function createGenerator(fetchMock: ReturnType<typeof vi.fn>) {
+      return createOpenAICompatibleContentGenerator({
+        id: TOKENROUTER_PROVIDER_ID,
+        baseUrl: TOKENROUTER_DEFAULT_BASE_URL,
+        apiKey: 'tr-test-key',
+        model: 'test-model',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
+    }
+
+    async function sendRequest(
+      fetchMock: ReturnType<typeof vi.fn>,
+      toolConfig?: ToolConfig,
+    ) {
+      const generator = createGenerator(fetchMock);
+      await generator.generateContent(
+        {
+          model: 'test-model',
+          contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+          config: {
+            tools: requestTools,
+            ...(toolConfig ? { toolConfig } : {}),
+          },
+        },
+        'p-allowed-functions',
+        LlmRole.MAIN,
+      );
+    }
+
+    async function buildBody(toolConfig?: ToolConfig) {
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse());
+      await sendRequest(fetchMock, toolConfig);
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      return JSON.parse(String(init.body)) as Record<string, unknown>;
+    }
+
+    function outgoingToolNames(body: Record<string, unknown>): string[] {
+      const tools =
+        (body['tools'] as
+          Array<{ function?: { name?: string } }> | undefined) ?? [];
+      return tools.map((tool) => tool.function?.name ?? '');
+    }
+
+    it('restricts tool declarations and requires a call for multi-name allowlists', async () => {
+      for (const mode of [
+        FunctionCallingConfigMode.ANY,
+        FunctionCallingConfigMode.VALIDATED,
+      ]) {
+        const body = await buildBody({
+          functionCallingConfig: {
+            mode,
+            allowedFunctionNames: ['read_file', 'write_file'],
+          },
+        });
+        expect(outgoingToolNames(body)).toEqual(['read_file', 'write_file']);
+        expect(body['tool_choice']).toBe('required');
+      }
+    });
+
+    it('keeps named tool_choice for a single allowed function and filters declarations', async () => {
+      const body = await buildBody({
+        functionCallingConfig: {
+          mode: FunctionCallingConfigMode.ANY,
+          allowedFunctionNames: ['read_file'],
+        },
+      });
+      expect(outgoingToolNames(body)).toEqual(['read_file']);
+      expect(body['tool_choice']).toEqual({
+        type: 'function',
+        function: { name: 'read_file' },
+      });
+    });
+
+    it('filters declarations in AUTO mode without forcing a tool call', async () => {
+      const body = await buildBody({
+        functionCallingConfig: {
+          mode: FunctionCallingConfigMode.AUTO,
+          allowedFunctionNames: ['read_file', 'write_file'],
+        },
+      });
+      expect(outgoingToolNames(body)).toEqual(['read_file', 'write_file']);
+      expect(body['tool_choice']).toBe('auto');
+    });
+
+    it('preserves all declarations for omitted and empty allowlists', async () => {
+      const omitted = await buildBody({
+        functionCallingConfig: { mode: FunctionCallingConfigMode.ANY },
+      });
+      expect(outgoingToolNames(omitted)).toEqual([
+        'read_file',
+        'write_file',
+        'delete_file',
+      ]);
+      expect(omitted['tool_choice']).toBe('required');
+
+      const empty = await buildBody({
+        functionCallingConfig: {
+          mode: FunctionCallingConfigMode.ANY,
+          allowedFunctionNames: [],
+        },
+      });
+      expect(outgoingToolNames(empty)).toEqual([
+        'read_file',
+        'write_file',
+        'delete_file',
+      ]);
+      expect(empty['tool_choice']).toBe('required');
+    });
+
+    it('preserves all declarations when toolConfig is omitted', async () => {
+      const body = await buildBody();
+      expect(outgoingToolNames(body)).toEqual([
+        'read_file',
+        'write_file',
+        'delete_file',
+      ]);
+      expect(body['tool_choice']).toBe('auto');
+    });
+
+    it('rejects allowlist entries that are not declared without sending a request', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse());
+      const toolConfig: ToolConfig = {
+        functionCallingConfig: {
+          mode: FunctionCallingConfigMode.ANY,
+          allowedFunctionNames: ['read_file', 'missing_tool'],
+        },
+      };
+      await expect(sendRequest(fetchMock, toolConfig)).rejects.toSatisfy(
+        (err: unknown) =>
+          err instanceof ApiError &&
+          err.status === 400 &&
+          err.message.includes(
+            'toolConfig.functionCallingConfig.allowedFunctionNames',
+          ) &&
+          err.message.includes('"missing_tool"'),
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
     });
   });
 
