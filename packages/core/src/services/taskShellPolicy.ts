@@ -72,6 +72,8 @@ export type ShellOperator =
 
 export interface ShellCommandSegment {
   executable: string;
+  /** Original executable token before path stripping (used for fail-closed policy checks). */
+  rawExecutable?: string;
   args: string[];
   raw: string;
   /** Operator connecting this segment to the previous one ('start' for first). */
@@ -111,7 +113,6 @@ const READ_ONLY_SIMPLE_EXECUTABLES: ReadonlySet<string> = new Set([
   'tail',
   'wc',
   'grep',
-  'rg',
   'egrep',
   'fgrep',
   'ls',
@@ -129,7 +130,6 @@ const READ_ONLY_SIMPLE_EXECUTABLES: ReadonlySet<string> = new Set([
   'diff',
   'cmp',
   'comm',
-  'uniq',
   'cut',
   'tr',
   'jq',
@@ -661,6 +661,7 @@ export function parseShellSegments(
       if (!executable) return null;
       segments.push({
         executable,
+        rawExecutable: tokens[0],
         args: tokens.slice(1),
         raw: detail.text,
         precedingOperator: 'opaque',
@@ -695,6 +696,7 @@ export function parseShellSegments(
     if (!executable) return null;
     segments.push({
       executable,
+      rawExecutable: tokens[0],
       args: tokens.slice(1),
       raw,
       precedingOperator: 'opaque',
@@ -791,8 +793,173 @@ function isReadOnlyGitInvocation(args: string[]): boolean {
   return false;
 }
 
+function isSafeSortInvocation(args: string[]): boolean {
+  // Short flags in GNU sort that consume a value (either attached or next arg).
+  const valueShortFlags = new Set(['k', 't', 'T', 'S', 'R']);
+  let passedDoubleDash = false;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (passedDoubleDash) {
+      continue;
+    }
+    if (arg === '--') {
+      passedDoubleDash = true;
+      continue;
+    }
+    if (arg === '-') {
+      continue;
+    }
+    if (arg.startsWith('--')) {
+      if (
+        arg === '--output' ||
+        arg.startsWith('--output=') ||
+        arg === '--compress-program' ||
+        arg.startsWith('--compress-program=')
+      ) {
+        return false;
+      }
+      continue;
+    }
+    if (arg.startsWith('-')) {
+      for (let j = 1; j < arg.length; j++) {
+        const flag = arg[j];
+        if (flag === 'o') {
+          return false;
+        }
+        if (valueShortFlags.has(flag)) {
+          if (j === arg.length - 1) {
+            i++;
+          }
+          break;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+function isSafeRgInvocation(args: string[]): boolean {
+  // Short flags in ripgrep that consume a value (either attached or next arg).
+  const valueShortFlags = new Set([
+    'A',
+    'B',
+    'C',
+    'd',
+    'e',
+    'f',
+    'g',
+    'j',
+    'm',
+    'M',
+    'r',
+    't',
+    'T',
+    'E',
+  ]);
+  let passedDoubleDash = false;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (passedDoubleDash) {
+      continue;
+    }
+    if (arg === '--') {
+      passedDoubleDash = true;
+      continue;
+    }
+    if (arg === '-') {
+      continue;
+    }
+    if (arg.startsWith('--')) {
+      if (
+        arg === '--pre' ||
+        arg.startsWith('--pre=') ||
+        arg === '--pre-glob' ||
+        arg.startsWith('--pre-glob=') ||
+        arg === '--hostname-bin' ||
+        arg.startsWith('--hostname-bin=') ||
+        arg === '--search-zip'
+      ) {
+        return false;
+      }
+      continue;
+    }
+    if (arg.startsWith('-')) {
+      for (let j = 1; j < arg.length; j++) {
+        const flag = arg[j];
+        if (flag === 'z') {
+          return false;
+        }
+        if (valueShortFlags.has(flag)) {
+          if (j === arg.length - 1) {
+            i++;
+          }
+          break;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+function isSafeUniqInvocation(args: string[]): boolean {
+  const valueShortFlags = new Set(['f', 's', 'w']);
+  const valueLongFlags = new Set([
+    '--skip-fields',
+    '--skip-chars',
+    '--check-chars',
+  ]);
+  let passedDoubleDash = false;
+  let positionalCount = 0;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (!passedDoubleDash) {
+      if (arg === '--') {
+        passedDoubleDash = true;
+        continue;
+      }
+      if (arg === '-') {
+        positionalCount++;
+        if (positionalCount > 1) return false;
+        continue;
+      }
+      if (arg.startsWith('--')) {
+        if (valueLongFlags.has(arg)) {
+          i++;
+        }
+        continue;
+      }
+      if (arg.startsWith('-')) {
+        for (let j = 1; j < arg.length; j++) {
+          const flag = arg[j];
+          if (valueShortFlags.has(flag)) {
+            if (j === arg.length - 1) {
+              i++;
+            }
+            break;
+          }
+        }
+        continue;
+      }
+    }
+    positionalCount++;
+    if (positionalCount > 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function isReadOnlySegment(segment: ShellCommandSegment): boolean {
-  const { executable, args } = segment;
+  const { executable, rawExecutable, args } = segment;
+
+  // Reject path-qualified executables (e.g. ./cat, /tmp/git, bin\grep) so an
+  // attacker-controlled binary cannot masquerade as an allowlisted command.
+  if (
+    rawExecutable &&
+    (rawExecutable.includes('/') || rawExecutable.includes('\\'))
+  ) {
+    return false;
+  }
 
   if (OPAQUE_OR_INTERPRETER_EXECUTABLES.has(executable)) {
     return false;
@@ -804,9 +971,13 @@ function isReadOnlySegment(segment: ShellCommandSegment): boolean {
     return !args.some((a) => FIND_MUTATING_FLAGS.has(a.toLowerCase()));
   }
   if (executable === 'sort') {
-    return !args.some(
-      (a) => a === '-o' || a === '--output' || a.startsWith('--output='),
-    );
+    return isSafeSortInvocation(args);
+  }
+  if (executable === 'rg') {
+    return isSafeRgInvocation(args);
+  }
+  if (executable === 'uniq') {
+    return isSafeUniqInvocation(args);
   }
   if (executable === 'env') {
     return args.length === 0;
@@ -922,7 +1093,11 @@ function classifyVerificationSegment(
   ) {
     return [];
   }
-  if (READ_ONLY_SIMPLE_EXECUTABLES.has(executable)) {
+  if (
+    READ_ONLY_SIMPLE_EXECUTABLES.has(executable) ||
+    executable === 'rg' ||
+    executable === 'uniq'
+  ) {
     return [];
   }
   // Never trust `--help` or `--version` as verification.

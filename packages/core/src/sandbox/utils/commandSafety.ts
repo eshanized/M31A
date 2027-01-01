@@ -372,6 +372,13 @@ function isSafeToCallWithExec(
 
     if (fileReadingCommands.has(cmd)) {
       let passedDoubleDash = false;
+      let uniqPositionalCount = 0;
+      const uniqValueShortFlags = new Set(['f', 's', 'w']);
+      const uniqValueLongFlags = new Set([
+        '--skip-fields',
+        '--skip-chars',
+        '--check-chars',
+      ]);
       for (let i = 1; i < args.length; i++) {
         const arg = args[i];
         if (!passedDoubleDash) {
@@ -380,9 +387,59 @@ function isSafeToCallWithExec(
             continue;
           }
           if (arg === '-') {
+            if (cmd === 'uniq') {
+              uniqPositionalCount++;
+              if (uniqPositionalCount > 1) {
+                return false;
+              }
+            }
+            continue;
+          }
+          if (cmd === 'uniq' && arg.startsWith('--')) {
+            if (uniqValueLongFlags.has(arg)) {
+              const next = args[++i];
+              if (
+                next &&
+                isPathEscapingWorkspace(next, effectiveWorkspace, effectiveCwd)
+              ) {
+                return false;
+              }
+            } else if (arg.includes('=')) {
+              const val = arg.slice(arg.indexOf('=') + 1);
+              if (
+                isPathEscapingWorkspace(val, effectiveWorkspace, effectiveCwd)
+              ) {
+                return false;
+              }
+            }
             continue;
           }
           if (arg.startsWith('-')) {
+            if (cmd === 'uniq' && !arg.startsWith('--')) {
+              let consumedNext = false;
+              for (let j = 1; j < arg.length; j++) {
+                if (uniqValueShortFlags.has(arg[j])) {
+                  if (j === arg.length - 1) {
+                    const next = args[++i];
+                    if (
+                      next &&
+                      isPathEscapingWorkspace(
+                        next,
+                        effectiveWorkspace,
+                        effectiveCwd,
+                      )
+                    ) {
+                      return false;
+                    }
+                    consumedNext = true;
+                  }
+                  break;
+                }
+              }
+              if (consumedNext) {
+                continue;
+              }
+            }
             if (arg.includes('=')) {
               const val = arg.slice(arg.indexOf('=') + 1);
               if (
@@ -403,6 +460,12 @@ function isSafeToCallWithExec(
             } catch {
               continue;
             }
+          }
+        }
+        if (cmd === 'uniq') {
+          uniqPositionalCount++;
+          if (uniqPositionalCount > 1) {
+            return false;
           }
         }
         if (isPathEscapingWorkspace(arg, effectiveWorkspace, effectiveCwd)) {

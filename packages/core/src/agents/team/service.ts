@@ -111,12 +111,18 @@ const ID_WIDTHS: Record<'task' | 'message' | 'log' | 'run', number> = {
 };
 type CounterKind = keyof typeof ID_PREFIXES;
 
+function trimDashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === '-') start++;
+  while (end > start && value[end - 1] === '-') end--;
+  return value.slice(start, end);
+}
+
 function sanitizeName(name: string): string {
-  const cleaned = name
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
+  const cleaned = trimDashes(
+    name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'),
+  ).slice(0, 40);
   return cleaned || 'team';
 }
 

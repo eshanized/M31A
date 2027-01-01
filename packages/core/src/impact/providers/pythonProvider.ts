@@ -22,6 +22,37 @@ import {
   type LanguageProviderContext,
 } from './provider.js';
 
+function splitAsClause(item: string): [string, string | undefined] {
+  const trimmed = item.trim();
+  let pos = 0;
+  while (pos < trimmed.length) {
+    let wsStart = pos;
+    while (wsStart < trimmed.length && !/\s/.test(trimmed[wsStart])) {
+      wsStart++;
+    }
+    if (wsStart === trimmed.length) {
+      break;
+    }
+    let wsEnd = wsStart;
+    while (wsEnd < trimmed.length && /\s/.test(trimmed[wsEnd])) {
+      wsEnd++;
+    }
+    if (
+      trimmed.startsWith('as', wsEnd) &&
+      wsEnd + 2 < trimmed.length &&
+      /\s/.test(trimmed[wsEnd + 2])
+    ) {
+      let afterEnd = wsEnd + 2;
+      while (afterEnd < trimmed.length && /\s/.test(trimmed[afterEnd])) {
+        afterEnd++;
+      }
+      return [trimmed.slice(0, wsStart), trimmed.slice(afterEnd)];
+    }
+    pos = wsEnd;
+  }
+  return [trimmed, undefined];
+}
+
 const PYTHON_EXTENSIONS = ['.py', '.pyi'] as const;
 
 const PYTHON_KEYWORDS = new Set([
@@ -277,7 +308,7 @@ export class PythonLanguageProvider implements LanguageProvider {
           const bindings = inner
             .split(',')
             .map((item) => {
-              const [importedName, localName] = item.trim().split(/\s+as\s+/);
+              const [importedName, localName] = splitAsClause(item);
               return {
                 importedName: importedName?.trim() ?? '',
                 localName: localName?.trim() || importedName?.trim() || '',
@@ -335,7 +366,7 @@ export class PythonLanguageProvider implements LanguageProvider {
           .replace(/[()]/g, '')
           .split(',')
           .map((item) => {
-            const [importedName, localName] = item.trim().split(/\s+as\s+/);
+            const [importedName, localName] = splitAsClause(item);
             return {
               importedName: importedName?.trim() ?? '',
               localName: localName?.trim() || importedName?.trim() || '',
@@ -359,7 +390,7 @@ export class PythonLanguageProvider implements LanguageProvider {
       if (importMatch) {
         const items = importMatch[1].split(',');
         for (const item of items) {
-          const [moduleName, explicitAlias] = item.trim().split(/\s+as\s+/);
+          const [moduleName, explicitAlias] = splitAsClause(item);
           const modName = moduleName?.trim();
           if (modName) {
             const localName =
@@ -463,12 +494,13 @@ export class PythonLanguageProvider implements LanguageProvider {
 
       // Extract calls in expressions
       const loc = makeLineLoc(normalizedFilePath, lineNo, rawLine);
-      const callRegex = /((?:[A-Za-z_]\w*\.)*)([A-Za-z_]\w*)\s*\(/g;
+      const callRegex =
+        /(?<![A-Za-z0-9_.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*\(/g;
       let match: RegExpExecArray | null;
       while ((match = callRegex.exec(trimmed)) !== null) {
-        const qualifierChain = match[1].split('.').filter(Boolean);
-        const qualifier = qualifierChain[0];
-        const callee = match[2];
+        const parts = match[1].split('.');
+        const callee = parts[parts.length - 1];
+        const qualifier = parts.length > 1 ? parts[0] : undefined;
         if (!PYTHON_KEYWORDS.has(callee)) {
           calls.push({
             calleeName: callee,

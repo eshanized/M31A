@@ -337,6 +337,14 @@ export function listBuiltInProviderMetadata(): readonly ProviderMetadata[] {
  *   - preserving query strings and fragments (e.g. `?api-version=...`)
  *   - avoiding duplicate endpoint segments (e.g. `/v1/chat/completions` + `/chat/completions`)
  */
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') {
+    end--;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
 export function buildProviderEndpointUrl(
   baseUrl: string,
   endpointPath: string,
@@ -348,7 +356,7 @@ export function buildProviderEndpointUrl(
 
   try {
     const parsed = new URL(trimmedBase);
-    const cleanPathname = parsed.pathname.replace(/\/+$/, '');
+    const cleanPathname = stripTrailingSlashes(parsed.pathname);
     if (!cleanPathname.toLowerCase().endsWith(normalizedPath.toLowerCase())) {
       parsed.pathname = `${cleanPathname}${normalizedPath}`;
     } else {
@@ -356,7 +364,7 @@ export function buildProviderEndpointUrl(
     }
     return parsed.toString();
   } catch {
-    const cleanBase = trimmedBase.replace(/\/+$/, '');
+    const cleanBase = stripTrailingSlashes(trimmedBase);
     if (cleanBase.toLowerCase().endsWith(normalizedPath.toLowerCase())) {
       return cleanBase;
     }

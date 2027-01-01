@@ -592,4 +592,28 @@ describe('commandSafety', () => {
       expect(isDangerousCommand(['ln', 'target', 'link'])).toBe(false);
     });
   });
+
+  describe('uniq output-file restriction', () => {
+    it('allows uniq with 0 or 1 positional input argument inside workspace', () => {
+      const ws = os.tmpdir();
+      expect(isKnownSafeCommand(['uniq'], ws, ws)).toBe(true);
+      expect(isKnownSafeCommand(['uniq', 'input.txt'], ws, ws)).toBe(true);
+      expect(
+        isKnownSafeCommand(['uniq', '-c', '-f', '1', 'input.txt'], ws, ws),
+      ).toBe(true);
+    });
+
+    it('rejects uniq when a second positional output file is provided', () => {
+      const ws = os.tmpdir();
+      expect(
+        isKnownSafeCommand(['uniq', 'input.txt', 'output.txt'], ws, ws),
+      ).toBe(false);
+      expect(
+        isKnownSafeCommand(['uniq', '-c', 'input.txt', 'output.txt'], ws, ws),
+      ).toBe(false);
+      expect(
+        isKnownSafeCommand(['uniq', '--', '-input.txt', 'output.txt'], ws, ws),
+      ).toBe(false);
+    });
+  });
 });
