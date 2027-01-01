@@ -6,19 +6,53 @@ import {
   ApplyPatchTool,
   parsePatchText,
   deriveUpdatedContent,
+  type ApplyPatchFailureData,
 } from './apply-patch.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
 import { createMockWorkspaceContext } from '../test-utils/mockWorkspaceContext.js';
-import { StandardFileSystemService } from '../services/fileSystemService.js';
+import {
+  StandardFileSystemService,
+  type FileSystemService,
+} from '../services/fileSystemService.js';
 import { ApprovalMode } from '../policy/types.js';
 import { resolveToRealPath } from '../utils/paths.js';
+import { pendingPathLockCount, withPathLock } from '../utils/pathMutex.js';
 import type { Config } from '../config/config.js';
 import { UTF8_BOM } from '../utils/bom.js';
+
+function listFilesRecursively(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...listFilesRecursively(full));
+    } else {
+      results.push(full);
+    }
+  }
+  return results;
+}
 
 describe('ApplyPatchTool', () => {
   let rootDir: string;
   let mockConfig: Config;
   let tool: ApplyPatchTool;
+
+  const createConfigWithFs = (
+    fsService: FileSystemService,
+    notifyLspFileChanged?: (filePath: string) => void,
+  ): Config =>
+    ({
+      getTargetDir: () => rootDir,
+      getProjectRoot: () => rootDir,
+      getApprovalMode: () => ApprovalMode.YOLO,
+      getFileSystemService: () => fsService,
+      getWorkspaceContext: () => createMockWorkspaceContext(rootDir),
+      getMemoryContextManager: () => null,
+      validatePathAccess: () => null,
+      isPlanMode: () => false,
+      ...(notifyLspFileChanged ? { notifyLspFileChanged } : {}),
+    }) as unknown as Config;
 
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -83,7 +117,7 @@ EOF`);
     expect(derived.content).toBe('const msg = "world";\nconst keep = 1;\n');
   });
 
-  it('executes add, update+move, and delete operations atomically across files', async () => {
+  it('applies add, update+move, and delete operations together across files', async () => {
     const updateSrc = path.join(rootDir, 'src.txt');
     const deleteFile = path.join(rootDir, 'remove.txt');
     fs.writeFileSync(updateSrc, `${UTF8_BOM}line 1\nline 2\n`);
@@ -487,5 +521,400 @@ EOF`);
     expect(result.error).toBeUndefined();
     expect(fs.existsSync(samplePath)).toBe(true);
     expect(fs.readFileSync(samplePath, 'utf8')).toBe('ALPHA\nbeta\n');
+  });
+
+  it('rolls back add, update, delete, and move operations when a later delete fails', async () => {
+    const addedPath = path.join(rootDir, 'sub/added.txt');
+    const updatedPath = path.join(rootDir, 'updated.txt');
+    const deletedPath = path.join(rootDir, 'deleted.txt');
+    const moveSrcPath = path.join(rootDir, 'src.txt');
+    const moveDestPath = path.join(rootDir, 'sub/moved.txt');
+    const failingDeletePath = path.join(rootDir, 'protected.txt');
+
+    const updatedOriginal = `${UTF8_BOM}line 1\r\nline 2\r\n`;
+    const deletedOriginal = `${UTF8_BOM}keep me without trailing newline`;
+    const moveSrcOriginal = `${UTF8_BOM}move 1\nmove 2\n`;
+    const failingOriginal = 'cannot delete\n';
+
+    fs.writeFileSync(updatedPath, updatedOriginal);
+    fs.writeFileSync(deletedPath, deletedOriginal);
+    fs.writeFileSync(moveSrcPath, moveSrcOriginal);
+    fs.writeFileSync(failingDeletePath, failingOriginal);
+
+    const baseFs = new StandardFileSystemService();
+    const failingFs: FileSystemService = {
+      getCapabilities: () => baseFs.getCapabilities(),
+      stat: (p) => baseFs.stat(p),
+      exists: (p) => baseFs.exists(p),
+      mkdir: (p, opts) => baseFs.mkdir(p, opts),
+      readTextFile: (p) => baseFs.readTextFile(p),
+      writeTextFile: (p, c) => baseFs.writeTextFile(p, c),
+      deleteFile: async (p) => {
+        if (p === failingDeletePath) {
+          throw Object.assign(new Error('EACCES: permission denied'), {
+            code: 'EACCES',
+          });
+        }
+        return baseFs.deleteFile(p);
+      },
+    };
+    const notifyLspFileChanged = vi.fn();
+    const config = createConfigWithFs(failingFs, notifyLspFileChanged);
+
+    const patch = `*** Begin Patch
+*** Add File: sub/added.txt
++new content
+*** Update File: updated.txt
+@@
+ line 1
+-line 2
++line two
+*** Delete File: deleted.txt
+*** Update File: src.txt
+*** Move to: sub/moved.txt
+@@
+ move 1
+-move 2
++move two
+*** Delete File: protected.txt
+*** End Patch`;
+
+    const result = await new ApplyPatchTool(config, createMockMessageBus())
+      .build({ patch_text: patch })
+      .execute({ abortSignal: new AbortController().signal });
+
+    expect(result.error?.type).toBe('file_write_failure');
+    expect(result.error?.message).toContain('EACCES: permission denied');
+    const data = result.data as ApplyPatchFailureData;
+    expect(data.rolledBack).toBe(true);
+    expect(data.rollbackFailures).toEqual([]);
+    expect(data.failedOperation).toMatchObject({
+      operation: 'delete',
+      path: failingDeletePath,
+    });
+    expect(data.partialCommits).toHaveLength(5);
+    expect(data.partialCommits.every((c) => c.status === 'rolled_back')).toBe(
+      true,
+    );
+    expect(result.llmContent).toContain('Rolled back 5 earlier mutation(s)');
+
+    // Exact pre-patch existence and raw contents restored (BOM, CRLF, EOF).
+    expect(fs.existsSync(addedPath)).toBe(false);
+    expect(fs.existsSync(moveDestPath)).toBe(false);
+    expect(fs.readFileSync(updatedPath, 'utf8')).toBe(updatedOriginal);
+    expect(fs.readFileSync(deletedPath, 'utf8')).toBe(deletedOriginal);
+    expect(fs.readFileSync(moveSrcPath, 'utf8')).toBe(moveSrcOriginal);
+    expect(fs.readFileSync(failingDeletePath, 'utf8')).toBe(failingOriginal);
+
+    // No post-commit notifications or leftover temp files.
+    expect(notifyLspFileChanged).not.toHaveBeenCalled();
+    expect(
+      listFilesRecursively(rootDir).filter((p) => p.endsWith('.tmp')),
+    ).toEqual([]);
+  });
+
+  it('restores a pre-existing move destination when move source deletion fails', async () => {
+    const moveSrcPath = path.join(rootDir, 'src.txt');
+    const moveDestPath = path.join(rootDir, 'dest.txt');
+    const srcOriginal = 'source content\n';
+    const destOriginal = `${UTF8_BOM}existing destination\r\n`;
+
+    fs.writeFileSync(moveSrcPath, srcOriginal);
+    fs.writeFileSync(moveDestPath, destOriginal);
+
+    const baseFs = new StandardFileSystemService();
+    const failingFs: FileSystemService = {
+      getCapabilities: () => baseFs.getCapabilities(),
+      stat: (p) => baseFs.stat(p),
+      exists: (p) => baseFs.exists(p),
+      mkdir: (p, opts) => baseFs.mkdir(p, opts),
+      readTextFile: (p) => baseFs.readTextFile(p),
+      writeTextFile: (p, c) => baseFs.writeTextFile(p, c),
+      deleteFile: async (p) => {
+        if (p === moveSrcPath) {
+          throw Object.assign(new Error('EACCES: cannot unlink source'), {
+            code: 'EACCES',
+          });
+        }
+        return baseFs.deleteFile(p);
+      },
+    };
+    const config = createConfigWithFs(failingFs);
+
+    const patch = `*** Begin Patch
+*** Update File: src.txt
+*** Move to: dest.txt
+@@
+-source content
++moved content
+*** End Patch`;
+
+    const result = await new ApplyPatchTool(config, createMockMessageBus())
+      .build({ patch_text: patch })
+      .execute({ abortSignal: new AbortController().signal });
+
+    expect(result.error?.type).toBe('file_write_failure');
+    const data = result.data as ApplyPatchFailureData;
+    expect(data.rolledBack).toBe(true);
+    expect(data.failedOperation).toMatchObject({
+      operation: 'move',
+      path: moveDestPath,
+      sourcePath: moveSrcPath,
+    });
+    expect(data.partialCommits).toEqual([
+      {
+        operation: 'move',
+        path: moveDestPath,
+        sourcePath: moveSrcPath,
+        rollbackAction: 'restore',
+        status: 'rolled_back',
+      },
+    ]);
+    expect(fs.readFileSync(moveSrcPath, 'utf8')).toBe(srcOriginal);
+    expect(fs.readFileSync(moveDestPath, 'utf8')).toBe(destOriginal);
+  });
+
+  it('reports rollback failures in structured data while still restoring remaining paths', async () => {
+    const addedPath = path.join(rootDir, 'added.txt');
+    const updatedPath = path.join(rootDir, 'updated.txt');
+    const deletedPath = path.join(rootDir, 'deleted.txt');
+    const triggerPath = path.join(rootDir, 'trigger.txt');
+
+    fs.writeFileSync(updatedPath, 'old value\n');
+    fs.writeFileSync(deletedPath, 'keep me\n');
+    fs.writeFileSync(triggerPath, 'boom\n');
+
+    const baseFs = new StandardFileSystemService();
+    const failingFs: FileSystemService = {
+      getCapabilities: () => baseFs.getCapabilities(),
+      stat: (p) => baseFs.stat(p),
+      exists: (p) => baseFs.exists(p),
+      mkdir: (p, opts) => baseFs.mkdir(p, opts),
+      readTextFile: (p) => baseFs.readTextFile(p),
+      writeTextFile: (p, c) => baseFs.writeTextFile(p, c),
+      deleteFile: async (p) => {
+        if (p === triggerPath) {
+          throw Object.assign(new Error('EACCES: trigger failed'), {
+            code: 'EACCES',
+          });
+        }
+        if (p === addedPath) {
+          throw Object.assign(new Error('EPERM: rollback unlink denied'), {
+            code: 'EPERM',
+          });
+        }
+        return baseFs.deleteFile(p);
+      },
+    };
+    const config = createConfigWithFs(failingFs);
+
+    const patch = `*** Begin Patch
+*** Add File: added.txt
++stuck file
+*** Update File: updated.txt
+@@
+-old value
++new value
+*** Delete File: deleted.txt
+*** Delete File: trigger.txt
+*** End Patch`;
+
+    const result = await new ApplyPatchTool(config, createMockMessageBus())
+      .build({ patch_text: patch })
+      .execute({ abortSignal: new AbortController().signal });
+
+    expect(result.error?.type).toBe('file_write_failure');
+    const data = result.data as ApplyPatchFailureData;
+    expect(data.rolledBack).toBe(false);
+    expect(data.rollbackFailures).toHaveLength(1);
+    expect(data.rollbackFailures[0]).toMatchObject({
+      operation: 'add',
+      path: addedPath,
+      rollbackAction: 'delete',
+      status: 'rollback_failed',
+      rollbackError: 'EPERM: rollback unlink denied',
+    });
+    expect(
+      data.partialCommits.filter((c) => c.status === 'rolled_back'),
+    ).toHaveLength(2);
+    expect(result.llmContent).toContain('Rollback incomplete (1 failure(s))');
+    expect(result.llmContent).toContain('Rollback failed:');
+    expect(result.llmContent).toContain(addedPath);
+
+    // Non-failing rollback steps still executed.
+    expect(fs.readFileSync(updatedPath, 'utf8')).toBe('old value\n');
+    expect(fs.readFileSync(deletedPath, 'utf8')).toBe('keep me\n');
+    expect(fs.readFileSync(triggerPath, 'utf8')).toBe('boom\n');
+    expect(fs.readFileSync(addedPath, 'utf8')).toBe('stuck file\n');
+  });
+
+  it('keeps path locks held throughout rollback so concurrent readers observe pre-patch state', async () => {
+    const targetPath = path.join(rootDir, 'target.txt');
+    const triggerPath = path.join(rootDir, 'trigger.txt');
+    fs.writeFileSync(targetPath, 'original\n');
+    fs.writeFileSync(triggerPath, 'trigger\n');
+
+    let locksDuringRollback = 0;
+    let rolledBackWriteCount = 0;
+    const baseFs = new StandardFileSystemService();
+    const failingFs: FileSystemService = {
+      getCapabilities: () => baseFs.getCapabilities(),
+      stat: (p) => baseFs.stat(p),
+      exists: (p) => baseFs.exists(p),
+      mkdir: (p, opts) => baseFs.mkdir(p, opts),
+      readTextFile: (p) => baseFs.readTextFile(p),
+      writeTextFile: async (p, c) => {
+        if (p === targetPath && c === 'original\n') {
+          rolledBackWriteCount++;
+          locksDuringRollback = pendingPathLockCount();
+        }
+        return baseFs.writeTextFile(p, c);
+      },
+      deleteFile: async (p) => {
+        if (p === triggerPath) {
+          throw new Error('EIO: injected failure');
+        }
+        return baseFs.deleteFile(p);
+      },
+    };
+    const config = createConfigWithFs(failingFs);
+
+    const patch = `*** Begin Patch
+*** Update File: target.txt
+@@
+-original
++modified
+*** Delete File: trigger.txt
+*** End Patch`;
+
+    const patchPromise = new ApplyPatchTool(config, createMockMessageBus())
+      .build({ patch_text: patch })
+      .execute({ abortSignal: new AbortController().signal });
+    const concurrentRead = withPathLock(targetPath, async () =>
+      fs.readFileSync(targetPath, 'utf8'),
+    );
+
+    const [result, observedContent] = await Promise.all([
+      patchPromise,
+      concurrentRead,
+    ]);
+
+    expect(result.error?.type).toBe('file_write_failure');
+    expect(rolledBackWriteCount).toBe(1);
+    expect(locksDuringRollback).toBeGreaterThanOrEqual(2);
+    expect(pendingPathLockCount()).toBe(0);
+    expect(observedContent).toBe('original\n');
+  });
+
+  it('rejects unsupported delete capability before performing earlier add writes', async () => {
+    const addedPath = path.join(rootDir, 'added.txt');
+    const removePath = path.join(rootDir, 'remove.txt');
+    fs.writeFileSync(removePath, 'stay here\n');
+
+    const writeSpy = vi.fn(async () => {});
+    const noDeleteFs: FileSystemService = {
+      getCapabilities: () => ({
+        text: true,
+        binary: false,
+        stat: false,
+        readdir: false,
+        mkdir: false,
+        glob: false,
+        delete: false,
+        realpath: false,
+        write: true,
+        execute: false,
+      }),
+      readTextFile: async (p) => fs.readFileSync(p, 'utf8'),
+      writeTextFile: writeSpy,
+    };
+    const config = createConfigWithFs(noDeleteFs);
+
+    const patch = `*** Begin Patch
+*** Add File: added.txt
++must not write
+*** Delete File: remove.txt
+*** End Patch`;
+
+    const result = await new ApplyPatchTool(config, createMockMessageBus())
+      .build({ patch_text: patch })
+      .execute({ abortSignal: new AbortController().signal });
+
+    expect(result.error?.type).toBe('edit_preparation_failure');
+    expect(result.error?.message).toContain("does not support 'delete'");
+    expect(writeSpy).not.toHaveBeenCalled();
+    expect(fs.existsSync(addedPath)).toBe(false);
+    expect(fs.readFileSync(removePath, 'utf8')).toBe('stay here\n');
+  });
+
+  it('leaves no temp files after a successful multi-file patch and rolls back on mid-commit abort', async () => {
+    const okAdd = path.join(rootDir, 'ok-add.txt');
+    const okUpdate = path.join(rootDir, 'ok-update.txt');
+    fs.writeFileSync(okUpdate, 'before\n');
+
+    const okPatch = `*** Begin Patch
+*** Add File: ok-add.txt
++hello
+*** Update File: ok-update.txt
+@@
+-before
++after
+*** End Patch`;
+
+    const okResult = await tool
+      .build({ patch_text: okPatch })
+      .execute({ abortSignal: new AbortController().signal });
+    expect(okResult.error).toBeUndefined();
+    expect(fs.readFileSync(okAdd, 'utf8')).toBe('hello\n');
+    expect(fs.readFileSync(okUpdate, 'utf8')).toBe('after\n');
+    expect(
+      listFilesRecursively(rootDir).filter((p) => p.endsWith('.tmp')),
+    ).toEqual([]);
+
+    const controller = new AbortController();
+    const abortAdd = path.join(rootDir, 'abort-add.txt');
+    const abortSecond = path.join(rootDir, 'abort-second.txt');
+    fs.writeFileSync(abortSecond, 'unchanged\n');
+
+    const baseFs = new StandardFileSystemService();
+    const abortingFs: FileSystemService = {
+      getCapabilities: () => baseFs.getCapabilities(),
+      stat: (p) => baseFs.stat(p),
+      exists: (p) => baseFs.exists(p),
+      mkdir: (p, opts) => baseFs.mkdir(p, opts),
+      readTextFile: (p) => baseFs.readTextFile(p),
+      deleteFile: (p) => baseFs.deleteFile(p),
+      writeTextFile: async (p, c) => {
+        await baseFs.writeTextFile(p, c);
+        if (p === abortAdd) {
+          controller.abort();
+        }
+      },
+    };
+    const abortConfig = createConfigWithFs(abortingFs);
+
+    const abortPatch = `*** Begin Patch
+*** Add File: abort-add.txt
++temporary
+*** Update File: abort-second.txt
+@@
+-unchanged
++should never happen
+*** End Patch`;
+
+    const abortResult = await new ApplyPatchTool(
+      abortConfig,
+      createMockMessageBus(),
+    )
+      .build({ patch_text: abortPatch })
+      .execute({ abortSignal: controller.signal });
+
+    expect(abortResult.error?.message).toBe('Patch aborted');
+    expect((abortResult.data as ApplyPatchFailureData).rolledBack).toBe(true);
+    expect(fs.existsSync(abortAdd)).toBe(false);
+    expect(fs.readFileSync(abortSecond, 'utf8')).toBe('unchanged\n');
+    expect(
+      listFilesRecursively(rootDir).filter((p) => p.endsWith('.tmp')),
+    ).toEqual([]);
   });
 });
