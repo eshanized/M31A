@@ -423,7 +423,7 @@ The user has the ability to modify the \`new_string\` content. If modified, this
   apply_patch: {
     name: APPLY_PATCH_TOOL_NAME,
     description:
-      'Applies multi-file changes atomically inside `*** Begin Patch` ... `*** End Patch`. Supports `*** Add File: <path>` (`+` lines), `*** Delete File: <path>`, and `*** Update File: <path>` (optional `*** Move to: <path>`, `@@ [context]` hunks with ` `, `-`, `+` lines).',
+      'Applies multi-file changes with pre-flight validation and best-effort rollback on failure inside `*** Begin Patch` ... `*** End Patch`. Supports `*** Add File: <path>` (`+` lines), `*** Delete File: <path>`, and `*** Update File: <path>` (optional `*** Move to: <path>`, `@@ [context]` hunks with ` `, `-`, `+` lines).',
     parametersJsonSchema: {
       type: 'object',
       properties: {
