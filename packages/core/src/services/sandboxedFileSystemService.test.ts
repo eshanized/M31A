@@ -17,6 +17,8 @@ import type {
 import { spawn, type ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import type { Writable } from 'node:stream';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 vi.mock('node:child_process', () => ({
@@ -610,8 +612,28 @@ describe('SandboxedFileSystemService', () => {
       isSymbolicLink: false,
       mtimeMs: 1000,
     });
+    expect(metaSandboxManager.prepareCommand).toHaveBeenCalledWith(
+      expect.objectContaining({
+        command: '__stat',
+        args: [targetFile],
+      }),
+    );
+
+    mockEmit({
+      exists: true,
+      size: 42,
+      isFile: true,
+      isDirectory: false,
+      isSymbolicLink: true,
+      mtimeMs: 1000,
+    });
+    const lstatResult = await metaService.lstat(targetFile);
+    expect(lstatResult.isSymbolicLink).toBe(true);
     expect(metaSandboxManager.prepareCommand).toHaveBeenLastCalledWith(
-      expect.not.objectContaining({ policy: expect.anything() }),
+      expect.objectContaining({
+        command: '__lstat',
+        args: [targetFile],
+      }),
     );
 
     mockEmit({ exists: false, code: 'ENOENT' });
@@ -619,10 +641,105 @@ describe('SandboxedFileSystemService', () => {
 
     mockEmit({ exists: true, entries: ['a.ts', 'sub'] });
     await expect(metaService.readDir(cwd)).resolves.toEqual(['a.ts', 'sub']);
+    expect(metaSandboxManager.prepareCommand).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: '__readdir',
+        args: [cwd],
+      }),
+    );
 
     mockEmit({ exists: false, code: 'ENOENT' });
     await expect(metaService.readDir(cwd)).rejects.toMatchObject({
       code: 'ENOENT',
     });
+
+    for (const [request] of vi.mocked(metaSandboxManager.prepareCommand).mock
+      .calls) {
+      expect(request).not.toHaveProperty('policy');
+    }
   });
+
+  it('requires both __stat and __lstat before advertising stat capability', () => {
+    const statOnlyManager: SandboxManager = Object.assign(
+      new MockSandboxManager(),
+      {
+        supportsVirtualCommand: (cmd: string) =>
+          cmd === '__stat' || cmd === '__readdir',
+      },
+    );
+    const statOnlyService = new SandboxedFileSystemService(
+      statOnlyManager,
+      cwd,
+    );
+    expect(statOnlyService.getCapabilities()).toMatchObject({
+      stat: false,
+      readdir: true,
+    });
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'passes the original symlink path to __lstat',
+    async () => {
+      const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-lstat-'));
+      try {
+        const target = path.join(tempDir, 'target.txt');
+        const link = path.join(tempDir, 'link.txt');
+        await fs.writeFile(target, 'target');
+        await fs.symlink(target, link);
+
+        const linkManager: SandboxManager = Object.assign(
+          new MockSandboxManager(),
+          {
+            getWorkspace: () => tempDir,
+            getOptions: () => ({ workspace: tempDir, includeDirectories: [] }),
+            supportsVirtualCommand: (cmd: string) =>
+              cmd === '__read' ||
+              cmd === '__write' ||
+              cmd === '__glob' ||
+              cmd === '__stat' ||
+              cmd === '__lstat' ||
+              cmd === '__readdir',
+          },
+        );
+        const linkService = new SandboxedFileSystemService(
+          linkManager,
+          tempDir,
+        );
+        const child = new EventEmitter() as unknown as ChildProcess;
+        Object.assign(child, {
+          stdout: new EventEmitter(),
+          stderr: new EventEmitter(),
+          kill: vi.fn(() => true),
+        });
+        vi.mocked(spawn).mockReturnValueOnce(child);
+        setImmediate(() => {
+          child.stdout!.emit(
+            'data',
+            Buffer.from(
+              JSON.stringify({
+                exists: true,
+                size: 6,
+                isFile: true,
+                isDirectory: false,
+                isSymbolicLink: true,
+                mtimeMs: 1000,
+              }),
+            ),
+          );
+          child.emit('close', 0);
+        });
+
+        const stats = await linkService.lstat(link);
+        expect(stats.isSymbolicLink).toBe(true);
+        expect(linkManager.prepareCommand).toHaveBeenCalledWith(
+          expect.objectContaining({
+            command: '__lstat',
+            args: [link],
+          }),
+        );
+      } finally {
+        await fs.rm(tempDir, { recursive: true, force: true });
+      }
+    },
+  );
 });

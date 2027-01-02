@@ -8,7 +8,7 @@ import {
 import { isErrnoException } from '../utils/fsUtils.js';
 import { spawnAsync } from '../../utils/shell-utils.js';
 import { debugLogger } from '../../utils/debugLogger.js';
-import { toPathKey } from '../../utils/paths.js';
+import { toPathKey, isSubpath } from '../../utils/paths.js';
 
 /**
  * Options for building bubblewrap (bwrap) arguments.
@@ -115,9 +115,11 @@ export async function buildBwrapArgs(
   }
 
   if (options.readOnlyBindPaths?.length) {
-    const forbiddenKeys = new Set(resolvedPaths.forbidden.map(toPathKey));
     for (const p of options.readOnlyBindPaths) {
-      if (!forbiddenKeys.has(toPathKey(p))) {
+      const isForbidden = resolvedPaths.forbidden.some((forbidden) =>
+        isSubpath(forbidden, p),
+      );
+      if (!isForbidden) {
         mounts.push({ type: '--ro-bind-try', src: p, dest: p });
       }
     }
@@ -202,7 +204,7 @@ export async function buildBwrapArgs(
 
   for (const dir of searchDirs) {
     try {
-      if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+      if (!fs.existsSync(dir)) {
         continue;
       }
       const findResult = await spawnAsync('find', [

@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import path from 'node:path';
 import {
   createUnsupportedCapabilityError,
   type FileSystemGlobEntry,
@@ -105,7 +106,9 @@ export class SandboxedFileSystemService implements FileSystemService {
     const supportsGlob =
       supportsVirtual && this.sandboxManager.supportsVirtualCommand!('__glob');
     const supportsStat =
-      supportsVirtual && this.sandboxManager.supportsVirtualCommand!('__stat');
+      supportsVirtual &&
+      this.sandboxManager.supportsVirtualCommand!('__stat') &&
+      this.sandboxManager.supportsVirtualCommand!('__lstat');
     const supportsReaddir =
       supportsVirtual &&
       this.sandboxManager.supportsVirtualCommand!('__readdir');
@@ -140,9 +143,14 @@ export class SandboxedFileSystemService implements FileSystemService {
     }
 
     const safePath = this.sanitizeAndValidatePath(targetPath, 'read');
+    // `lstat` must inspect the link itself, not its target. Validation still
+    // uses the canonical path, but the virtual command receives the original
+    // lexical path so symlink metadata is preserved.
+    const commandPath =
+      command === '__lstat' ? path.resolve(targetPath) : safePath;
     const prepared = await this.sandboxManager.prepareCommand({
       command,
-      args: [safePath],
+      args: [commandPath],
       cwd: this.cwd,
       env: process.env,
     });

@@ -20,7 +20,7 @@ vi.mock('../utils/shell-utils.js', () => ({
 }));
 
 // Mock the child_process module to control grep/git grep behavior
-vi.mock('child_process', () => ({
+vi.mock('node:child_process', () => ({
   spawn: vi.fn(() => ({
     on: (event: string, cb: (...args: unknown[]) => void) => {
       if (event === 'error' || event === 'close') {
@@ -756,6 +756,7 @@ describe('GrepTool', () => {
     }, 30000);
 
     it('should probe command availability without shell: true', async () => {
+      vi.mocked(spawn).mockClear();
       const params: GrepToolParams = { pattern: 'world' };
       const invocation = grepTool.build(params);
       await invocation.execute({ abortSignal });

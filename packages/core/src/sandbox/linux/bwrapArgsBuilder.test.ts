@@ -415,13 +415,14 @@ describe.skipIf(os.platform() === 'win32')('buildBwrapArgs', () => {
     const runtimeRg =
       '/tmp/m31a-runtime-2.7.1-user/vendor/ripgrep/rg-linux-x64';
     const forbiddenBin = '/tmp/m31a-runtime-2.7.1-user/vendor/forbidden';
+    const forbiddenChild = `${forbiddenBin}/nested/rg`;
 
     const args = await buildBwrapArgs({
       ...defaultOptions,
       resolvedPaths: createResolvedPaths({
         forbidden: [forbiddenBin],
       }),
-      readOnlyBindPaths: [runtimeRg, forbiddenBin],
+      readOnlyBindPaths: [runtimeRg, forbiddenBin, forbiddenChild],
     });
 
     const tmpfsIdx = args.findIndex(
@@ -436,9 +437,47 @@ describe.skipIf(os.platform() === 'win32')('buildBwrapArgs', () => {
     const forbiddenRoBindIdx = args.findIndex(
       (a, i) => a === '--ro-bind-try' && args[i + 1] === forbiddenBin,
     );
+    const forbiddenChildRoBindIdx = args.findIndex(
+      (a, i) => a === '--ro-bind-try' && args[i + 1] === forbiddenChild,
+    );
 
     expect(tmpfsIdx).toBeGreaterThan(-1);
     expect(rgIdx).toBeGreaterThan(tmpfsIdx);
     expect(forbiddenRoBindIdx).toBe(-1);
+    expect(forbiddenChildRoBindIdx).toBe(-1);
+  });
+
+  it('still masks secret files when an allowed path is a direct file', async () => {
+    const secretFile = `${workspace}/.env`;
+    vi.mocked(fs.statSync).mockReturnValue({
+      isDirectory: () => false,
+    } as fs.Stats);
+    vi.mocked(shellUtils.spawnAsync).mockImplementation((cmd, args) => {
+      if (cmd === 'find' && args?.[0] === secretFile) {
+        return Promise.resolve({
+          status: 0,
+          stdout: Buffer.from(`${secretFile}\0`),
+        } as unknown as ReturnType<typeof shellUtils.spawnAsync>);
+      }
+      return Promise.resolve({
+        status: 0,
+        stdout: Buffer.from(''),
+      } as unknown as ReturnType<typeof shellUtils.spawnAsync>);
+    });
+
+    const args = await buildBwrapArgs({
+      ...defaultOptions,
+      resolvedPaths: createResolvedPaths({
+        policyRead: [secretFile],
+      }),
+    });
+
+    const maskIdx = args.findIndex(
+      (a, i) =>
+        a === '--bind' &&
+        args[i + 1] === '/tmp/mask' &&
+        args[i + 2] === secretFile,
+    );
+    expect(maskIdx).toBeGreaterThan(-1);
   });
 });

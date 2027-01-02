@@ -152,6 +152,18 @@ describe('LinuxSandboxManager', () => {
         env: {},
       });
       expect(readdirResult.args[readdirResult.args.length - 1]).toBe(workspace);
+
+      const writtenCalls = vi
+        .mocked(fs.writeFileSync)
+        .mock.calls.filter(([p]) => String(p).endsWith('.args'));
+      const lastCall = writtenCalls[writtenCalls.length - 1];
+      const bwrapArgsStr = lastCall ? String(lastCall[1]) : '';
+      expect(bwrapArgsStr).toContain(
+        `--ro-bind-try\0${workspace}\0${workspace}`,
+      );
+      expect(bwrapArgsStr).not.toContain(
+        `--bind-try\0${workspace}\0${workspace}`,
+      );
     });
 
     it('does not treat regex pipe containing git as a git command', async () => {
