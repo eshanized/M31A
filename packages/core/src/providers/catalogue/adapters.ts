@@ -2433,6 +2433,7 @@ export class FreeAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
       seenIds.add(id);
 
       const ownedBy = asNonEmptyString(item['owned_by']);
+      const description = asNonEmptyString(item['description']);
       const contextLength =
         asPositiveInt(item['context_length']) ??
         asPositiveInt(item['context_window']);
@@ -2462,9 +2463,7 @@ export class FreeAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
         id,
         providerId: this.providerId,
         name: asNonEmptyString(item['name']) ?? id,
-        ...(asNonEmptyString(item['description'])
-          ? { description: asNonEmptyString(item['description']) }
-          : {}),
+        ...(description ? { description } : {}),
         ...(ownedBy ? { ownedBy } : {}),
         ...(contextLength !== undefined ? { contextLength } : {}),
         ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),

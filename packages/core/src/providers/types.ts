@@ -363,12 +363,6 @@ export function listBuiltInProviderMetadata(): readonly ProviderMetadata[] {
   return BUILT_IN_PROVIDER_IDS.map((id) => BUILT_IN_PROVIDER_METADATA[id]);
 }
 
-/**
- * Safely joins a provider base URL and endpoint path while:
- *   - stripping trailing slashes on the base URL
- *   - preserving query strings and fragments (e.g. `?api-version=...`)
- *   - avoiding duplicate endpoint segments (e.g. `/v1/chat/completions` + `/chat/completions`)
- */
 function stripTrailingSlashes(value: string): string {
   let end = value.length;
   while (end > 0 && value[end - 1] === '/') {
@@ -377,6 +371,12 @@ function stripTrailingSlashes(value: string): string {
   return end === value.length ? value : value.slice(0, end);
 }
 
+/**
+ * Safely joins a provider base URL and endpoint path while:
+ *   - stripping trailing slashes on the base URL
+ *   - preserving query strings and fragments (e.g. `?api-version=...`)
+ *   - avoiding duplicate endpoint segments (e.g. `/v1/chat/completions` + `/chat/completions`)
+ */
 export function buildProviderEndpointUrl(
   baseUrl: string,
   endpointPath: string,
