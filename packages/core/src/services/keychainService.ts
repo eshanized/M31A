@@ -14,6 +14,8 @@ import { isRecord } from '../utils/markdownUtils.js';
 import { FileKeychain } from './fileKeychain.js';
 
 export const FORCE_FILE_STORAGE_ENV_VAR = 'M31A_FORCE_FILE_STORAGE';
+const FORCE_ENCRYPTED_FILE_STORAGE_ENV_VAR =
+  'M31A_FORCE_ENCRYPTED_FILE_STORAGE';
 
 /**
  * Service for interacting with OS-level secure storage (e.g. @github/keytar).
@@ -103,7 +105,9 @@ export class KeychainService {
 
   // High-level orchestration of the loading and testing cycle.
   private async initializeKeychain(): Promise<Keychain | null> {
-    const forceFileStorage = process.env[FORCE_FILE_STORAGE_ENV_VAR] === 'true';
+    const forceFileStorage =
+      process.env[FORCE_FILE_STORAGE_ENV_VAR] === 'true' ||
+      process.env[FORCE_ENCRYPTED_FILE_STORAGE_ENV_VAR] === 'true';
 
     // Try to get the native OS keychain unless file storage is requested.
     let nativeKeychain: Keychain | null = null;

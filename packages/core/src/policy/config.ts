@@ -684,14 +684,16 @@ export function createPolicyUpdater(
         ? message.commandPrefix.length > 0
         : Boolean(message.commandPrefix);
 
+      const effectiveTier =
+        message.persistScope === 'user' ||
+        (message.persist && message.persistScope !== 'workspace')
+          ? USER_POLICY_TIER
+          : WORKSPACE_POLICY_TIER;
+      const priority = effectiveTier + getAlwaysAllowPriorityFraction() / 1000;
+
       if (hasCommandPrefix) {
         // Convert commandPrefix(es) to argsPatterns for in-memory rules
         const patterns = buildArgsPatterns(undefined, message.commandPrefix);
-        const tier =
-          message.persistScope === 'user'
-            ? USER_POLICY_TIER
-            : WORKSPACE_POLICY_TIER;
-        const priority = tier + getAlwaysAllowPriorityFraction() / 1000;
 
         if (TOOLS_REQUIRING_NARROWING.has(toolName) && !message.commandPrefix) {
           debugLogger.warn(
@@ -737,12 +739,6 @@ export function createPolicyUpdater(
         }
 
         const argsPattern = compiled?.regex;
-
-        const tier =
-          message.persistScope === 'user'
-            ? USER_POLICY_TIER
-            : WORKSPACE_POLICY_TIER;
-        const priority = tier + getAlwaysAllowPriorityFraction() / 1000;
 
         if (TOOLS_REQUIRING_NARROWING.has(toolName) && !message.argsPattern) {
           debugLogger.warn(

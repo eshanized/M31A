@@ -340,16 +340,23 @@ export default function App() {
                 <button
                   onClick={async () => {
                     try {
-                      await fetch('/api/trigger-debugger', {
+                      const res = await fetch('/api/trigger-debugger', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ sessionId: selectedSessionId }),
                       });
+                      if (!res.ok) {
+                        showToast(
+                          `Failed to trigger debugger (HTTP ${res.status}).`,
+                        );
+                        return;
+                      }
                       showToast(
                         'Node debugger attached. Open chrome://inspect in Chrome to start debugging.',
                       );
                     } catch (e) {
                       console.error('Failed to trigger debugger:', e);
+                      showToast('Failed to trigger debugger.');
                     }
                   }}
                   style={{

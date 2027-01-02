@@ -13,8 +13,8 @@
 
 import { execSync } from 'node:child_process';
 import {
-  chmodSync,
   existsSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -86,29 +86,31 @@ if (!argv.s) {
 
 console.log('packing @m31a/cli ...');
 const cliPackageDir = join('packages', 'cli');
-rmSync(join(cliPackageDir, 'dist', 'm31a-cli-*.tgz'), { force: true });
+const cliDistDir = join(cliPackageDir, 'dist');
+if (existsSync(cliDistDir)) {
+  for (const entry of readdirSync(cliDistDir)) {
+    if (entry.startsWith('m31a-cli-') && entry.endsWith('.tgz')) {
+      rmSync(join(cliDistDir, entry), { force: true });
+    }
+  }
+}
 execSync(`npm pack -w @m31a/cli --pack-destination ./packages/cli/dist`, {
   stdio: 'ignore',
 });
 
 console.log('packing @m31a/core ...');
 const corePackageDir = join('packages', 'core');
-rmSync(join(corePackageDir, 'dist', 'm31a-core-*.tgz'), {
-  force: true,
-});
+const coreDistDir = join(corePackageDir, 'dist');
+if (existsSync(coreDistDir)) {
+  for (const entry of readdirSync(coreDistDir)) {
+    if (entry.startsWith('m31a-core-') && entry.endsWith('.tgz')) {
+      rmSync(join(coreDistDir, entry), { force: true });
+    }
+  }
+}
 execSync(`npm pack -w @m31a/core --pack-destination ./packages/core/dist`, {
   stdio: 'ignore',
 });
-
-const packageVersion = JSON.parse(
-  readFileSync(join(process.cwd(), 'package.json'), 'utf-8'),
-).version;
-
-chmodSync(join(cliPackageDir, 'dist', `m31a-cli-${packageVersion}.tgz`), 0o755);
-chmodSync(
-  join(corePackageDir, 'dist', `m31a-core-${packageVersion}.tgz`),
-  0o755,
-);
 
 const buildStdout = process.env.VERBOSE ? 'inherit' : 'ignore';
 
@@ -139,9 +141,15 @@ function buildImage(imageName, dockerfile) {
     readFileSync(join(process.cwd(), 'package.json'), 'utf-8'),
   ).version;
 
-  const imageTag =
-    process.env.M31A_SANDBOX_IMAGE_TAG || imageName.split(':')[1];
-  const finalImageName = `${imageName.split(':')[0]}:${imageTag}`;
+  const lastColon = imageName.lastIndexOf(':');
+  const lastSlash = imageName.lastIndexOf('/');
+  const hasTag = lastColon > lastSlash;
+  const imageRepo = hasTag ? imageName.slice(0, lastColon) : imageName;
+  const defaultTag = hasTag
+    ? imageName.slice(lastColon + 1)
+    : npmPackageVersion;
+  const imageTag = process.env.M31A_SANDBOX_IMAGE_TAG || defaultTag;
+  const finalImageName = `${imageRepo}:${imageTag}`;
 
   try {
     execSync(

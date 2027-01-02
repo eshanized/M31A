@@ -76,7 +76,7 @@ export async function validateAuthMethod(
     const key = process.env['NVIDIA_API_KEY'] || (await loadApiKey());
     if (!key) {
       return (
-        'When using NVIDIA NIM, you must specify the NVIDIA_API_KEY environment variable.\\n' +
+        'When using NVIDIA NIM, you must specify the NVIDIA_API_KEY environment variable.\n' +
         'Update your environment and try again (no reload needed if using .env)!'
       );
     }

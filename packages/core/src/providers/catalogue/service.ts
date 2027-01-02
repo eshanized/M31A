@@ -176,7 +176,13 @@ export class ModelCatalogueService {
 
     if (metadata?.accountIdEnvVar) {
       const accountId = this.env[metadata.accountIdEnvVar]?.trim() ?? '';
-      if (!isValidCloudflareAccountId(accountId)) {
+      const urlAccountMatch = providerConfig?.baseUrl?.match(
+        /\/client\/v4\/accounts\/([^/]+)\/ai\/v1\/?$/i,
+      );
+      const hasValidUrlAccountId =
+        Boolean(urlAccountMatch?.[1]) &&
+        isValidCloudflareAccountId(urlAccountMatch![1]);
+      if (!isValidCloudflareAccountId(accountId) && !hasValidUrlAccountId) {
         const message = accountId
           ? 'Cloudflare Account ID must be a 32-character hexadecimal ID.'
           : `Cloudflare Account ID is not configured (set ${metadata.accountIdEnvVar}).`;

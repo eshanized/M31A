@@ -59,6 +59,15 @@ function isConsoleLogPayload(value: unknown): value is ConsoleLogPayload {
  *
  * Receives logs via WebSocket from CLI sessions.
  */
+function resolveDevToolsPort(): number {
+  const raw = process.env['M31A_DEVTOOLS_PORT'];
+  if (!raw) return 25417;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isInteger(parsed) && parsed > 0 && parsed <= 65535
+    ? parsed
+    : 25417;
+}
+
 export class DevTools extends EventEmitter {
   private static instance: DevTools | undefined;
   private logs: NetworkLog[] = [];
@@ -67,10 +76,18 @@ export class DevTools extends EventEmitter {
   private wss: WebSocketServer | null = null;
   private sessions = new Map<string, SessionInfo>();
   private heartbeatTimer: NodeJS.Timeout | null = null;
-  private port = 25417;
-  private static readonly DEFAULT_PORT = 25417;
+  private basePort = resolveDevToolsPort();
+  private port = this.basePort;
   private static readonly MAX_PORT_RETRIES = 10;
   private static readonly MAX_BODY_BYTES = 64 * 1024;
+
+  private getAllowedOrigins(): Set<string> {
+    return new Set([
+      `http://127.0.0.1:${this.port}`,
+      `http://localhost:${this.port}`,
+      `http://[::1]:${this.port}`,
+    ]);
+  }
 
   private constructor() {
     super();
@@ -202,14 +219,14 @@ export class DevTools extends EventEmitter {
         // outright so cross-origin websites cannot exfiltrate logs or trigger
         // the debugger via simple CORS POSTs.
         const origin = req.headers.origin;
-        const allowedOrigin = `http://127.0.0.1:${this.port}`;
+        const allowedOrigins = this.getAllowedOrigins();
         if (origin) {
-          if (origin !== allowedOrigin) {
+          if (!allowedOrigins.has(origin)) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: 'Forbidden origin' }));
             return;
           }
-          res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+          res.setHeader('Access-Control-Allow-Origin', origin);
         }
 
         // API routes
@@ -332,10 +349,10 @@ export class DevTools extends EventEmitter {
           'code' in e &&
           e.code === 'EADDRINUSE'
         ) {
-          if (this.port - DevTools.DEFAULT_PORT >= DevTools.MAX_PORT_RETRIES) {
+          if (this.port - this.basePort >= DevTools.MAX_PORT_RETRIES) {
             reject(
               new Error(
-                `DevTools: all ports ${DevTools.DEFAULT_PORT}–${this.port} in use`,
+                `DevTools: all ports ${this.basePort}–${this.port} in use`,
               ),
             );
             return;
@@ -371,7 +388,7 @@ export class DevTools extends EventEmitter {
           done(false, 403, 'Forbidden Host');
           return;
         }
-        if (origin && origin !== `http://127.0.0.1:${this.port}`) {
+        if (origin && !this.getAllowedOrigins().has(origin)) {
           done(false, 403, 'Forbidden Origin');
           return;
         }
@@ -447,6 +464,7 @@ export class DevTools extends EventEmitter {
         if (now - session.lastPing > 30000) {
           session.ws.close();
           this.sessions.delete(sessionId);
+          this.emit('session-update');
         } else {
           // Send ping
           session.ws.send(JSON.stringify({ type: 'ping', timestamp: now }));

@@ -459,14 +459,29 @@ function sanitizeJsonSchema(
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(schema)) {
-    if (key === 'propertyOrdering') continue;
+    if (key === 'propertyOrdering' || key === 'nullable') continue;
     if (key === 'type' && typeof value === 'string') {
       const normalized = normalizeSchemaType(value);
-      out['type'] = normalized ?? value;
+      if (normalized && normalized !== 'type_unspecified') {
+        out['type'] = normalized;
+      } else if (!normalized && value.toLowerCase() !== 'type_unspecified') {
+        out['type'] = value;
+      }
     } else if (key === 'type' && Array.isArray(value)) {
-      out['type'] = (value as unknown[]).map((item) =>
-        typeof item === 'string' ? (normalizeSchemaType(item) ?? item) : item,
-      );
+      const normalized = (value as unknown[])
+        .map((item) =>
+          typeof item === 'string' ? (normalizeSchemaType(item) ?? item) : item,
+        )
+        .filter(
+          (item) =>
+            !(
+              typeof item === 'string' &&
+              item.toLowerCase() === 'type_unspecified'
+            ),
+        );
+      if (normalized.length > 0) {
+        out['type'] = normalized;
+      }
     } else if (
       (key === 'properties' || key === '$defs' || key === 'definitions') &&
       isPlainRecord(value)
@@ -501,6 +516,15 @@ function sanitizeJsonSchema(
       out[key] = value;
     }
   }
+  const outType = out['type'];
+  if (schema['nullable'] === true && typeof outType === 'string') {
+    if (outType !== 'null') {
+      out['type'] = [outType, 'null'];
+    }
+  }
+  if (!out['type'] && out['properties'] && !out['anyOf']) {
+    out['type'] = 'object';
+  }
   return out;
 }
 
@@ -513,6 +537,9 @@ function m31aToolsToOpenAI(
     for (const tool of tools) {
       if (!('functionDeclarations' in tool)) continue;
       for (const fn of tool.functionDeclarations ?? []) {
+        if (!fn.name) continue;
+        const hasParameters =
+          isPlainRecord(fn.parameters) && Object.keys(fn.parameters).length > 0;
         const rawJsonSchema =
           'parametersJsonSchema' in fn && isPlainRecord(fn.parametersJsonSchema)
             ? sanitizeJsonSchema(fn.parametersJsonSchema)
@@ -520,9 +547,11 @@ function m31aToolsToOpenAI(
         out.push({
           type: 'function',
           function: {
-            name: fn.name ?? '',
+            name: fn.name,
             description: fn.description,
-            parameters: m31aSchemaToJsonSchema(fn.parameters) ??
+            parameters: (hasParameters
+              ? m31aSchemaToJsonSchema(fn.parameters)
+              : undefined) ??
               rawJsonSchema ?? {
                 type: 'object',
                 properties: {},
@@ -1019,6 +1048,14 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
                 : rawId,
             content: JSON.stringify(fr.response ?? {}),
           });
+          if (Array.isArray(fr.parts) && fr.parts.length > 0) {
+            for (const subPart of fr.parts) {
+              const converted = partToOpenAIContent(subPart as Part);
+              if (converted) {
+                textParts.push(converted);
+              }
+            }
+          }
           continue;
         }
         const c = partToOpenAIContent(part);
@@ -1211,7 +1248,7 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
     };
 
     const jsonSchema = isPlainRecord(cfg.responseJsonSchema)
-      ? cfg.responseJsonSchema
+      ? sanitizeJsonSchema(cfg.responseJsonSchema)
       : isPlainRecord(cfg.responseSchema)
         ? m31aSchemaToJsonSchema(cfg.responseSchema)
         : undefined;

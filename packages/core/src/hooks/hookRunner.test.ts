@@ -1013,5 +1013,74 @@ describe('HookRunner', () => {
       expect(result.success).toBe(true);
       expect(result.output).toEqual(mockOutput);
     });
+
+    it('should enforce deny decision on exit code 2 when stdout is JSON without decision', async () => {
+      mockSpawn.mockStdoutOn.mockImplementation(
+        (event: string, callback: (data: Buffer) => void) => {
+          if (event === 'data') {
+            setImmediate(() =>
+              callback(Buffer.from(JSON.stringify({ systemMessage: 'info' }))),
+            );
+          }
+        },
+      );
+      mockSpawn.mockStderrOn.mockImplementation(
+        (event: string, callback: (data: Buffer) => void) => {
+          if (event === 'data') {
+            setImmediate(() => callback(Buffer.from('blocked by policy')));
+          }
+        },
+      );
+      mockSpawn.mockProcessOn.mockImplementation(
+        (event: string, callback: (code: number) => void) => {
+          if (event === 'close') {
+            setImmediate(() => callback(2));
+          }
+        },
+      );
+
+      const result = await hookRunner.executeHook(
+        commandConfig,
+        HookEventName.BeforeTool,
+        mockInput,
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.exitCode).toBe(2);
+      expect(result.output).toEqual({
+        decision: 'deny',
+        reason: 'blocked by policy',
+        systemMessage: 'info',
+      });
+    });
+
+    it('should fall back to plain-text output for primitive JSON', async () => {
+      mockSpawn.mockStdoutOn.mockImplementation(
+        (event: string, callback: (data: Buffer) => void) => {
+          if (event === 'data') {
+            setImmediate(() => callback(Buffer.from('123')));
+          }
+        },
+      );
+      mockSpawn.mockProcessOn.mockImplementation(
+        (event: string, callback: (code: number) => void) => {
+          if (event === 'close') {
+            setImmediate(() => callback(2));
+          }
+        },
+      );
+
+      const result = await hookRunner.executeHook(
+        commandConfig,
+        HookEventName.BeforeTool,
+        mockInput,
+      );
+
+      expect(result.output).toEqual({
+        decision: 'deny',
+        reason: '123',
+      });
+      expect(result.outputFormat).toBe('text');
+    });
   });
 });

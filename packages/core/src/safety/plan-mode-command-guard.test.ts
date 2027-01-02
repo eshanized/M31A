@@ -56,4 +56,17 @@ describe('PlanModeCommandGuard', () => {
     const result = await guard.check(input(command));
     expect(result.decision).toBe(SafetyCheckDecision.DENY);
   });
+
+  it('denies execute codemode tool calls with code args in Plan mode', async () => {
+    const result = await guard.check({
+      protocolVersion: '1.0.0',
+      toolCall: {
+        name: 'execute',
+        args: { code: 'return 1;' },
+      },
+      context: { environment: { cwd: '/repo', workspaces: ['/repo'] } },
+    });
+    expect(result.decision).toBe(SafetyCheckDecision.DENY);
+    expect(result.reason).toContain('execute');
+  });
 });

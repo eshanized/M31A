@@ -18,7 +18,7 @@ export async function handleFallback(
 ): Promise<string | boolean | null> {
   const failureKind = classifyFailureKind(error);
 
-  const chain = resolvePolicyChain(config);
+  const chain = resolvePolicyChain(config, failedModel);
   const { failedPolicy, candidates } = buildFallbackPolicyContext(
     chain,
     failedModel,

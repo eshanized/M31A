@@ -55,9 +55,10 @@ export class RagLogger {
       ...entry,
     };
 
+    let fd: number | undefined;
     try {
       // Use openSync to atomically create the file with strict permissions
-      const fd = fs.openSync(this.logPath, 'a', 0o600);
+      fd = fs.openSync(this.logPath, 'a', 0o600);
 
       if (!this.hasInitializedFile) {
         // Ensure permissions are strict even if the file was pre-created
@@ -66,9 +67,16 @@ export class RagLogger {
       }
 
       fs.writeSync(fd, JSON.stringify(fullEntry) + '\n', null, 'utf8');
-      fs.closeSync(fd);
     } catch (e) {
       debugLogger.error(`Failed to write to ${this.logPath}`, e);
+    } finally {
+      if (fd !== undefined) {
+        try {
+          fs.closeSync(fd);
+        } catch {
+          // Ignore close error during cleanup
+        }
+      }
     }
   }
 }

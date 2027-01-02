@@ -182,7 +182,11 @@ export class AllowedPathChecker implements InProcessChecker {
       }
 
       if (typeof value === 'string') {
-        if (
+        if (key === 'patch_text') {
+          for (const patchPath of this.extractPatchPaths(value)) {
+            paths.push({ path: patchPath, argName: fullKey });
+          }
+        } else if (
           includedArgs.includes(fullKey) ||
           key.includes('path') ||
           key.includes('directory') ||
@@ -204,6 +208,32 @@ export class AllowedPathChecker implements InProcessChecker {
       }
     }
 
+    return paths;
+  }
+
+  private extractPatchPaths(patchText: string): string[] {
+    const heredocMatch = patchText
+      .trim()
+      .match(/^(?:cat\s+)?<<(['"]?)(\w+)\1\s*\n([\s\S]*?)\n\2\s*$/);
+    const body = heredocMatch ? heredocMatch[3] : patchText;
+    const paths: string[] = [];
+    for (const rawLine of body.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      for (const prefix of [
+        '*** Add File:',
+        '*** Delete File:',
+        '*** Update File:',
+        '*** Move to:',
+      ]) {
+        if (line.startsWith(prefix)) {
+          const target = line.slice(prefix.length).trim();
+          if (target) {
+            paths.push(target);
+          }
+          break;
+        }
+      }
+    }
     return paths;
   }
 }

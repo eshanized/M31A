@@ -336,10 +336,9 @@ npm run lint
     ```bash
     npm run debug
     ```
-    This command runs `node --inspect-brk dist/m31a.js` within the
-    `packages/cli` directory, pausing execution until a debugger attaches. You
-    can then open `chrome://inspect` in your Chrome browser to connect to the
-    debugger.
+    This command runs `cross-env DEBUG=1 node --inspect-brk scripts/start.js`,
+    pausing execution until a debugger attaches. You can then open
+    `chrome://inspect` in your Chrome browser to connect to the debugger.
 2.  In VS Code, use the "Attach" launch configuration (found in
     `.vscode/launch.json`).
 
@@ -436,15 +435,15 @@ proxy is started and stopped automatically alongside the sandbox.
 
 ### Manual publish
 
-We publish an artifact for each commit to our internal registry. But if you need
-to manually cut a local build, then run the following commands:
+Releases are automated via `.github/workflows/release.yml`. To prepare a local
+release build and self-contained npm tarball:
 
 ```
 npm run clean
-npm install
-npm run auth
-npm run prerelease:dev
-npm publish --workspaces
+npm ci
+npm run build
+npm run bundle
+node scripts/prepare-npm-release.js
 ```
 
 ## Documentation contribution process

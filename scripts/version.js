@@ -21,7 +21,9 @@ function writeJson(filePath, data) {
 const versionType = process.argv[2];
 if (!versionType) {
   console.error('Error: No version type specified.');
-  console.error('Usage: npm run version <patch|minor|major|prerelease>');
+  console.error(
+    'Usage: npm run release:version <patch|minor|major|prerelease>',
+  );
   process.exit(1);
 }
 
@@ -97,7 +99,7 @@ if (cliPackageJson.config?.sandboxImageUri) {
 
 // 6. Run `npm install` to update package-lock.json.
 run(
-  'npm install --workspace packages/cli --workspace packages/core --package-lock-only',
+  'npm install --workspace packages/cli --workspace packages/core --workspace packages/devtools --workspace packages/genai --workspace packages/test-utils --package-lock-only',
 );
 
 console.log(`Successfully bumped versions to v${newVersion}.`);
