@@ -51,21 +51,22 @@ describe('Live Provider Integration Tests (opt-in)', () => {
       });
       expect(discovery.models.length).toBeGreaterThan(0);
 
-      const firstModel = discovery.models[0];
-      expect(firstModel).toBeDefined();
+      const targetModel =
+        process.env['NVIDIA_NIM_MODEL']?.trim() || 'qwen/qwen4-35b-a3b';
+      expect(discovery.models.some((m) => m.id === targetModel)).toBe(true);
 
       const generator = createOpenAICompatibleContentGenerator({
         id: NVIDIA_NIM_PROVIDER_ID,
         baseUrl:
           process.env['NVIDIA_NIM_BASE_URL'] || NVIDIA_NIM_DEFAULT_BASE_URL,
         apiKey: NIM_KEY!,
-        model: firstModel.id,
+        model: targetModel,
       });
       const stream = await generator.generateContentStream(
         {
-          model: firstModel.id,
+          model: targetModel,
           contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
-          config: { maxOutputTokens: 32 },
+          config: { maxOutputTokens: 128 },
         },
         'live-nim',
         LlmRole.MAIN,

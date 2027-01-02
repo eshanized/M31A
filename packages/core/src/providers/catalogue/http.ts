@@ -46,7 +46,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-async function readResponseTextBounded(
+export async function readResponseTextBounded(
   res: Response,
   maxBytes: number,
   providerId: string,
