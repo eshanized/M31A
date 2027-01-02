@@ -172,6 +172,10 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
   const reducedMotion = useReducedMotion();
   const iconMode = useIconMode();
   const checkGlyph = getIconGlyph('success', iconMode);
+  const hasTodos = React.useMemo(
+    () => Boolean(findLatestTodoList(uiState.history)?.todos?.length),
+    [uiState.history],
+  );
 
   if (isScreenReaderEnabled) {
     return null;
@@ -256,31 +260,37 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
     DEFAULT_COMPRESSION_THRESHOLD;
 
   const metrics: MetricCell[] = [];
-  if (
-    selectedItemIds.has('code-changes') &&
-    (linesAdded > 0 || linesRemoved > 0)
-  ) {
-    metrics.push({
-      id: 'code-changes',
-      label: 'diff',
-      value: (
-        <Text>
-          <Text color={theme.status.success}>+{linesAdded}</Text>
-          <Text color={theme.ui.comment}> / </Text>
-          <Text color={theme.status.error}>-{linesRemoved}</Text>
-        </Text>
-      ),
-    });
-  }
-  if (selectedItemIds.has('token-count') && formattedTotalTokens) {
-    metrics.push({
-      id: 'token-count',
-      label: 'tokens',
-      value: <Text color={itemColor}>{formattedTotalTokens}</Text>,
-      subvalue: formattedThoughtTokens
-        ? `${formattedThoughtTokens} think`
-        : undefined,
-    });
+  for (const id of orderedItemIds) {
+    if (
+      id === 'code-changes' &&
+      (linesAdded > 0 || linesRemoved > 0) &&
+      !metrics.some((m) => m.id === 'code-changes')
+    ) {
+      metrics.push({
+        id: 'code-changes',
+        label: 'diff',
+        value: (
+          <Text>
+            <Text color={theme.status.success}>+{linesAdded}</Text>
+            <Text color={theme.ui.comment}> / </Text>
+            <Text color={theme.status.error}>-{linesRemoved}</Text>
+          </Text>
+        ),
+      });
+    } else if (
+      id === 'token-count' &&
+      formattedTotalTokens &&
+      !metrics.some((m) => m.id === 'token-count')
+    ) {
+      metrics.push({
+        id: 'token-count',
+        label: 'tokens',
+        value: <Text color={itemColor}>{formattedTotalTokens}</Text>,
+        subvalue: formattedThoughtTokens
+          ? `${formattedThoughtTokens} think`
+          : undefined,
+      });
+    }
   }
   if (showFooter) {
     metrics.push({
@@ -305,36 +315,85 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
       (uiState.m31aMdFileCount > 0 ||
         skillCount > 0 ||
         (uiState.backgroundTaskCount ?? 0) > 0));
-  const hasTodos = Boolean(findLatestTodoList(uiState.history)?.todos?.length);
 
   const cards: React.ReactNode[] = [];
   for (const kind of getCardOrder(orderedItemIds)) {
     if (kind === 'workspace' && (hasWorkspacePath || hasBranch || hasSandbox)) {
-      cards.push(
-        <Box key="card-workspace" flexDirection="column" width="100%">
-          {hasWorkspacePath && (
+      const workspaceRows: React.ReactNode[] = [];
+      let renderedCombined = false;
+      const seenWorkspace = new Set<string>();
+      for (const id of orderedItemIds) {
+        if (!WORKSPACE_IDS.has(id) || seenWorkspace.has(id)) continue;
+        seenWorkspace.add(id);
+        if (id === 'workspace' && hasWorkspacePath) {
+          workspaceRows.push(
             <CwdIndicator
+              key="ws-path"
               targetDir={targetDir}
               maxWidth={innerWidth}
               debugMode={debugMode}
               debugMessage={debugMessage}
               color={itemColor}
-            />
-          )}
-          {combineBranchAndSandbox && branchName && (
-            <Box flexDirection="row" width="100%" overflow="hidden">
+            />,
+          );
+        } else if (
+          combineBranchAndSandbox &&
+          branchName &&
+          (id === 'git-branch' || id === 'sandbox')
+        ) {
+          if (renderedCombined) continue;
+          renderedCombined = true;
+          const branchEl = (
+            <Box key="ws-branch-part" flexDirection="row">
               <Box flexShrink={0} marginRight={1}>
                 <Icon name="branch" color={theme.text.secondary} />
               </Box>
               <Text color={itemColor} wrap="truncate-end">
                 {branchName}
               </Text>
-              <Text color={theme.ui.comment}>{' · '}</Text>
-              <SandboxIndicator isTrustedFolder={isTrustedFolder} />
             </Box>
-          )}
-          {!combineBranchAndSandbox && hasBranch && branchName && (
-            <Box flexDirection="row" width="100%" overflow="hidden">
+          );
+          const sandboxEl = (
+            <SandboxIndicator
+              key="ws-sandbox-part"
+              isTrustedFolder={isTrustedFolder}
+            />
+          );
+          workspaceRows.push(
+            <Box
+              key="ws-branch-sandbox"
+              flexDirection="row"
+              width="100%"
+              overflow="hidden"
+            >
+              {id === 'sandbox' ? (
+                <>
+                  {sandboxEl}
+                  <Text color={theme.ui.comment}>{' · '}</Text>
+                  {branchEl}
+                </>
+              ) : (
+                <>
+                  {branchEl}
+                  <Text color={theme.ui.comment}>{' · '}</Text>
+                  {sandboxEl}
+                </>
+              )}
+            </Box>,
+          );
+        } else if (
+          !combineBranchAndSandbox &&
+          id === 'git-branch' &&
+          hasBranch &&
+          branchName
+        ) {
+          workspaceRows.push(
+            <Box
+              key="ws-branch"
+              flexDirection="row"
+              width="100%"
+              overflow="hidden"
+            >
               <Box flexShrink={0} marginRight={1}>
                 <Icon name="branch" color={theme.text.secondary} />
               </Box>
@@ -343,23 +402,37 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
                   {branchName}
                 </Text>
               </Box>
-            </Box>
-          )}
-          {!combineBranchAndSandbox && hasSandbox && (
-            <SandboxIndicator isTrustedFolder={isTrustedFolder} />
-          )}
+            </Box>,
+          );
+        } else if (!combineBranchAndSandbox && id === 'sandbox' && hasSandbox) {
+          workspaceRows.push(
+            <SandboxIndicator
+              key="ws-sandbox"
+              isTrustedFolder={isTrustedFolder}
+            />,
+          );
+        }
+      }
+      cards.push(
+        <Box key="card-workspace" flexDirection="column" width="100%">
+          {workspaceRows}
         </Box>,
       );
     } else if (kind === 'model' && (hasModel || hasContext)) {
-      cards.push(
-        <Box key="card-model" flexDirection="column" width="100%">
-          {hasModel && (
-            <Text color={itemColor} wrap="truncate-end">
+      const modelRows: React.ReactNode[] = [];
+      const seenModel = new Set<string>();
+      for (const id of orderedItemIds) {
+        if (!MODEL_IDS.has(id) || seenModel.has(id)) continue;
+        seenModel.add(id);
+        if (id === 'model-name' && hasModel) {
+          modelRows.push(
+            <Text key="model-name" color={itemColor} wrap="truncate-end">
               {getDisplayString(uiState.currentModel)}
-            </Text>
-          )}
-          {hasContext && (
-            <>
+            </Text>,
+          );
+        } else if (id === 'context-used' && hasContext) {
+          modelRows.push(
+            <React.Fragment key="model-context">
               <Box
                 flexDirection="row"
                 justifyContent={showLabels ? 'flex-start' : 'space-between'}
@@ -389,8 +462,13 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
                   threshold={compressionThreshold}
                 />
               )}
-            </>
-          )}
+            </React.Fragment>,
+          );
+        }
+      }
+      cards.push(
+        <Box key="card-model" flexDirection="column" width="100%">
+          {modelRows}
         </Box>,
       );
     } else if (kind === 'metrics' && metrics.length > 0) {

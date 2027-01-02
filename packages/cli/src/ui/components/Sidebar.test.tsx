@@ -85,6 +85,7 @@ describe('<Sidebar />', () => {
     expect(frame).toContain('NIM');
     expect(frame).toContain('master');
     expect(frame).toContain('turns');
+    expect(frame).toMatch(/turns[\s\S]*\b1\b/);
     expect(frame).toContain('Alt+S hide');
     expect(frame).toContain('nvidia/nemotron-3-ultra');
     expect(frame).not.toContain('/model');
@@ -349,6 +350,7 @@ describe('<Sidebar />', () => {
     });
     expect(omittedRender.lastFrame()).not.toContain('1.5k');
     expect(omittedRender.lastFrame()).not.toContain('think');
+    expect(omittedRender.lastFrame()).not.toContain('320 tok');
     expect(omittedRender.lastFrame()).not.toContain('320 think');
     omittedRender.unmount();
   });
