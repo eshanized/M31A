@@ -486,7 +486,6 @@ describe('AppContainer State Management', () => {
     mockSettings = createMockSettings({
       hideBanner: false,
       hideSidebar: false,
-      showMemoryUsage: false,
       theme: 'default',
       ui: {
         showStatusInTitle: false,
@@ -951,7 +950,6 @@ describe('AppContainer State Management', () => {
       const settingsAllHidden = createMockSettings({
         hideBanner: true,
         hideSidebar: true,
-        showMemoryUsage: false,
       });
 
       const { unmount } = await act(async () =>
@@ -961,9 +959,9 @@ describe('AppContainer State Management', () => {
       unmount();
     });
 
-    it('handles settings with memory usage enabled', async () => {
+    it('handles settings with line numbers enabled', async () => {
       const settingsWithMemory = createMockSettings({
-        showMemoryUsage: true,
+        showLineNumbers: true,
       });
 
       const { unmount } = await act(async () =>

@@ -52,10 +52,6 @@ const createMockUIState = (overrides: UIStateOverrides = {}): UIState =>
   }) as UIState;
 
 const createMockConfig = (overrides = {}) => ({
-  getMcpClientManager: vi.fn().mockImplementation(() => ({
-    getBlockedMcpServers: vi.fn(() => []),
-    getMcpServers: vi.fn(() => ({})),
-  })),
   getSkillManager: vi.fn().mockImplementation(() => ({
     getSkills: vi.fn(() => ['skill1', 'skill2']),
     getDisplayableSkills: vi.fn(() => ['skill1', 'skill2']),
@@ -178,19 +174,6 @@ describe('StatusDisplay', () => {
       config,
     );
     expect(lastFrame()).toContain('Skills: 0');
-    unmount();
-  });
-
-  it('tolerates a missing MCP client manager (#192)', async () => {
-    const config = createMockConfig();
-    vi.mocked(config.getMcpClientManager).mockReturnValue(undefined as never);
-    const { lastFrame, unmount } = await renderStatusDisplay(
-      { hideContextSummary: false },
-      undefined,
-      undefined,
-      config,
-    );
-    expect(lastFrame()).toContain('Skills: 2');
     unmount();
   });
 

@@ -422,28 +422,15 @@ describe('<Sidebar />', () => {
     unmount();
   });
 
-  it('displays key configuration status for all available built-in and custom providers', async () => {
+  it('shows only the active provider badge and never leaks key values', async () => {
     vi.stubEnv('NVIDIA_API_KEY', 'nvapi-secret-key');
     vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-secret-key');
-    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-secret-token');
-    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '0123456789abcdef0123456789abcdef');
     vi.stubEnv('FREEAI_API_KEY', '');
-
-    const configWithCustom = createMockConfig({
-      getProviders: () => ({
-        'local-vllm': {
-          id: 'local-vllm',
-          displayName: 'Local vLLM',
-          baseUrl: 'http://localhost:8000/v1',
-          apiKey: 'local-secret',
-        },
-      }),
-    });
 
     const { lastFrame, unmount } = await renderWithProviders(
       <Sidebar width={34} />,
       {
-        config: configWithCustom,
+        config: mockConfig,
         settings: createMockSettings({}),
         uiState: {
           currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
@@ -454,21 +441,13 @@ describe('<Sidebar />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('api keys (4/9)');
-    expect(frame).toContain('NVIDIA NIM');
-    expect(frame).toContain('Groq');
-    expect(frame).toContain('OpenRouter');
-    expect(frame).toContain('TokenRouter');
-    expect(frame).toContain('OrcaRouter');
-    expect(frame).toContain('RapidRouter');
-    expect(frame).toContain('FreeAI');
-    expect(frame).toContain('Cloudflare Workers AI');
-    expect(frame).toContain('Local vLLM');
-    expect(frame).toContain(`key ${Icons.success}`);
-    expect(frame).toContain('no key');
+    expect(frame).toContain(`NIM · key ${Icons.success}`);
+    expect(frame).not.toContain('api keys (');
+    expect(frame).not.toContain('Groq');
+    expect(frame).not.toContain('TokenRouter');
+    expect(frame).not.toContain('Cloudflare Workers AI');
     expect(frame).not.toContain('nvapi-secret-key');
     expect(frame).not.toContain('sk-or-secret-key');
-    expect(frame).not.toContain('local-secret');
     unmount();
   });
 
@@ -509,7 +488,7 @@ describe('<Sidebar />', () => {
     ).toBe(true);
   });
 
-  it('shows compact summary of configured keys in compact mode and hides api keys when showUserIdentity is false', async () => {
+  it('does not render an API key list in compact mode', async () => {
     vi.stubEnv('NVIDIA_API_KEY', 'nvapi-secret-key');
     vi.stubEnv('GROQ_API_KEY', 'gsk-secret-key');
 
@@ -525,113 +504,13 @@ describe('<Sidebar />', () => {
       },
     );
     const compactFrame = compactRender.lastFrame();
-    expect(compactFrame).toContain('keys:');
-    expect(compactFrame).toContain(
-      `NIM ${Icons.success} · Groq ${Icons.success}`,
-    );
+    expect(compactFrame).toContain(`NIM · key ${Icons.success}`);
+    expect(compactFrame).not.toContain('keys:');
+    expect(compactFrame).not.toContain('api keys');
     compactRender.unmount();
-
-    const hiddenIdentityRender = await renderWithProviders(
-      <Sidebar width={32} />,
-      {
-        config: mockConfig,
-        settings: createMockSettings({ ui: { showUserIdentity: false } }),
-        uiState: {
-          currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
-          terminalHeight: 30,
-          history: [],
-        },
-      },
-    );
-    expect(hiddenIdentityRender.lastFrame()).not.toContain('api keys');
-    hiddenIdentityRender.unmount();
   });
 
-  it('renders the latest skill activity only when the section is enabled', async () => {
-    const historyEvents = [
-      {
-        version: 2 as const,
-        id: 'skill-event-1',
-        type: 'skill.activity' as const,
-        conversationId: 'session-1',
-        branchId: 'session-1',
-        timestamp: '2026-12-16T10:00:00.000Z',
-        skillActivity: {
-          skillName: 'react-patterns',
-          source: 'agent-activation' as const,
-          status: 'available' as const,
-          promptId: 'turn-1',
-          agentId: 'main',
-        },
-      },
-      {
-        version: 2 as const,
-        id: 'skill-event-2',
-        type: 'skill.activity' as const,
-        conversationId: 'session-1',
-        branchId: 'session-1',
-        timestamp: '2026-12-16T10:01:00.000Z',
-        skillActivity: {
-          skillName: 'react-patterns',
-          source: 'agent-activation' as const,
-          status: 'loaded' as const,
-          promptId: 'turn-1',
-          agentId: 'main',
-        },
-      },
-      {
-        version: 2 as const,
-        id: 'skill-event-3',
-        type: 'skill.activity' as const,
-        conversationId: 'session-1',
-        branchId: 'session-1',
-        timestamp: '2026-12-16T10:02:00.000Z',
-        skillActivity: {
-          skillName: 'docs-writer',
-          source: 'user-attachment' as const,
-          status: 'attached' as const,
-          promptId: 'turn-2',
-          agentId: 'main',
-        },
-      },
-    ];
-    const configWithSkillActivity = createMockConfig({
-      getM31aClient: () => ({
-        getChatRecordingService: () => ({
-          getConversation: () => ({ historyEvents }),
-        }),
-      }),
-    });
-
-    const visibleRender = await renderWithProviders(<Sidebar width={48} />, {
-      config: configWithSkillActivity,
-      settings: createMockSettings({
-        ui: { sidebar: { items: ['skill-activity'] } },
-      }),
-      uiState: { history: [] },
-    });
-    const visibleFrame = visibleRender.lastFrame();
-    expect(visibleFrame).toContain('skills');
-    expect(visibleFrame).toContain('react-patterns');
-    expect(visibleFrame).toContain('Loaded');
-    expect(visibleFrame).toContain('docs-writer');
-    expect(visibleFrame).toContain('Attached');
-    expect(visibleFrame).toContain('@skill');
-    visibleRender.unmount();
-
-    const hiddenRender = await renderWithProviders(<Sidebar width={48} />, {
-      config: configWithSkillActivity,
-      settings: createMockSettings({
-        ui: { sidebar: { items: ['workspace'] } },
-      }),
-      uiState: { history: [] },
-    });
-    expect(hiddenRender.lastFrame()).not.toContain('react-patterns');
-    expect(hiddenRender.lastFrame()).not.toContain('docs-writer');
-    hiddenRender.unmount();
-  });
-
-  it('hides provider badge, API keys, session status, and footer when display toggles are off', async () => {
+  it('hides provider badge, session status, and footer when display toggles are off', async () => {
     vi.stubEnv('NVIDIA_API_KEY', 'nvapi-secret-key');
     const { lastFrame, unmount } = await renderWithProviders(
       <Sidebar width={34} />,
@@ -641,7 +520,6 @@ describe('<Sidebar />', () => {
           ui: {
             sidebar: {
               showProviderBadge: false,
-              showApiKeys: false,
               showSessionStatus: false,
               showFooter: false,
             },

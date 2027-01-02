@@ -15,35 +15,17 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │     Sandbox type and trust indicator                                               ┃ branch                       ┃  │
 │    [] model-name                                                                  ┃ master                       ┃  │
 │     Current model identifier                                                       ┃ sandbox                      ┃  │
-│    [] openrouter-quota                                                            ┃ all tools                    ┃  │
-│     OpenRouter free-model daily allowance, key spending when reported, and         ┃ /model                       ┃  │
-│    M31A-observed requests per minute (this process only)                           ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    [] mcp-status                                                                  ┃ OpenRouter quota             ┃  │
-│     Live MCP server connections, effective configuration scope, capabilities, and  ┃ 38/50 free today · 12 left … ┃  │
-│    session usage                                                                   ┃ MCP servers                  ┃  │
-│    [ ] context-used                                                                ┃ github · Connected           ┃  │
-│     Context window usage (used / total, remaining, and percentage when space       ┃ diff                         ┃  │
-│    permits)                                                                        ┃ +12 -4                       ┃  │
-│    [ ] memory-usage                                                                ┃ api keys (1/8)               ┃  │
-│     Memory used by the application                                                 ┃ 1 M31A.md file · 1 MCP serv… ┃  │
-│    [ ] session-id                                                                  ┃ turns: 0          Alt+S hide ┃  │
-│     Unique identifier for the current session                                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│    [ ] hostname                                                                                                      │
-│     Current machine hostname                                                                                         │
-│    [ ] auth                                                                                                          │
-│     Current authentication info                                                                                      │
-│  > [] code-changes                                                                                                  │
-│     Lines added/removed in the session (not shown when zero)                                                         │
-│    [ ] token-count                                                                                                   │
-│     Total and thinking tokens used in the session (not shown when zero)                                              │
-│    [ ] Skill Activity                                                                                                │
-│     Latest skill attachments and activation status from this session.                                                │
-│    [] Show sidebar labels                                                                                           │
+│    [ ] context-used                                                                ┃ all tools                    ┃  │
+│     Context window usage (used / total, remaining, and percentage when space       ┃ /model                       ┃  │
+│    permits)                                                                        ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│  > [] code-changes                                                                ┃ diff                         ┃  │
+│     Lines added/removed in the session (not shown when zero)                       ┃ +12 -4                       ┃  │
+│    [ ] token-count                                                                 ┃ 1 M31A.md file               ┃  │
+│     Total and thinking tokens used in the session (not shown when zero)            ┃ turns: 0          Alt+S hide ┃  │
+│    [] Show sidebar labels                                                         ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │                                                                                                                      │
 │    [] Provider badge                                                                                                │
 │     Header setup/provider key badge (e.g. NIM · key)                                                                 │
-│    [] API key status                                                                                                │
-│     Per-provider API key list below the items (compact: configured-keys row)                                         │
 │    [] Session status and todos                                                                                      │
 │     Context summary line and todo tray below the items                                                               │
 │    [] Sidebar footer                                                                                                │
@@ -74,39 +56,18 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │     Sandbox type and trust indicator                           ┃ branch                       ┃  │
 │    [] model-name                                              ┃ master                       ┃  │
 │     Current model identifier                                   ┃ sandbox                      ┃  │
-│    [] openrouter-quota                                        ┃ all tools                    ┃  │
-│     OpenRouter free-model daily allowance, key spending when   ┃ /model                       ┃  │
-│    reported, and M31A-observed requests per minute (this       ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    process only)                                               ┃ OpenRouter quota             ┃  │
-│    [] mcp-status                                              ┃ 38/50 free today · 12 left … ┃  │
-│     Live MCP server connections, effective configuration       ┃ MCP servers                  ┃  │
-│    scope, capabilities, and session usage                      ┃ github · Connected           ┃  │
-│    [ ] context-used                                            ┃ api keys (1/8)               ┃  │
-│     Context window usage (used / total, remaining, and         ┃ 1 M31A.md file · 1 MCP serv… ┃  │
-│    percentage when space permits)                              ┃ turns: 0          Alt+S hide ┃  │
-│    [ ] memory-usage                                            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│     Memory used by the application                                                               │
-│    [ ] session-id                                                                                │
-│     Unique identifier for the current session                                                    │
-│    [ ] hostname                                                                                  │
-│     Current machine hostname                                                                     │
-│    [ ] auth                                                                                      │
-│     Current authentication info                                                                  │
-│    [ ] code-changes                                                                              │
-│     Lines added/removed in the session (not shown when zero)                                     │
-│    [ ] token-count                                                                               │
+│    [ ] context-used                                            ┃ all tools                    ┃  │
+│     Context window usage (used / total, remaining, and         ┃ /model                       ┃  │
+│    percentage when space permits)                              ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [ ] code-changes                                            ┃ 1 M31A.md file               ┃  │
+│     Lines added/removed in the session (not shown when zero)   ┃ turns: 0          Alt+S hide ┃  │
+│    [ ] token-count                                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │     Total and thinking tokens used in the session (not shown                                     │
 │    when zero)                                                                                    │
-│    [ ] Skill Activity                                                                            │
-│     Latest skill attachments and activation status from this                                     │
-│    session.                                                                                      │
 │    [] Show sidebar labels                                                                       │
 │                                                                                                  │
 │    [] Provider badge                                                                            │
 │     Header setup/provider key badge (e.g. NIM · key)                                             │
-│    [] API key status                                                                            │
-│     Per-provider API key list below the items (compact:                                          │
-│    configured-keys row)                                                                          │
 │    [] Session status and todos                                                                  │
 │     Context summary line and todo tray below the items                                           │
 │    [] Sidebar footer                                                                            │
@@ -139,39 +100,18 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │     Sandbox type and trust indicator                           ┃ branch                       ┃  │
 │    [] model-name                                              ┃ master                       ┃  │
 │     Current model identifier                                   ┃ sandbox                      ┃  │
-│    [] openrouter-quota                                        ┃ all tools                    ┃  │
-│     OpenRouter free-model daily allowance, key spending when   ┃ /model                       ┃  │
-│    reported, and M31A-observed requests per minute (this       ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    process only)                                               ┃ OpenRouter quota             ┃  │
-│    [] mcp-status                                              ┃ 38/50 free today · 12 left … ┃  │
-│     Live MCP server connections, effective configuration       ┃ MCP servers                  ┃  │
-│    scope, capabilities, and session usage                      ┃ github · Connected           ┃  │
-│    [ ] context-used                                            ┃ api keys (1/8)               ┃  │
-│     Context window usage (used / total, remaining, and         ┃ 1 M31A.md file · 1 MCP serv… ┃  │
-│    percentage when space permits)                              ┃ turns: 0          Alt+S hide ┃  │
-│    [ ] memory-usage                                            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│     Memory used by the application                                                               │
-│    [ ] session-id                                                                                │
-│     Unique identifier for the current session                                                    │
-│    [ ] hostname                                                                                  │
-│     Current machine hostname                                                                     │
-│    [ ] auth                                                                                      │
-│     Current authentication info                                                                  │
-│    [ ] code-changes                                                                              │
-│     Lines added/removed in the session (not shown when zero)                                     │
-│    [ ] token-count                                                                               │
+│    [ ] context-used                                            ┃ all tools                    ┃  │
+│     Context window usage (used / total, remaining, and         ┃ /model                       ┃  │
+│    percentage when space permits)                              ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [ ] code-changes                                            ┃ 1 M31A.md file               ┃  │
+│     Lines added/removed in the session (not shown when zero)   ┃ turns: 0          Alt+S hide ┃  │
+│    [ ] token-count                                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │     Total and thinking tokens used in the session (not shown                                     │
 │    when zero)                                                                                    │
-│    [ ] Skill Activity                                                                            │
-│     Latest skill attachments and activation status from this                                     │
-│    session.                                                                                      │
 │    [] Show sidebar labels                                                                       │
 │                                                                                                  │
 │    [] Provider badge                                                                            │
 │     Header setup/provider key badge (e.g. NIM · key)                                             │
-│    [] API key status                                                                            │
-│     Per-provider API key list below the items (compact:                                          │
-│    configured-keys row)                                                                          │
 │    [] Session status and todos                                                                  │
 │     Context summary line and todo tray below the items                                           │
 │    [] Sidebar footer                                                                            │
@@ -202,40 +142,19 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │    [] sandbox                                                 ┃ master                       ┃  │
 │     Sandbox type and trust indicator                           ┃ all tools                    ┃  │
 │    [] model-name                                              ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│     Current model identifier                                   ┃ 38/50 free today · 12 left … ┃  │
-│    [] openrouter-quota                                        ┃ github · Connected           ┃  │
-│     OpenRouter free-model daily allowance, key spending when   ┃ api keys (1/8)               ┃  │
-│    reported, and M31A-observed requests per minute (this       ┃ 1 M31A.md file · 1 MCP serv… ┃  │
-│    process only)                                               ┃ turns: 0          Alt+S hide ┃  │
-│    [] mcp-status                                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│     Live MCP server connections, effective configuration                                         │
-│    scope, capabilities, and session usage                                                        │
-│    [ ] context-used                                                                              │
-│     Context window usage (used / total, remaining, and                                           │
+│     Current model identifier                                   ┃ 1 M31A.md file               ┃  │
+│    [ ] context-used                                            ┃ turns: 0          Alt+S hide ┃  │
+│     Context window usage (used / total, remaining, and         ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │    percentage when space permits)                                                                │
-│    [ ] memory-usage                                                                              │
-│     Memory used by the application                                                               │
-│    [ ] session-id                                                                                │
-│     Unique identifier for the current session                                                    │
-│    [ ] hostname                                                                                  │
-│     Current machine hostname                                                                     │
-│    [ ] auth                                                                                      │
-│     Current authentication info                                                                  │
 │    [ ] code-changes                                                                              │
 │     Lines added/removed in the session (not shown when zero)                                     │
 │    [ ] token-count                                                                               │
 │     Total and thinking tokens used in the session (not shown                                     │
 │    when zero)                                                                                    │
-│    [ ] Skill Activity                                                                            │
-│     Latest skill attachments and activation status from this                                     │
-│    session.                                                                                      │
 │  > [ ] Show sidebar labels                                                                       │
 │                                                                                                  │
 │    [] Provider badge                                                                            │
 │     Header setup/provider key badge (e.g. NIM · key)                                             │
-│    [] API key status                                                                            │
-│     Per-provider API key list below the items (compact:                                          │
-│    configured-keys row)                                                                          │
 │    [] Session status and todos                                                                  │
 │     Context summary line and todo tray below the items                                           │
 │    [] Sidebar footer                                                                            │

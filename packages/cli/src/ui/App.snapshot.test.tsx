@@ -195,7 +195,7 @@ describe('<App /> shell visual snapshots', () => {
       {
         id: 2,
         type: 'm31a',
-        text: 'The `Sidebar` renders telemetry sections from `statusColumns.tsx` and optionally includes `McpSidebarSection`.',
+        text: 'The `Sidebar` renders telemetry sections from `statusColumns.tsx`.',
       },
     ];
     const renderResult = await renderWithProviders(<App />, {

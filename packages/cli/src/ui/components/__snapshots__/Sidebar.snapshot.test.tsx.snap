@@ -1,34 +1,5 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`<Sidebar /> visual snapshots > matches MCP issue states inside full sidebar 1`] = `
-"│  M31A                    NIM · key 
-│ ─────────────────────────────────────
-│ workspace
-│ /home/dev/workspace/M31A
-│
-│ ─────────────────────────────────────
-│ MCP          0/3 connected · 2 issues
-│ docs                       Connecting
-│ User / Global
-│ Cached capabilities: 0 tools · 0 pro…
-│
-│ jira                     Disconnected
-│ User / Global
-│ Cached capabilities: 0 tools · 0 pro…
-│ OAuth: unauthenticated
-│ Error: Auth expired
-│
-│ legacy              Blocked by policy
-│ User / Global
-│ Blocked by MCP allowlist or policy
-│ Cached capabilities: 0 tools · 0 pro…
-│
-│  3 MCP servers, 1 Blocked
-│
-│ ─────────────────────────────────────
-│ turns: 0                   Alt+S hide"
-`;
-
 exports[`<Sidebar /> visual snapshots > matches compact sidebar snapshot with provider summary and tokens 1`] = `
 "│  M31A            NIM · key 
 │ ─────────────────────────────
@@ -36,16 +7,14 @@ exports[`<Sidebar /> visual snapshots > matches compact sidebar snapshot with pr
 │ /model: nvidia/nemotron-3-ul…
 │ context:       4.2k / 1m (0%)
 │ tokens:           4.2k tokens
-│ session:             12345678
-│ think:                650 tok
-│ keys:    NIM  · OpenRouter "
+│ think:                650 tok"
 `;
 
 exports[`<Sidebar /> visual snapshots > matches customized sidebar with hidden labels and reordered items 1`] = `
 "│  M31A            NIM · key 
 │ ─────────────────────────────
 │ diff                   +42 -7
-│ session              12345678
+│ context        4.2k / 1m (0%)
 │ workspace
 │ /home/dev/workspace/M31A
 │
@@ -54,7 +23,7 @@ exports[`<Sidebar /> visual snapshots > matches customized sidebar with hidden l
 │ turns: 1           Alt+S hide"
 `;
 
-exports[`<Sidebar /> visual snapshots > matches full sidebar snapshot with active session telemetry and MCP 1`] = `
+exports[`<Sidebar /> visual snapshots > matches full sidebar snapshot with active session telemetry 1`] = `
 "│  M31A                NIM · key 
 │ ─────────────────────────────────
 │ workspace
@@ -64,25 +33,8 @@ exports[`<Sidebar /> visual snapshots > matches full sidebar snapshot with activ
 │ nvidia/nemotron-3-ultra-550b-a55b
 │ context    4.2k / 1m (0%) 1m left
 │ tokens                4.2k tokens
-│ session                  12345678
 │
-│ ─────────────────────────────────
-│ MCP                 1/1 connected
-│ github                  Connected
-│ User / Global
-│ Capabilities: 1 tool · Used this…
-│
-│ api keys (1/8)
-│  NVIDIA NIM                key 
-│ Groq                       no key
-│ OpenRouter                 no key
-│ TokenRouter                no key
-│ OrcaRouter                 no key
-│ RapidRouter                no key
-│ FreeAI                     no key
-│ Cloudflare Workers AI      no key
-│
-│  1 M31A.md file · 1 MCP server
+│  1 M31A.md file
 │
 │ ─────────────────────────────────
 │ [auto-edit]
@@ -100,16 +52,6 @@ exports[`<Sidebar /> visual snapshots > matches narrow terminal sidebar snapshot
 │ openrouter/anthropic…
 │ context       128k/1m
 │
-│ api keys (1/8)
-│  NVIDIA NIM    key 
-│ Groq           no key
-│ OpenRouter     no key
-│ TokenRouter    no key
-│ OrcaRouter     no key
-│ RapidRouter    no key
-│ FreeAI         no key
-│ Cloudflare Wo… no key
-│
 │
 │ ─────────────────────
 │ turns: 1   Alt+S hide"
@@ -122,16 +64,6 @@ exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot
 │ /home/dev/workspace/M31A
 │ /model
 │ llama-3.3-70b-versatile
-│
-│ api keys (0/8)
-│ NVIDIA NIM               no key
-│  Groq                   no key
-│ OpenRouter               no key
-│ TokenRouter              no key
-│ OrcaRouter               no key
-│ RapidRouter              no key
-│ FreeAI                   no key
-│ Cloudflare Workers AI    no key
 │
 │
 │ ───────────────────────────────
@@ -146,17 +78,6 @@ exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot
 │ /model
 │ qwen/qwen2.5-coder-32b-instruct
 │
-│ api keys (4/9)
-│ NVIDIA NIM                  key 
-│ Groq                        key 
-│ OpenRouter                 no key
-│ TokenRouter                no key
-│ OrcaRouter                 no key
-│ RapidRouter                no key
-│ FreeAI                     no key
-│ Cloudflare Workers AI       key 
-│  Local vLLM                key 
-│
 │
 │ ─────────────────────────────────
 │ turns: 0               Alt+S hide"
@@ -170,22 +91,12 @@ exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot
 │ /model
 │ nvidia/nemotron-3-ultra-550b-a…
 │
-│ api keys (0/8)
-│  NVIDIA NIM             no key
-│ Groq                     no key
-│ OpenRouter               no key
-│ TokenRouter              no key
-│ OrcaRouter               no key
-│ RapidRouter              no key
-│ FreeAI                   no key
-│ Cloudflare Workers AI    no key
-│
 │
 │ ───────────────────────────────
 │ turns: 0             Alt+S hide"
 `;
 
-exports[`<Sidebar /> visual snapshots > matches runtime modes, approval mode, and skill activity snapshot 1`] = `
+exports[`<Sidebar /> visual snapshots > matches runtime modes and approval mode snapshot 1`] = `
 "│  M31A                    NIM · key 
 │ ─────────────────────────────────────
 │ [! shell]
@@ -194,9 +105,6 @@ exports[`<Sidebar /> visual snapshots > matches runtime modes, approval mode, an
 │ workspace
 │ /home/dev/workspace/M31A
 │ tokens                    4.2k tokens
-│ skills
-│ docs-writer · Attached (@skill)
-│ react-patterns · Loaded (agent)
 │
 │
 │ ─────────────────────────────────────
@@ -210,6 +118,5 @@ exports[`<Sidebar /> visual snapshots > matches short terminal sidebar snapshot 
 │ ───────────────────────────
 │ workspace:   /home/.../M31A
 │ branch:              master
-│ /model: nvidia/nemotron-3-…
-│ keys:                 NIM "
+│ /model: nvidia/nemotron-3-…"
 `;

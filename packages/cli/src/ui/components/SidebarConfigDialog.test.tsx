@@ -274,7 +274,7 @@ describe('<SidebarConfigDialog />', () => {
 
   it('uses Sidebar terminology and resets customized items with Reset to default sidebar', async () => {
     const settings = createMockSettings({
-      ui: { sidebar: { items: ['memory-usage'] } },
+      ui: { sidebar: { items: ['token-count'] } },
     });
     const { lastFrame, stdin } = await renderWithProviders(
       <SidebarConfigDialog onClose={mockOnClose} />,
@@ -312,14 +312,14 @@ describe('<SidebarConfigDialog />', () => {
     });
   });
 
-  it('enables Skill Activity from the sidebar editor', async () => {
+  it('enables context-used from the sidebar editor', async () => {
     const settings = createMockSettings();
     const { lastFrame, stdin, unmount } = await renderWithProviders(
       <SidebarConfigDialog onClose={mockOnClose} />,
       { settings, width: 120 },
     );
     const itemIndex = resolveSidebarState(settings.merged).orderedIds.indexOf(
-      'skill-activity',
+      'context-used',
     );
     expect(itemIndex).toBeGreaterThanOrEqual(0);
 
@@ -330,7 +330,7 @@ describe('<SidebarConfigDialog />', () => {
     }
 
     await waitFor(() => {
-      expect(lastFrame()).toMatch(/> \[ \] Skill Activity/);
+      expect(lastFrame()).toMatch(/> \[ \] context-used/);
     });
 
     act(() => {
@@ -339,24 +339,24 @@ describe('<SidebarConfigDialog />', () => {
 
     await waitFor(() => {
       expect(lastFrame()).toMatch(
-        new RegExp(`> \\[${Icons.success}\\] Skill Activity`),
+        new RegExp(`> \\[${Icons.success}\\] context-used`),
       );
-      expect(lastFrame()).toContain('react-patterns · Loaded');
+      expect(lastFrame()).toContain('4.2k / 1m');
     });
     unmount();
   });
 
-  it('previews every registry item including openrouter-quota', async () => {
+  it('previews selected registry items with samples', async () => {
     const { lastFrame, unmount } = await renderWithProviders(
       <SidebarConfigDialog onClose={mockOnClose} />,
       { settings: createMockSettings(), width: 120 },
     );
 
     const frame = lastFrame();
-    // openrouter-quota is selected by default (legacy settings) and must
-    // appear in the preview with its sample, not be silently dropped.
-    expect(frame).toContain('OpenRouter quota');
-    expect(frame).toContain('38/50 free today');
+    // Default-selected items appear in the preview with their samples,
+    // not as silently dropped rows.
+    expect(frame).toContain('~/project/path');
+    expect(frame).toContain('nvidia/nemotron-3-ultra-550');
     unmount();
   });
 
@@ -386,7 +386,7 @@ describe('<SidebarConfigDialog />', () => {
     unmount();
   });
 
-  it('toggles display blocks (provider badge, API keys) from the editor', async () => {
+  it('toggles the provider badge display block from the editor', async () => {
     const { lastFrame, stdin, unmount } = await renderWithProviders(
       <SidebarConfigDialog onClose={mockOnClose} />,
       { settings: createMockSettings(), width: 120 },
@@ -415,23 +415,6 @@ describe('<SidebarConfigDialog />', () => {
       expect(lastFrame()).toContain('Preview');
     });
 
-    // Next toggle: API key status hides its preview line.
-    act(() => {
-      stdin.write('\u001b[B');
-    });
-    await waitFor(() => {
-      expect(lastFrame()).toMatch(
-        new RegExp(`> \\[${Icons.success}\\] API key status`),
-      );
-      expect(lastFrame()).toContain('api keys (1/8)');
-    });
-    act(() => {
-      stdin.write('\r');
-    });
-    await waitFor(() => {
-      expect(lastFrame()).toMatch(/> \[ \] API key status/);
-      expect(lastFrame()).not.toContain('api keys (1/8)');
-    });
     unmount();
   });
 });

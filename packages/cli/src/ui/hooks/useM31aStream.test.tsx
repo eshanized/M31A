@@ -324,7 +324,6 @@ describe('useM31aStream', () => {
     userMemory: '',
     m31aMdFileCount: 0,
     alwaysSkipModificationConfirmation: false,
-    showMemoryUsage: false,
     contextFileName: undefined,
     storage: {
       getProjectTempDir: vi.fn(() => '/test/temp'),

@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { act } from 'react';
 import { renderHookWithProviders } from '../../test-utils/render.js';
-import { resolveMcpServerScope, useMcpStatus } from './useMcpStatus.js';
-import type { SettingsState } from '../contexts/SettingsContext.js';
+import { useMcpReadiness } from './useMcpStatus.js';
 import {
   MCPDiscoveryState,
   type Config,
@@ -10,109 +9,36 @@ import {
   coreEvents,
 } from '@m31a/core';
 
-describe('useMcpStatus', () => {
+describe('useMcpReadiness', () => {
   let mockConfig: Config;
   let mockMcpClientManager: {
     getDiscoveryState: Mock<() => MCPDiscoveryState>;
     getMcpServerCount: Mock<() => number>;
-    getMcpServers: Mock<() => Record<string, never>>;
-    getBlockedMcpServers: Mock<
-      () => Array<{ name: string; extensionName: string }>
-    >;
-    getAllResources: Mock<() => never[]>;
-    getToolInvocationCount: Mock<(name: string) => number>;
-    getLastError: Mock<(name: string) => string | undefined>;
   };
 
   beforeEach(() => {
     mockMcpClientManager = {
       getDiscoveryState: vi.fn().mockReturnValue(MCPDiscoveryState.NOT_STARTED),
       getMcpServerCount: vi.fn().mockReturnValue(0),
-      getMcpServers: vi.fn().mockReturnValue({}),
-      getBlockedMcpServers: vi.fn().mockReturnValue([]),
-      getAllResources: vi.fn().mockReturnValue([]),
-      getToolInvocationCount: vi.fn().mockReturnValue(0),
-      getLastError: vi.fn().mockReturnValue(undefined),
     };
 
     mockConfig = {
       getSessionId: vi.fn().mockReturnValue('test-session'),
       getMcpClientManager: vi.fn().mockReturnValue(mockMcpClientManager),
-      getMcpServers: vi.fn().mockReturnValue({}),
-      getPromptRegistry: vi.fn().mockReturnValue({ getAllPrompts: () => [] }),
-      toolRegistry: { getAllTools: () => [] },
     } as unknown as Config;
   });
 
-  const renderMcpStatusHook = async (config: Config) =>
-    renderHookWithProviders((hookConfig: Config) => useMcpStatus(hookConfig), {
-      initialProps: config,
-      config,
-    });
-
-  it('resolves project configuration over user configuration and reports overrides', () => {
-    const settings = {
-      isTrusted: true,
-      system: { settings: { mcpServers: {} } },
-      systemDefaults: { settings: { mcpServers: {} } },
-      user: { settings: { mcpServers: { github: {} } } },
-      workspace: { settings: { mcpServers: { github: {} } } },
-      merged: { admin: { mcp: {} } },
-    } as unknown as SettingsState;
-
-    const result = resolveMcpServerScope('github', {}, settings);
-    expect(result.scope).toBe('Project');
-    expect(result.overriddenScopes).toContain('User / Global');
-  });
-
-  it('reports administrator allowlist overrides as System / Admin', () => {
-    const settings = {
-      isTrusted: true,
-      system: { settings: { mcpServers: {} } },
-      systemDefaults: { settings: { mcpServers: {} } },
-      user: { settings: { mcpServers: { github: {} } } },
-      workspace: { settings: { mcpServers: {} } },
-      merged: { admin: { mcp: { config: { github: {} } } } },
-    } as unknown as SettingsState;
-
-    const result = resolveMcpServerScope('github', {}, settings);
-    expect(result.scope).toBe('System / Admin');
-    expect(result.overriddenScopes).toContain('User / Global');
-  });
-
-  it('does not attribute untrusted workspace MCP settings to the project', () => {
-    const settings = {
-      isTrusted: false,
-      system: { settings: { mcpServers: {} } },
-      systemDefaults: { settings: { mcpServers: {} } },
-      user: { settings: { mcpServers: { github: {} } } },
-      // Simulate raw workspace values still being present in a
-      // stale snapshot.
-      workspace: { settings: { mcpServers: { github: {} } } },
-      merged: { admin: { mcp: {} } },
-    } as unknown as SettingsState;
-
-    const result = resolveMcpServerScope('github', {}, settings);
-    expect(result.scope).toBe('User / Global');
-    expect(result.overriddenScopes).not.toContain('Project');
-  });
-
-  it('falls back to Runtime / unknown when no settings scope defines the server', () => {
-    const settings = {
-      isTrusted: true,
-      system: { settings: { mcpServers: {} } },
-      systemDefaults: { settings: { mcpServers: {} } },
-      user: { settings: { mcpServers: {} } },
-      workspace: { settings: { mcpServers: {} } },
-      merged: { admin: { mcp: {} } },
-    } as unknown as SettingsState;
-
-    const result = resolveMcpServerScope('other-server', {}, settings);
-    expect(result.scope).toBe('Runtime / unknown');
-  });
+  const renderReadinessHook = async (config: Config) =>
+    renderHookWithProviders(
+      (hookConfig: Config) => useMcpReadiness(hookConfig),
+      {
+        initialProps: config,
+        config,
+      },
+    );
 
   it('should initialize with correct values (no servers)', async () => {
-    const { result } = await renderMcpStatusHook(mockConfig);
+    const { result } = await renderReadinessHook(mockConfig);
 
     expect(result.current.discoveryState).toBe(MCPDiscoveryState.NOT_STARTED);
     expect(result.current.mcpServerCount).toBe(0);
@@ -121,7 +47,7 @@ describe('useMcpStatus', () => {
 
   it('should initialize with correct values (with servers, not started)', async () => {
     mockMcpClientManager.getMcpServerCount.mockReturnValue(1);
-    const { result } = await renderMcpStatusHook(mockConfig);
+    const { result } = await renderReadinessHook(mockConfig);
 
     expect(result.current.isMcpReady).toBe(false);
   });
@@ -131,7 +57,7 @@ describe('useMcpStatus', () => {
       MCPDiscoveryState.IN_PROGRESS,
     );
     mockMcpClientManager.getMcpServerCount.mockReturnValue(1);
-    const { result } = await renderMcpStatusHook(mockConfig);
+    const { result } = await renderReadinessHook(mockConfig);
 
     expect(result.current.isMcpReady).toBe(false);
   });
@@ -141,7 +67,7 @@ describe('useMcpStatus', () => {
     mockMcpClientManager.getDiscoveryState.mockReturnValue(
       MCPDiscoveryState.IN_PROGRESS,
     );
-    const { result } = await renderMcpStatusHook(mockConfig);
+    const { result } = await renderReadinessHook(mockConfig);
 
     expect(result.current.isMcpReady).toBe(false);
 

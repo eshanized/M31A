@@ -189,9 +189,8 @@ describe('<Sidebar /> visual snapshots', () => {
     vi.restoreAllMocks();
   });
 
-  it('matches full sidebar snapshot with active session telemetry and MCP', async () => {
+  it('matches full sidebar snapshot with active session telemetry', async () => {
     vi.stubEnv('NVIDIA_API_KEY', 'test-placeholder-nim-key');
-    mcpStatusMap.set('github', MCPServerStatus.CONNECTED);
 
     const servers = { github: { url: 'https://mcp.example.invalid/github' } };
     const manager = {
@@ -222,8 +221,6 @@ describe('<Sidebar /> visual snapshots', () => {
               'model-name',
               'context-used',
               'token-count',
-              'session-id',
-              'mcp-status',
             ],
           },
         },
@@ -247,7 +244,7 @@ describe('<Sidebar /> visual snapshots', () => {
       await new Promise<void>((resolve) => setImmediate(resolve));
     });
     await waitFor(() => {
-      expect(renderResult.lastFrame()).toContain('1/1 connected');
+      expect(renderResult.lastFrame()).toContain('1 M31A.md file');
     });
     await expect(renderResult).toMatchSvgSnapshot();
     renderResult.unmount();
@@ -264,13 +261,7 @@ describe('<Sidebar /> visual snapshots', () => {
         settings: createMockSettings({
           ui: {
             sidebar: {
-              items: [
-                'workspace',
-                'model-name',
-                'context-used',
-                'token-count',
-                'session-id',
-              ],
+              items: ['workspace', 'model-name', 'context-used', 'token-count'],
             },
           },
         }),
@@ -432,113 +423,17 @@ describe('<Sidebar /> visual snapshots', () => {
     renderResult.unmount();
   });
 
-  it('matches MCP issue states inside full sidebar', async () => {
-    vi.stubEnv('NVIDIA_API_KEY', 'test-placeholder-nim-key');
-    mcpStatusMap.set('docs', MCPServerStatus.CONNECTING);
-    mcpStatusMap.set('jira', MCPServerStatus.DISCONNECTED);
-    mcpStatusMap.set('legacy', MCPServerStatus.BLOCKED);
-    mcpServerRequiresOAuth.set('jira', true);
-
-    const servers = {
-      docs: { url: 'https://mcp.example.invalid/docs' },
-      jira: {
-        url: 'https://mcp.example.invalid/jira',
-        oauth: { enabled: true },
-      },
-      legacy: { url: 'https://mcp.example.invalid/legacy' },
-    };
-    const manager = {
-      getDiscoveryState: () => MCPDiscoveryState.COMPLETED,
-      getMcpServerCount: () => 3,
-      getMcpServers: () => servers,
-      getBlockedMcpServers: () => ['legacy'],
-      getAllResources: () => [],
-      getToolInvocationCount: () => 0,
-      getLastError: (name: string) =>
-        name === 'jira' ? 'Auth expired' : undefined,
-    };
-    const config = createMockConfig({
-      getMcpServers: () => servers,
-      getMcpClientManager: () => manager,
-    });
-
-    const renderResult = await renderSettled(<Sidebar width={40} />, {
-      config,
-      settings: createMockSettings({
-        mcpServers: servers,
-        ui: {
-          showUserIdentity: false,
-          sidebar: { items: ['workspace', 'mcp-status'] },
-        },
-      }),
-      uiState: {
-        terminalHeight: 36,
-        history: [],
-      },
-    });
-
-    await act(async () => {
-      await new Promise<void>((resolve) => setImmediate(resolve));
-    });
-    await waitFor(() => {
-      expect(renderResult.lastFrame()).toContain('0/3 connected · 2 issues');
-      expect(renderResult.lastFrame()).toContain('OAuth: unauthenticated');
-    });
-    await expect(renderResult).toMatchSvgSnapshot();
-    renderResult.unmount();
-  });
-
-  it('matches runtime modes, approval mode, and skill activity snapshot', async () => {
+  it('matches runtime modes and approval mode snapshot', async () => {
     vi.stubEnv('NVIDIA_API_KEY', 'test-placeholder-nim-key');
     vi.stubEnv('M31A_REDUCED_MOTION', '1');
-
-    const config = createMockConfig({
-      getM31aClient: () => ({
-        getChatRecordingService: () => ({
-          getConversation: () => ({
-            historyEvents: [
-              {
-                version: 2 as const,
-                id: 'skill-evt-1',
-                type: 'skill.activity' as const,
-                conversationId: 'session-1',
-                branchId: 'session-1',
-                timestamp: '2026-12-16T10:00:00.000Z',
-                skillActivity: {
-                  skillName: 'react-patterns',
-                  source: 'agent-activation' as const,
-                  status: 'loaded' as const,
-                  promptId: 'turn-1',
-                  agentId: 'main',
-                },
-              },
-              {
-                version: 2 as const,
-                id: 'skill-evt-2',
-                type: 'skill.activity' as const,
-                conversationId: 'session-1',
-                branchId: 'session-1',
-                timestamp: '2026-12-16T10:01:00.000Z',
-                skillActivity: {
-                  skillName: 'docs-writer',
-                  source: 'user-attachment' as const,
-                  status: 'attached' as const,
-                  promptId: 'turn-2',
-                  agentId: 'main',
-                },
-              },
-            ],
-          }),
-        }),
-      }),
-    });
+    const config = createMockConfig();
 
     const renderResult = await renderSettled(<Sidebar width={40} />, {
       config,
       settings: createMockSettings({
         ui: {
           showUserIdentity: false,
-          sidebar: { items: ['workspace', 'token-count', 'skill-activity'] },
+          sidebar: { items: ['workspace', 'token-count'] },
         },
       }),
       inputState: {
@@ -566,7 +461,7 @@ describe('<Sidebar /> visual snapshots', () => {
         ui: {
           showUserIdentity: false,
           sidebar: {
-            items: ['code-changes', 'session-id', 'workspace'],
+            items: ['code-changes', 'context-used', 'workspace'],
             hideLabels: true,
           },
         },

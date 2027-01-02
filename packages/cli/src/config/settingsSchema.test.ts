@@ -218,7 +218,7 @@ describe('SettingsSchema', () => {
     it('should have showInDialog property configured', () => {
       // Check that user-facing settings are marked for dialog display
       expect(
-        getSettingsSchema().ui.properties.showMemoryUsage.showInDialog,
+        getSettingsSchema().ui.properties.showLineNumbers.showInDialog,
       ).toBe(true);
       expect(
         getSettingsSchema().ui.properties.sidebar.properties
