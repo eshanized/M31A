@@ -82,7 +82,11 @@ export function isContextUsageHigh(
 export function formatContextUsage(
   usage: ContextUsage,
   availableWidth: number,
-  options?: { showAbsolute?: boolean; fullLabel?: boolean },
+  options?: {
+    showAbsolute?: boolean;
+    fullLabel?: boolean;
+    showRemaining?: boolean;
+  },
 ): string {
   const percentageUsed = (usage.percentage * 100).toFixed(0);
   const percentText = `${percentageUsed}%`;
@@ -99,7 +103,9 @@ export function formatContextUsage(
   const totalText = formatCompactTokenCount(usage.total);
   const remainingText = formatCompactTokenCount(usage.remaining);
   const candidates = [
-    `${usedText} / ${totalText} (${percentText}) ${remainingText} left`,
+    ...(options?.showRemaining === false
+      ? []
+      : [`${usedText} / ${totalText} (${percentText}) ${remainingText} left`]),
     `${usedText} / ${totalText} (${percentText})`,
     `${usedText}/${totalText}`,
     percentText,

@@ -15,8 +15,15 @@ describe('sidebarItems', () => {
       for (const item of ALL_ITEMS) {
         expect(item.kind).toBe('configurable');
       }
-      expect(ALL_ITEMS.map((i) => i.id)).toContain('openrouter-quota');
-      expect(ALL_ITEMS.map((i) => i.id)).toContain('mcp-status');
+      expect(ALL_ITEMS.map((i) => i.id)).toEqual([
+        'workspace',
+        'git-branch',
+        'sandbox',
+        'model-name',
+        'context-used',
+        'code-changes',
+        'token-count',
+      ]);
     });
 
     it('documents automatic sections disjoint from configurable items', () => {
@@ -28,6 +35,9 @@ describe('sidebarItems', () => {
         expect(section.description.length).toBeGreaterThan(0);
       }
       expect(AUTOMATIC_SIDEBAR_SECTIONS.map((s) => s.id)).toContain(
+        'status-and-todos',
+      );
+      expect(AUTOMATIC_SIDEBAR_SECTIONS.map((s) => s.id)).not.toContain(
         'api-key-status',
       );
     });
@@ -35,7 +45,6 @@ describe('sidebarItems', () => {
     it('registers display toggles for the non-ordered sidebar blocks', () => {
       expect(DISPLAY_TOGGLES.map((t) => t.id)).toEqual([
         'provider-badge',
-        'api-keys',
         'session-status',
         'footer',
       ]);
@@ -58,8 +67,6 @@ describe('sidebarItems', () => {
         'git-branch',
         'sandbox',
         'model-name',
-        'openrouter-quota',
-        'mcp-status',
       ]);
     });
 
@@ -102,18 +109,9 @@ describe('sidebarItems', () => {
       expect(contextIdx).toBe(modelIdx + 1);
     });
 
-    it('includes memory-usage when showMemoryUsage is true', () => {
-      const settings = createMockSettings({
-        ui: { showMemoryUsage: true, sidebar: { hideContextPercentage: true } },
-      }).merged;
-      const items = deriveItemsFromLegacySettings(settings);
-      expect(items).toContain('memory-usage');
-    });
-
     it('handles combination of settings', () => {
       const settings = createMockSettings({
         ui: {
-          showMemoryUsage: true,
           sidebar: {
             hideCWD: true,
             hideModelInfo: true,
@@ -122,76 +120,41 @@ describe('sidebarItems', () => {
         },
       }).merged;
       const items = deriveItemsFromLegacySettings(settings);
-      expect(items).toEqual([
-        'git-branch',
-        'sandbox',
-        'openrouter-quota',
-        'mcp-status',
-        'context-used',
-        'memory-usage',
-      ]);
+      expect(items).toEqual(['git-branch', 'sandbox', 'context-used']);
     });
   });
 
   describe('resolveSidebarState', () => {
-    it('filters out auth item when showUserIdentity is false', () => {
+    it('filters out removed sidebar item ids from persisted items', () => {
       const settings = createMockSettings({
         ui: {
-          showUserIdentity: false,
           sidebar: {
-            items: ['workspace', 'auth', 'model-name'],
+            items: [
+              'workspace',
+              'auth',
+              'memory-usage',
+              'hostname',
+              'session-id',
+              'mcp-status',
+              'skill-activity',
+              'openrouter-quota',
+              'model-name',
+            ],
           },
         },
       }).merged;
 
       const state = resolveSidebarState(settings);
-      expect(state.orderedIds).not.toContain('auth');
-      expect(state.selectedIds.has('auth')).toBe(false);
-      // It should also not be in the 'others' part of orderedIds
       expect(state.orderedIds).toEqual([
         'workspace',
         'model-name',
         'git-branch',
         'sandbox',
-        'openrouter-quota',
         'context-used',
-        'memory-usage',
-        'session-id',
-        'hostname',
         'code-changes',
         'token-count',
-        'mcp-status',
-        'skill-activity',
       ]);
-    });
-
-    it('includes auth item when showUserIdentity is true', () => {
-      const settings = createMockSettings({
-        ui: {
-          showUserIdentity: true,
-          sidebar: {
-            items: ['workspace', 'auth', 'model-name'],
-          },
-        },
-      }).merged;
-
-      const state = resolveSidebarState(settings);
-      expect(state.orderedIds).toContain('auth');
-      expect(state.selectedIds.has('auth')).toBe(true);
-    });
-
-    it('includes auth item by default when showUserIdentity is undefined (defaults to true)', () => {
-      const settings = createMockSettings({
-        ui: {
-          sidebar: {
-            items: ['workspace', 'auth', 'model-name'],
-          },
-        },
-      }).merged;
-
-      const state = resolveSidebarState(settings);
-      expect(state.orderedIds).toContain('auth');
-      expect(state.selectedIds.has('auth')).toBe(true);
+      expect(state.selectedIds).toEqual(new Set(['workspace', 'model-name']));
     });
 
     it('includes context-used in selectedIds when hideContextPercentage is false and items is undefined', () => {
@@ -223,13 +186,23 @@ describe('sidebarItems', () => {
       expect(state.orderedIds).toContain('context-used');
     });
 
-    it('does not reintroduce MCP status when a custom item list omits it', () => {
+    it('does not reintroduce removed items when a custom item list omits them', () => {
       const settings = createMockSettings({
         ui: { sidebar: { items: ['workspace', 'model-name'] } },
       }).merged;
       const state = resolveSidebarState(settings);
-      expect(state.orderedIds).toContain('mcp-status');
-      expect(state.selectedIds.has('mcp-status')).toBe(false);
+      for (const removedId of [
+        'mcp-status',
+        'skill-activity',
+        'openrouter-quota',
+        'auth',
+        'memory-usage',
+        'session-id',
+        'hostname',
+      ]) {
+        expect(state.orderedIds).not.toContain(removedId);
+        expect(state.selectedIds.has(removedId)).toBe(false);
+      }
     });
 
     it('persisted items array takes precedence over hideContextPercentage', () => {

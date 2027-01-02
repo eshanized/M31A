@@ -6,11 +6,11 @@ exports[`<ContextSummaryDisplay /> > should not render empty parts 1`] = `
 `;
 
 exports[`<ContextSummaryDisplay /> > should render on a single line on a wide screen 1`] = `
-" 1 M31A.md file · 1 MCP server · 1 skill
+" 1 M31A.md file · 1 skill
 "
 `;
 
 exports[`<ContextSummaryDisplay /> > should render on multiple lines on a narrow screen 1`] = `
-" 1 M31A.md file · 1 MCP server · 1 skill
+" 1 M31A.md file · 1 skill
 "
 `;

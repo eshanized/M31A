@@ -498,7 +498,6 @@ export const mockSettings = createMockSettings();
 const baseMockUiState = {
   history: [],
   renderMarkdown: true,
-  mcpStatusPanelVisible: true,
   streamingState: StreamingState.Idle,
   isConfigInitialized: true,
   terminalWidth: 100,
@@ -673,7 +672,6 @@ export const renderWithProviders = async (
     config ||
     makeFakeConfig({
       useAlternateBuffer: settings.merged.ui?.useAlternateBuffer,
-      showMemoryUsage: settings.merged.ui?.showMemoryUsage,
       accessibility: settings.merged.ui?.accessibility,
     });
 

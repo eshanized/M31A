@@ -789,16 +789,6 @@ const SETTINGS_SCHEMA = {
               'Show the active provider and API key status badge in the sidebar header.',
             showInDialog: false,
           },
-          showApiKeys: {
-            type: 'boolean',
-            label: 'Show API Key Status',
-            category: 'UI',
-            requiresRestart: false,
-            default: true,
-            description:
-              'Show the per-provider API key status list in the sidebar.',
-            showInDialog: false,
-          },
           showSessionStatus: {
             type: 'boolean',
             label: 'Show Session Status',
@@ -876,15 +866,6 @@ const SETTINGS_SCHEMA = {
         description:
           'Whether to collapse the UI drawer when a tool is awaiting confirmation.',
         showInDialog: false,
-      },
-      showMemoryUsage: {
-        type: 'boolean',
-        label: 'Memory usage',
-        category: 'UI',
-        requiresRestart: false,
-        default: false,
-        description: 'Display memory usage information in the UI',
-        showInDialog: true,
       },
       showLineNumbers: {
         type: 'boolean',

@@ -157,7 +157,6 @@ describe('Settings Repro', () => {
         accessibility: {
           screenReader: false,
         },
-        showMemoryUsage: true,
         showStatusInTitle: true,
         showCitations: true,
         useInkScrolling: true,

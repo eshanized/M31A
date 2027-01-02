@@ -26,16 +26,16 @@ exports[`<DefaultAppLayout /> with real <Sidebar /> > hides Sidebar when sidebar
 exports[`<DefaultAppLayout /> with real <Sidebar /> > renders active dialog beside full real Sidebar 1`] = `
 "Main conversation content                                             │  M31A          NIM · key 
 [Active Dialog]                                                       │ ───────────────────────────
-                                                                      │ workspace
                                                                       │ /home/dev/workspace/M31A
-                                                                      │ branch               master
-                                                                      │ /model
+                                                                      │  master
+                                                                      │ ───────────────────────────
                                                                       │ nvidia/nemotron-3-ultra-55…
-                                                                      │ context      1.5k / 1m (0%)
-                                                                      │
-                                                                      │  1 M31A.md file
-                                                                      │
-                                                                      │
+                                                                      │ ctx 1.5k / 1m (0%)
+                                                                      │ ▓░░░░░░░░░░░░░░░░░░░░░░░░░░
+                                                                      │ ───────────────────────────
+                                                                      │ turns                     1
+                                                                      │ ───────────────────────────
+                                                                      │ 1 M31A.md file
                                                                       │
                                                                       │
                                                                       │
@@ -46,7 +46,7 @@ exports[`<DefaultAppLayout /> with real <Sidebar /> > renders active dialog besi
                                                                       │
                                                                       │
                                                                       │ ───────────────────────────
-                                                                      │ turns: 1         Alt+S hide
+                                                                      │                  Alt+S hide
 "
 `;
 
@@ -63,16 +63,16 @@ exports[`<DefaultAppLayout /> with real <Sidebar /> > renders compact real Sideb
 exports[`<DefaultAppLayout /> with real <Sidebar /> > renders full real Sidebar in alternate buffer split layout 1`] = `
 "Main conversation content                                             │  M31A          NIM · key 
 > Type your message...                                                │ ───────────────────────────
-                                                                      │ workspace
                                                                       │ /home/dev/workspace/M31A
-                                                                      │ branch               master
-                                                                      │ /model
+                                                                      │  master
+                                                                      │ ───────────────────────────
                                                                       │ nvidia/nemotron-3-ultra-55…
-                                                                      │ context      1.5k / 1m (0%)
-                                                                      │
-                                                                      │  1 M31A.md file
-                                                                      │
-                                                                      │
+                                                                      │ ctx 1.5k / 1m (0%)
+                                                                      │ ▓░░░░░░░░░░░░░░░░░░░░░░░░░░
+                                                                      │ ───────────────────────────
+                                                                      │ turns                     1
+                                                                      │ ───────────────────────────
+                                                                      │ 1 M31A.md file
                                                                       │
                                                                       │
                                                                       │
@@ -83,6 +83,6 @@ exports[`<DefaultAppLayout /> with real <Sidebar /> > renders full real Sidebar 
                                                                       │
                                                                       │
                                                                       │ ───────────────────────────
-                                                                      │ turns: 1         Alt+S hide
+                                                                      │                  Alt+S hide
 "
 `;

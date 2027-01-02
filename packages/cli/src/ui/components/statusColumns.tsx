@@ -1,31 +1,22 @@
 import type React from 'react';
-import { Box, Text } from 'ink';
+import { Text } from 'ink';
 import process from 'node:process';
-import os from 'node:os';
 import {
   shortenPath,
   tildeifyPath,
   getDisplayString,
   checkExhaustive,
-  AuthType,
   NVIDIA_NIM_PROVIDER_ID,
   getProviderMetadata,
   isValidCloudflareAccountId,
   listBuiltInProviderMetadata,
   normalizeProviderId,
-  OPENROUTER_PROVIDER_ID,
-  OPENROUTER_DEFAULT_BASE_URL,
-  OPENROUTER_API_KEY_ENV,
-  OPENROUTER_BASE_URL_ENV,
   type Config,
   type ProviderConfigInput,
 } from '@m31a/core';
 import { theme } from '../semantic-colors.js';
 import { ConsoleSummaryDisplay } from './ConsoleSummaryDisplay.js';
-import { MemoryUsageDisplay } from './MemoryUsageDisplay.js';
 import { ContextUsageDisplay } from './ContextUsageDisplay.js';
-import { OpenRouterQuotaDisplay } from './OpenRouterQuotaDisplay.js';
-import { isOpenRouterFreeModel } from '../utils/openRouterQuota.js';
 import { DebugProfiler } from './DebugProfiler.js';
 import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { useUIState } from '../contexts/UIStateContext.js';
@@ -40,9 +31,6 @@ import {
 } from '../../config/sidebarItems.js';
 import { isDevelopment } from '../../utils/installationInfo.js';
 import { formatCompactTokenCount } from '../utils/formatters.js';
-import { getIconGlyph, useIconMode } from '../icons/index.js';
-
-const HOSTNAME = os.hostname();
 
 export interface ProviderKeyStatus {
   id: string;
@@ -278,11 +266,7 @@ function isSidebarItemId(id: string): id is SidebarItemId {
 /**
  * Collects ordered workspace telemetry items shared by the Sidebar.
  */
-export function useStatusColumnItems(
-  widthForContext: number,
-  storedProviderKeys: Record<string, boolean> = {},
-  compact = false,
-): {
+export function useStatusColumnItems(widthForContext: number): {
   columns: StatusColumnItem[];
   showLabels: boolean;
 } {
@@ -292,10 +276,7 @@ export function useStatusColumnItems(
   const settings = useSettings();
   const { vimEnabled, vimMode } = useVimMode();
   const reducedMotion = useReducedMotion();
-  const iconMode = useIconMode();
-  const checkGlyph = getIconGlyph('success', iconMode);
 
-  const authType = config.getContentGeneratorConfig()?.authType;
   const model = uiState.currentModel;
   const targetDir = config.getTargetDir();
   const debugMode = config.getDebugMode();
@@ -304,13 +285,6 @@ export function useStatusColumnItems(
   const errorCount = uiState.errorCount;
   const showErrorDetails = uiState.showErrorDetails;
   const promptTokenCount = uiState.sessionStats?.lastPromptTokenCount ?? 0;
-  const openRouterFreeRequestCount = Object.entries(
-    uiState.sessionStats?.metrics?.models ?? {},
-  ).reduce(
-    (total, [modelId, metrics]) =>
-      total + (isOpenRouterFreeModel(modelId) ? metrics.api.totalRequests : 0),
-    0,
-  );
   const isTrustedFolder = uiState.isTrustedFolder;
 
   const isFullErrorVerbosity = settings.merged.ui.errorVerbosity === 'full';
@@ -454,39 +428,6 @@ export function useStatusColumnItems(
         );
         break;
       }
-      case 'openrouter-quota': {
-        if (getActiveProviderId(config) !== OPENROUTER_PROVIDER_ID) break;
-        const activeContentConfig = config.getContentGeneratorConfig?.();
-        const activeProviderConfig = config.getProviderConfig?.();
-        const configEnv = (
-          config as { env?: Record<string, string | undefined> }
-        ).env;
-        const apiKey =
-          activeContentConfig?.apiKey?.trim() ||
-          activeProviderConfig?.apiKey?.trim() ||
-          process.env[OPENROUTER_API_KEY_ENV]?.trim() ||
-          configEnv?.[OPENROUTER_API_KEY_ENV]?.trim();
-        const baseUrl =
-          activeProviderConfig?.baseUrl?.trim() ||
-          process.env[OPENROUTER_BASE_URL_ENV]?.trim() ||
-          configEnv?.[OPENROUTER_BASE_URL_ENV]?.trim() ||
-          OPENROUTER_DEFAULT_BASE_URL;
-        addCol(
-          id,
-          header,
-          (maxWidth) => (
-            <OpenRouterQuotaDisplay
-              apiKey={apiKey}
-              baseUrl={baseUrl}
-              requestCount={openRouterFreeRequestCount}
-              width={maxWidth}
-              compact={compact}
-            />
-          ),
-          24,
-        );
-        break;
-      }
       case 'context-used': {
         addCol(
           id,
@@ -500,72 +441,6 @@ export function useStatusColumnItems(
             />
           ),
           10,
-        );
-        break;
-      }
-      case 'memory-usage': {
-        addCol(
-          id,
-          header,
-          () => (
-            <MemoryUsageDisplay
-              color={itemColor}
-              isActive={!copyModeEnabled && uiState.constrainHeight}
-            />
-          ),
-          10,
-        );
-        break;
-      }
-      case 'session-id': {
-        addCol(
-          id,
-          header,
-          () => (
-            <Text color={itemColor}>
-              {(uiState.sessionStats?.sessionId ?? '').slice(0, 8)}
-            </Text>
-          ),
-          8,
-        );
-        break;
-      }
-      case 'hostname': {
-        addCol(
-          id,
-          header,
-          () => (
-            <Text color={itemColor} wrap="truncate-end">
-              {HOSTNAME}
-            </Text>
-          ),
-          HOSTNAME.length,
-        );
-        break;
-      }
-      case 'auth': {
-        if (!settings.merged.ui.showUserIdentity) break;
-        if (!authType) break;
-        const statuses = getProviderKeyStatuses(config, storedProviderKeys);
-        const configuredCount = statuses.filter((s) => s.configured).length;
-        const activeEntry = statuses.find((s) => s.active);
-        const baseAuth =
-          authType === AuthType.USE_NVIDIA_NIM && activeEntry
-            ? `${activeEntry.badge} (${activeEntry.configured ? `key ${checkGlyph}` : 'no key'})`
-            : authType;
-        const displayStr =
-          statuses.length > 1
-            ? `${baseAuth} · ${configuredCount}/${statuses.length} keys`
-            : baseAuth;
-        addCol(
-          id,
-          header,
-          () => (
-            <Text color={itemColor} wrap="truncate-end">
-              {displayStr}
-            </Text>
-          ),
-          displayStr.length,
         );
         break;
       }
@@ -588,126 +463,6 @@ export function useStatusColumnItems(
             str.length,
           );
         }
-        break;
-      }
-      case 'mcp-status': {
-        // Rendered as a dedicated multi-line section by Sidebar so it can
-        // show per-server details without consuming a status-column slot.
-        break;
-      }
-      case 'skill-activity': {
-        const historyEvents =
-          config
-            .getM31aClient?.()
-            ?.getChatRecordingService?.()
-            ?.getConversation()?.historyEvents ?? [];
-        type SkillActivityEntry = NonNullable<
-          (typeof historyEvents)[number]['skillActivity']
-        >;
-        const latest = new Map<
-          string,
-          { entry: SkillActivityEntry; timestamp: string }
-        >();
-
-        for (const event of historyEvents) {
-          if (event.type !== 'skill.activity' || !event.skillActivity) {
-            continue;
-          }
-          const entry = event.skillActivity;
-          const key = [
-            entry.skillName,
-            entry.source,
-            entry.agentId ?? 'main',
-          ].join('|');
-          latest.set(key, { entry, timestamp: event.timestamp });
-        }
-
-        const activities = [...latest.values()].sort((a, b) =>
-          b.timestamp.localeCompare(a.timestamp),
-        );
-        if (activities.length === 0) break;
-
-        const visibleActivities = activities.slice(0, 3);
-        const remainingCount = activities.length - visibleActivities.length;
-        const getStatusLabel = (status: SkillActivityEntry['status']) => {
-          switch (status) {
-            case 'available':
-              return 'Available';
-            case 'requested':
-              return 'Loading';
-            case 'awaiting_approval':
-              return 'Waiting';
-            case 'attached':
-              return 'Attached';
-            case 'loaded':
-              return 'Loaded';
-            case 'failed':
-              return 'Failed';
-            case 'cancelled':
-              return 'Cancelled';
-            case 'not_activated':
-              return 'Not activated';
-            default:
-              return checkExhaustive(status);
-          }
-        };
-        const getStatusColor = (status: SkillActivityEntry['status']) => {
-          switch (status) {
-            case 'loaded':
-              return theme.status.success;
-            case 'attached':
-              return theme.text.accent;
-            case 'awaiting_approval':
-            case 'requested':
-              return theme.status.warning;
-            case 'failed':
-              return theme.status.error;
-            case 'available':
-            case 'cancelled':
-            case 'not_activated':
-              return theme.text.secondary;
-            default:
-              return checkExhaustive(status);
-          }
-        };
-
-        addCol(
-          id,
-          header,
-          () => (
-            <Box flexDirection="column" width="100%">
-              {visibleActivities.map(({ entry }) => (
-                <Text
-                  key={`${entry.skillName}-${entry.source}-${entry.agentId ?? 'main'}`}
-                  wrap="truncate-end"
-                >
-                  <Text color={itemColor}>{entry.skillName}</Text>
-                  <Text color={getStatusColor(entry.status)}>
-                    {' · '}
-                    {getStatusLabel(entry.status)}
-                  </Text>
-                  <Text color={theme.text.secondary}>
-                    {entry.source === 'user-attachment'
-                      ? ' (@skill)'
-                      : ' (agent)'}
-                  </Text>
-                </Text>
-              ))}
-              {remainingCount > 0 && (
-                <Text color={theme.text.secondary}>+{remainingCount} more</Text>
-              )}
-            </Box>
-          ),
-          Math.min(
-            36,
-            Math.max(
-              12,
-              ...visibleActivities.map(
-                ({ entry }) => entry.skillName.length + 20,
-              ),
-            ),
-          ),
-        );
         break;
       }
       case 'token-count': {

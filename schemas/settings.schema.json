@@ -474,13 +474,6 @@
               "default": true,
               "type": "boolean"
             },
-            "showApiKeys": {
-              "title": "Show API Key Status",
-              "description": "Show the per-provider API key status list in the sidebar.",
-              "markdownDescription": "Show the per-provider API key status list in the sidebar.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
-              "default": true,
-              "type": "boolean"
-            },
             "showSessionStatus": {
               "title": "Show Session Status",
               "description": "Show the context summary line and todo tray in the sidebar.",
@@ -538,13 +531,6 @@
           "description": "Whether to collapse the UI drawer when a tool is awaiting confirmation.",
           "markdownDescription": "Whether to collapse the UI drawer when a tool is awaiting confirmation.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
           "default": true,
-          "type": "boolean"
-        },
-        "showMemoryUsage": {
-          "title": "Memory usage",
-          "description": "Display memory usage information in the UI",
-          "markdownDescription": "Display memory usage information in the UI\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
-          "default": false,
           "type": "boolean"
         },
         "showLineNumbers": {

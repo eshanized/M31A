@@ -8,10 +8,12 @@ import { ContextSummaryDisplay } from './ContextSummaryDisplay.js';
 
 export interface StatusDisplayProps {
   hideContextSummary: boolean;
+  flush?: boolean;
 }
 
 const StatusDisplayInner: React.FC<StatusDisplayProps> = ({
   hideContextSummary,
+  flush = false,
 }) => {
   const uiState = useUIState();
   const settings = useSettings();
@@ -26,16 +28,13 @@ const StatusDisplayInner: React.FC<StatusDisplayProps> = ({
       <ContextSummaryDisplay
         m31aMdFileCount={uiState.m31aMdFileCount}
         contextFileNames={uiState.contextFileNames}
-        mcpServers={config.getMcpClientManager?.()?.getMcpServers() ?? {}}
-        blockedMcpServers={
-          config.getMcpClientManager?.()?.getBlockedMcpServers() ?? []
-        }
         skillCount={
           config.getSkillManager?.()?.getSkills?.().length ??
           config.getSkillManager?.()?.getDisplayableSkills().length ??
           0
         }
         backgroundProcessCount={uiState.backgroundTaskCount}
+        flush={flush}
       />
     );
   }

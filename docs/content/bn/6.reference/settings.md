@@ -65,7 +65,6 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `sidebar.items` | আনসেট | ক্রমবদ্ধ সাইডবার আইটেম আইডি। |
 | `sidebar.showLabels` | `true` | সাইডবার লেবেল দেখান। |
 | `sidebar.showProviderBadge` | `true` | সাইডবার হেডারে প্রোভাইডার ব্যাজ দেখান। |
-| `sidebar.showApiKeys` | `true` | প্রোভাইডারভিত্তিক API কী তালিকা দেখান। |
 | `sidebar.showSessionStatus` | `true` | কনটেক্সট সারাংশ ও টু-ডো ট্রে দেখান। |
 | `sidebar.showFooter` | `true` | সাইডবার ফুটার দেখান। |
 | `sidebar.hideCWD` | `false` | ওয়ার্কিং ডিরেক্টরি লুকান। |
@@ -74,7 +73,6 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `sidebar.hideContextPercentage` | `true` | কনটেক্স্ট পার্সেন্টেজ লুকান। |
 | `hideSidebar` | `false` | সাইডবার লুকান। |
 | `collapseDrawerDuringApproval` | `true` | আপ্রুবালের সময় ড্রোর কম্প্যাক্ট করুন। |
-| `showMemoryUsage` | `false` | মেমরি ব্যবহার দেখান। |
 | `showLineNumbers` | `true` | চ্যাটে লাইন নাম্বার। |
 | `showCitations` | `false` | সাইটেশন দেখান। |
 | `showModelInfoInChat` | `false` | প্রতি টার্নে মডেল নাম দেখান। |
@@ -346,7 +344,6 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `ui.sidebar.items` | `array` | `unset` | না |
 | `ui.sidebar.showLabels` | `boolean` | `true` | না |
 | `ui.sidebar.showProviderBadge` | `boolean` | `true` | না |
-| `ui.sidebar.showApiKeys` | `boolean` | `true` | না |
 | `ui.sidebar.showSessionStatus` | `boolean` | `true` | না |
 | `ui.sidebar.showFooter` | `boolean` | `true` | না |
 | `ui.sidebar.hideCWD` | `boolean` | `false` | না |
@@ -355,7 +352,6 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `ui.sidebar.hideContextPercentage` | `boolean` | `true` | না |
 | `ui.hideSidebar` | `boolean` | `false` | না |
 | `ui.collapseDrawerDuringApproval` | `boolean` | `true` | না |
-| `ui.showMemoryUsage` | `boolean` | `false` | না |
 | `ui.showLineNumbers` | `boolean` | `true` | না |
 | `ui.showCitations` | `boolean` | `false` | না |
 | `ui.showModelInfoInChat` | `boolean` | `false` | না |

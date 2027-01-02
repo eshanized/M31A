@@ -41,7 +41,7 @@ m31a skills link <path>
 m31a skills uninstall <name> [--scope]
 ```
 
-TUI में, `/skills list|activity|link|disable|enable|reload` उपयोग करें। कमांड स्किल्स फीचर सेटिंग द्वारा गेटेड है। `/skills activity` इस सेशन की स्किल उपलब्धता और एक्टिवेशन हिस्ट्री दिखाता है, जो कॉन्फ़िगरेबल `skill-activity` साइडबार सेक्शन में भी दिखती है।
+TUI में, `/skills list|activity|link|disable|enable|reload` उपयोग करें। कमांड स्किल्स फीचर सेटिंग द्वारा गेटेड है। `/skills activity` इस सेशन की स्किल उपलब्धता और एक्टिवेशन हिस्ट्री दिखाता है।
 
 ## सेटिंग्स
 

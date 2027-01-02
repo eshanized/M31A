@@ -1,32 +1,24 @@
 import type React from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
-import { type MCPServerConfig } from '@m31a/core';
 
 interface ContextSummaryDisplayProps {
   m31aMdFileCount: number;
   contextFileNames: string[];
-  mcpServers?: Record<string, MCPServerConfig>;
-  blockedMcpServers?: string[];
   skillCount: number;
   backgroundProcessCount?: number;
+  flush?: boolean;
 }
 
 export const ContextSummaryDisplay: React.FC<ContextSummaryDisplayProps> = ({
   m31aMdFileCount = 0,
   contextFileNames = [],
-  mcpServers,
-  blockedMcpServers,
   skillCount = 0,
   backgroundProcessCount = 0,
+  flush = false,
 }) => {
-  const mcpServerCount = Object.keys(mcpServers || {}).length;
-  const blockedMcpServerCount = blockedMcpServers?.length || 0;
-
   if (
     m31aMdFileCount === 0 &&
-    mcpServerCount === 0 &&
-    blockedMcpServerCount === 0 &&
     skillCount === 0 &&
     backgroundProcessCount === 0
   ) {
@@ -41,28 +33,6 @@ export const ContextSummaryDisplay: React.FC<ContextSummaryDisplayProps> = ({
     const allNamesTheSame = safeNames.length > 0 && new Set(safeNames).size < 2;
     const name = allNamesTheSame ? safeNames[0] : 'context';
     return `${m31aMdFileCount} ${name} file${m31aMdFileCount > 1 ? 's' : ''}`;
-  })();
-
-  const mcpText = (() => {
-    if (mcpServerCount === 0 && blockedMcpServerCount === 0) {
-      return '';
-    }
-
-    const parts = [];
-    if (mcpServerCount > 0) {
-      parts.push(
-        `${mcpServerCount} MCP server${mcpServerCount > 1 ? 's' : ''}`,
-      );
-    }
-
-    if (blockedMcpServerCount > 0) {
-      let blockedText = `${blockedMcpServerCount} Blocked`;
-      if (mcpServerCount === 0) {
-        blockedText += ` MCP server${blockedMcpServerCount > 1 ? 's' : ''}`;
-      }
-      parts.push(blockedText);
-    }
-    return parts.join(', ');
   })();
 
   const skillText = (() => {
@@ -81,12 +51,10 @@ export const ContextSummaryDisplay: React.FC<ContextSummaryDisplayProps> = ({
     }`;
   })();
 
-  const summaryParts = [m31aMdText, mcpText, skillText, backgroundText].filter(
-    Boolean,
-  );
+  const summaryParts = [m31aMdText, skillText, backgroundText].filter(Boolean);
 
   return (
-    <Box paddingX={1} flexDirection="row" flexWrap="wrap">
+    <Box paddingX={flush ? 0 : 1} flexDirection="row" flexWrap="wrap">
       {summaryParts.map((part, index) => (
         <Box key={index} flexDirection="row">
           {index > 0 && <Text color={theme.text.secondary}>{' · '}</Text>}

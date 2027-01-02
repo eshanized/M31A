@@ -80,10 +80,9 @@ M31A সেটিংস JSON ফাইল যেগুলো একটি জে
 
 ## সাইডবার কাস্টমাইজেশন
 
-লাইভ প্রিভিউসহ ইন্টারঅ্যাক্টিভ সাইডবার এডিটর খুলতে `/sidebar` (এলিয়াস `/statusline`) চালান। অর্ডারড সেকশনগুলোতে `workspace`, `git-branch`, `sandbox`, `model-name`, `openrouter-quota`, `context-used`, `memory-usage`, `session-id`, `hostname`, `auth`, `code-changes`, `token-count`, `mcp-status`, এবং `skill-activity` অন্তর্ভুক্ত। অর্ডারড লিস্টের বাইরের ডিসপ্লে ব্লকগুলো টগল করা যায়:
+লাইভ প্রিভিউসহ ইন্টারঅ্যাক্টিভ সাইডবার এডিটর খুলতে `/sidebar` (এলিয়াস `/statusline`) চালান। অর্ডারড সেকশনগুলোতে `workspace`, `git-branch`, `sandbox`, `model-name`, `context-used`, `code-changes`, এবং `token-count` অন্তর্ভুক্ত। অর্ডারড লিস্টের বাইরের ডিসপ্লে ব্লকগুলো টগল করা যায়:
 
 - `ui.sidebar.showProviderBadge` (ডিফল্ট `true`)
-- `ui.sidebar.showApiKeys` (ডিফল্ট `true`)
 - `ui.sidebar.showSessionStatus` (ডিফল্ট `true`)
 - `ui.sidebar.showFooter` (ডিফল্ট `true`)
 

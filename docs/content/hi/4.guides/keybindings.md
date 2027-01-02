@@ -105,7 +105,6 @@ M31A के शॉर्टकट्स `packages/cli/src/ui/key/keyBindings.ts`
 | `app.showErrorDetails` | विस्तृत error जानकारी के लिए debug console टॉगल करें। | `F12` |
 | `app.showFullTodos` | पूरी TODO सूची टॉगल करें। | `Ctrl+T` |
 | `app.toggleMarkdown` | Markdown rendering टॉगल करें। | `Alt+M` |
-| `app.toggleMcpStatus` | Sidebar में MCP status section दिखाएँ या छिपाएँ। | `Alt+Shift+M` |
 | `app.toggleCopyMode` | Alternate buffer mode में copy mode टॉगल करें। | `F9` |
 | `app.toggleMouseMode` | Mouse mode (scrolling और clicking) टॉगल करें। | `Ctrl+S` |
 | `app.toggleYolo` | Tool calls के लिए YOLO (auto-approval) mode टॉगल करें। | `Ctrl+Y` |

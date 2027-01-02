@@ -313,7 +313,8 @@ describe('App', () => {
       const frame = lastFrame();
       expect(frame).toContain(`${Icons.agent} M31A`);
       expect(frame).toContain('Quick start');
-      expect(frame).toContain('workspace');
+      expect(frame).toContain(`${Icons.branch} main · no sandbox`);
+      expect(frame).toContain('Alt+S hide');
       expect(frame).not.toContain(`${Icons.workspace} Workspace`);
       expect(frame).not.toContain(`${Icons.conversation} Session`);
       unmount();

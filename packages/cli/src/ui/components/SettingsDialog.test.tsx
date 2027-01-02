@@ -1863,7 +1863,6 @@ describe('SettingsDialog', () => {
           ui: {
             hideWindowTitle: true,
             hideBanner: true,
-            showMemoryUsage: true,
             showLineNumbers: true,
             showCitations: true,
             accessibility: {
@@ -1905,7 +1904,6 @@ describe('SettingsDialog', () => {
             enableAutoUpdate: false,
           },
           ui: {
-            showMemoryUsage: true,
             hideWindowTitle: false,
           },
           tools: {
@@ -1946,7 +1944,6 @@ describe('SettingsDialog', () => {
               enableLoadingPhrases: false,
               screenReader: true,
             },
-            showMemoryUsage: true,
             showLineNumbers: true,
           },
           general: {
@@ -2008,7 +2005,6 @@ describe('SettingsDialog', () => {
           ui: {
             hideWindowTitle: false,
             hideBanner: false,
-            showMemoryUsage: false,
             showLineNumbers: false,
             showCitations: false,
             accessibility: {
@@ -2092,7 +2088,7 @@ describe('SettingsDialog', () => {
 
       expect(lastFrame()).toContain('General (20)');
       expect(lastFrame()).toContain('Appearance');
-      expect(lastFrame()).toMatch(/Appearance\s+34\b/);
+      expect(lastFrame()).toMatch(/Appearance\s+33\b/);
 
       // Focus categories via Shift+Tab, move down to Appearance, open with Enter
       await act(async () => {
@@ -2105,7 +2101,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Appearance (34)');
+        expect(lastFrame()).toContain('Appearance (33)');
       });
 
       await act(async () => {
@@ -2142,7 +2138,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Appearance (34)');
+        expect(lastFrame()).toContain('Appearance (33)');
       });
 
       // Search globally then clear with Escape -> returns to Appearance
@@ -2166,7 +2162,7 @@ describe('SettingsDialog', () => {
       });
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Appearance (34)');
+        expect(lastFrame()).toContain('Appearance (33)');
       });
 
       // Switch scope via Tab -> Right -> Enter -> Appearance stays selected
@@ -2185,7 +2181,7 @@ describe('SettingsDialog', () => {
 
       await waitFor(() => {
         expect(lastFrame()).toContain('[Workspace Settings]');
-        expect(lastFrame()).toContain('Appearance (34)');
+        expect(lastFrame()).toContain('Appearance (33)');
       });
 
       unmount();

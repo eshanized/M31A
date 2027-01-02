@@ -28,7 +28,6 @@ describe('<ContextSummaryDisplay />', () => {
   const baseProps = {
     m31aMdFileCount: 0,
     contextFileNames: [],
-    mcpServers: {},
     skillCount: 1,
   };
 
@@ -37,7 +36,6 @@ describe('<ContextSummaryDisplay />', () => {
       ...baseProps,
       m31aMdFileCount: 1,
       contextFileNames: ['M31A.md'],
-      mcpServers: { 'test-server': { command: 'test' } },
     };
     const { lastFrame, unmount } = await renderWithWidth(120, props);
     expect(lastFrame()).toMatchSnapshot();
@@ -49,7 +47,6 @@ describe('<ContextSummaryDisplay />', () => {
       ...baseProps,
       m31aMdFileCount: 1,
       contextFileNames: ['M31A.md'],
-      mcpServers: { 'test-server': { command: 'test' } },
     };
     const { lastFrame, unmount } = await renderWithWidth(60, props);
     expect(lastFrame()).toMatchSnapshot();
@@ -61,7 +58,6 @@ describe('<ContextSummaryDisplay />', () => {
       ...baseProps,
       m31aMdFileCount: 0,
       contextFileNames: [],
-      mcpServers: {},
       skillCount: 1,
     };
     const { lastFrame, unmount } = await renderWithWidth(60, props);
