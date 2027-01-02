@@ -143,13 +143,33 @@ export function shortenPath(filePath: string, maxLen: number = 35): string {
     )}`;
   };
 
-  const parsedPath = path.parse(filePath);
+  // Parse by the path's own style, not the host platform: a POSIX-style
+  // path on Windows (or vice versa) must still split into segments,
+  // otherwise it falls back to simple truncation and renders differently
+  // per host (e.g. snapshot tests with mocked '/home/...' paths).
+  // Only treat backslashes as Windows syntax when the path is not POSIX-absolute,
+  // since POSIX filenames may legally contain literal '\' characters.
+  const isWindowsStylePath =
+    !filePath.startsWith('/') &&
+    (filePath.includes('\\') || /^[a-zA-Z]:/.test(filePath));
+  const pathModule = isWindowsStylePath ? path.win32 : path.posix;
+  const parsedPath = pathModule.parse(filePath);
   const root = parsedPath.root;
-  const separator = path.sep;
+  // Windows-style paths may use '/' (e.g. C:/...); win32.sep is always '\\',
+  // so derive the separator from the input to stay segment-aware.
+  const separator = isWindowsStylePath
+    ? filePath.includes('\\')
+      ? '\\'
+      : '/'
+    : pathModule.sep;
 
   // Get segments of the path *after* the root
   const relativePath = filePath.substring(root.length);
-  const segments = relativePath.split(separator).filter((s) => s !== ''); // Filter out empty segments
+  const segments = (
+    isWindowsStylePath
+      ? relativePath.split(/[\\/]+/)
+      : relativePath.split(separator)
+  ).filter((s) => s !== ''); // Filter out empty segments
 
   // Handle cases with no segments after root (e.g., "/", "C:\") or only one segment
   if (segments.length <= 1) {

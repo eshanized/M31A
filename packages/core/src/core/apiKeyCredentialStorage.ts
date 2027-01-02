@@ -78,7 +78,7 @@ export function redactSecret(text: string, secret?: string): string {
       '$1[REDACTED]',
     )
     .replace(
-      /\b(?:nvapi|sk|pk|xai|gsk|ghp|gho|ghu|ghs|glpat)[-_][A-Za-z0-9_-]{8,}\b/gi,
+      /\b(?:nvapi|sk|pk|xai|gsk|fai|ghp|gho|ghu|ghs|glpat)[-_][A-Za-z0-9_-]{8,}\b/gi,
       '[REDACTED]',
     )
     .replace(/\bAIza[0-9A-Za-z_-]{16,}\b/g, '[REDACTED]');

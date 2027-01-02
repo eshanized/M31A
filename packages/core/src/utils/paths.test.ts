@@ -538,6 +538,36 @@ describe('shortenPath', () => {
     });
   });
 
+  describe('cross-style paths (any platform)', () => {
+    it('shortens POSIX-style paths by segment regardless of host platform', () => {
+      expect(shortenPath('/home/dev/workspace/M31A', 20)).toBe(
+        '/home/.../M31A',
+      );
+    });
+
+    it('shortens Windows-style paths by segment regardless of host platform', () => {
+      expect(
+        shortenPath(
+          'C\\path\\to\\a\\very\\long\\directory\\name\\file.txt',
+          30,
+        ),
+      ).toBe('C\\...\\directory\\name\\file.txt');
+    });
+
+    it('shortens forward-slash drive paths by segment', () => {
+      expect(
+        shortenPath('C:/path/to/a/very/long/directory/name/file.txt', 30),
+      ).toBe('C:/path/.../name/file.txt');
+    });
+
+    it('should keep POSIX absolute paths with literal backslashes POSIX-styled', () => {
+      const p = '/home/user/dir\\with\\slashes/nested/very-long-file.txt';
+      const result = shortenPath(p, 35);
+      expect(result).toBe('/home/.../nested/very-long-file.txt');
+      expect(result).not.toContain('\\');
+    });
+  });
+
   describe.skipIf(process.platform !== 'win32')('on Windows', () => {
     it('should not shorten a path that is shorter than maxLen', () => {
       const p = 'C\\Users\\Test\\file.txt';

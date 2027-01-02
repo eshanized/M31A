@@ -72,13 +72,14 @@ exports[`<Sidebar /> visual snapshots > matches full sidebar snapshot with activ
 │ User / Global
 │ Capabilities: 1 tool · Used this…
 │
-│ api keys (1/7)
+│ api keys (1/8)
 │  NVIDIA NIM                key 
 │ Groq                       no key
 │ OpenRouter                 no key
 │ TokenRouter                no key
 │ OrcaRouter                 no key
 │ RapidRouter                no key
+│ FreeAI                     no key
 │ Cloudflare Workers AI      no key
 │
 │  1 M31A.md file · 1 MCP server
@@ -99,13 +100,14 @@ exports[`<Sidebar /> visual snapshots > matches narrow terminal sidebar snapshot
 │ openrouter/anthropic…
 │ context       128k/1m
 │
-│ api keys (1/7)
+│ api keys (1/8)
 │  NVIDIA NIM    key 
 │ Groq           no key
 │ OpenRouter     no key
 │ TokenRouter    no key
 │ OrcaRouter     no key
 │ RapidRouter    no key
+│ FreeAI         no key
 │ Cloudflare Wo… no key
 │
 │
@@ -121,13 +123,14 @@ exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot
 │ /model
 │ llama-3.3-70b-versatile
 │
-│ api keys (0/7)
+│ api keys (0/8)
 │ NVIDIA NIM               no key
 │  Groq                   no key
 │ OpenRouter               no key
 │ TokenRouter              no key
 │ OrcaRouter               no key
 │ RapidRouter              no key
+│ FreeAI                   no key
 │ Cloudflare Workers AI    no key
 │
 │
@@ -143,13 +146,14 @@ exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot
 │ /model
 │ qwen/qwen2.5-coder-32b-instruct
 │
-│ api keys (4/8)
+│ api keys (4/9)
 │ NVIDIA NIM                  key 
 │ Groq                        key 
 │ OpenRouter                 no key
 │ TokenRouter                no key
 │ OrcaRouter                 no key
 │ RapidRouter                no key
+│ FreeAI                     no key
 │ Cloudflare Workers AI       key 
 │  Local vLLM                key 
 │
@@ -166,13 +170,14 @@ exports[`<Sidebar /> visual snapshots > matches provider configurations snapshot
 │ /model
 │ nvidia/nemotron-3-ultra-550b-a…
 │
-│ api keys (0/7)
+│ api keys (0/8)
 │  NVIDIA NIM             no key
 │ Groq                     no key
 │ OpenRouter               no key
 │ TokenRouter              no key
 │ OrcaRouter               no key
 │ RapidRouter              no key
+│ FreeAI                   no key
 │ Cloudflare Workers AI    no key
 │
 │

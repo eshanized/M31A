@@ -445,7 +445,7 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
           autoLine(
             'api-keys',
             <Text color={theme.ui.comment} wrap="truncate-end">
-              api keys (1/7)
+              api keys (1/8)
             </Text>,
           )}
         {showSessionStatus &&

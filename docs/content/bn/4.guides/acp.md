@@ -11,7 +11,7 @@ description: একটি স্ট্রাকচার্ড JSON-RPC stdio �
 m31a --acp
 ```
 
-`--experimental-acp` একটি ডিপ্রিকেটেড এলিয়াস এবং ডিপ্রিকেশন নোটিস প্রিন্ট করে; নতুন ইন্টিগ্রেশনের জন্য `--acp` ব্যবহার করুন। ACP `initialize` হ্যান্ডশেক সব বিল্ট-ইন প্রোভাইডার (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) এবং কনফিগার করা কাস্টম প্রোভাইডারের প্রমাণীকরণ পদ্ধতি বিজ্ঞাপিত করে।
+`--experimental-acp` একটি ডিপ্রিকেটেড এলিয়াস এবং ডিপ্রিকেশন নোটিস প্রিন্ট করে; নতুন ইন্টিগ্রেশনের জন্য `--acp` ব্যবহার করুন। ACP `initialize` হ্যান্ডশেক সব বিল্ট-ইন প্রোভাইডার (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`, `freeai`) এবং কনফিগার করা কাস্টম প্রোভাইডারের প্রমাণীকরণ পদ্ধতি বিজ্ঞাপিত করে।
 
 ## ট্রান্সপোর্ট এবং প্রোটোকল
 

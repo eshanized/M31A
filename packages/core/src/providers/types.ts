@@ -8,6 +8,7 @@
  *   - `tokenrouter`
  *   - `orcarouter`
  *   - `rapidrouter`
+ *   - `freeai`
  *
  * Additional custom OpenAI-compatible, OpenAI Responses, and Anthropic
  * endpoints remain supported via user-defined provider configurations.
@@ -21,6 +22,7 @@ export const OPENROUTER_PROVIDER_ID = 'openrouter';
 export const TOKENROUTER_PROVIDER_ID = 'tokenrouter';
 export const ORCAROUTER_PROVIDER_ID = 'orcarouter';
 export const RAPIDROUTER_PROVIDER_ID = 'rapidrouter';
+export const FREEAI_PROVIDER_ID = 'freeai';
 export const CLOUDFLARE_WORKERS_AI_PROVIDER_ID = 'cloudflare-workers-ai';
 export const DEFAULT_PROVIDER_ID = NVIDIA_NIM_PROVIDER_ID;
 
@@ -31,6 +33,7 @@ export type BuiltInProviderId =
   | typeof TOKENROUTER_PROVIDER_ID
   | typeof ORCAROUTER_PROVIDER_ID
   | typeof RAPIDROUTER_PROVIDER_ID
+  | typeof FREEAI_PROVIDER_ID
   | typeof CLOUDFLARE_WORKERS_AI_PROVIDER_ID;
 
 export const BUILT_IN_PROVIDER_IDS: readonly BuiltInProviderId[] = [
@@ -40,6 +43,7 @@ export const BUILT_IN_PROVIDER_IDS: readonly BuiltInProviderId[] = [
   TOKENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
   RAPIDROUTER_PROVIDER_ID,
+  FREEAI_PROVIDER_ID,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
 ] as const;
 
@@ -77,6 +81,12 @@ export const RAPIDROUTER_DEFAULT_MODEL = 'rapidrouter/auto';
 export const RAPIDROUTER_API_KEY_ENV = 'RAPIDROUTER_API_KEY';
 export const RAPIDROUTER_BASE_URL_ENV = 'RAPIDROUTER_BASE_URL';
 export const RAPIDROUTER_MODEL_ENV = 'RAPIDROUTER_MODEL';
+
+export const FREEAI_DEFAULT_BASE_URL = 'https://www.freeai.com/api/v1';
+export const FREEAI_DEFAULT_MODEL = 'auto/coding:free';
+export const FREEAI_API_KEY_ENV = 'FREEAI_API_KEY';
+export const FREEAI_BASE_URL_ENV = 'FREEAI_BASE_URL';
+export const FREEAI_MODEL_ENV = 'FREEAI_MODEL';
 
 export const CLOUDFLARE_API_TOKEN_ENV = 'CLOUDFLARE_API_TOKEN';
 export const CLOUDFLARE_ACCOUNT_ID_ENV = 'CLOUDFLARE_ACCOUNT_ID';
@@ -278,6 +288,27 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     apiKeyDocsUrl: 'https://rapidrouter.ai/docs/reference',
     isBuiltIn: true,
   },
+  [FREEAI_PROVIDER_ID]: {
+    id: FREEAI_PROVIDER_ID,
+    displayName: 'FreeAI',
+    description:
+      'FreeAI free-model OpenAI-compatible Chat Completions API (auto routes pick a free model per request)',
+    defaultBaseUrl: FREEAI_DEFAULT_BASE_URL,
+    defaultModel: FREEAI_DEFAULT_MODEL,
+    apiKeyEnvVar: FREEAI_API_KEY_ENV,
+    baseUrlEnvVar: FREEAI_BASE_URL_ENV,
+    modelEnvVar: FREEAI_MODEL_ENV,
+    supportedProtocols: ['openai-chat'],
+    defaultProtocol: 'openai-chat',
+    requiresApiKey: true,
+    supportsLiveDiscovery: true,
+    supportsAutoAlias: false,
+    supportsNimThinkingControls: false,
+    defaultMaxTokensField: 'max_tokens',
+    supportsStreamOptions: false,
+    apiKeyDocsUrl: 'https://www.freeai.com/settings/api',
+    isBuiltIn: true,
+  },
   [ORCAROUTER_PROVIDER_ID]: {
     id: ORCAROUTER_PROVIDER_ID,
     displayName: 'OrcaRouter',
@@ -313,6 +344,7 @@ export function isBuiltInProviderId(id: string): id is BuiltInProviderId {
     normalized === TOKENROUTER_PROVIDER_ID ||
     normalized === ORCAROUTER_PROVIDER_ID ||
     normalized === RAPIDROUTER_PROVIDER_ID ||
+    normalized === FREEAI_PROVIDER_ID ||
     normalized === CLOUDFLARE_WORKERS_AI_PROVIDER_ID
   );
 }

@@ -145,7 +145,7 @@ const publishPkg = {
   name: rootPkg.name || 'm31a',
   version: rootPkg.version,
   description:
-    'M31A — open-source terminal AI coding agent powered by NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, Cloudflare Workers AI, and MCP',
+    'M31A — open-source terminal AI coding agent powered by NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, RapidRouter, Cloudflare Workers AI, FreeAI, and MCP',
   keywords: [
     'ai',
     'cli',
@@ -156,6 +156,8 @@ const publishPkg = {
     'tokenrouter',
     'orcarouter',
     'cloudflare-workers-ai',
+    'rapidrouter',
+    'freeai',
     'mcp',
     'telegram',
     'impact-analysis',

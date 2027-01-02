@@ -11,7 +11,7 @@ description: एक संरचित JSON-RPC stdio ब्रिज पर IDE
 m31a --acp
 ```
 
-`--experimental-acp` एक डिप्रिकेटेड एलायस है और डिप्रिकेशन नोटिस प्रिंट करता है; नई इंटीग्रेशन के लिए `--acp` उपयोग करें। ACP `initialize` हैंडशेक सभी बिल्ट-इन प्रोवाइडर्स (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) तथा कॉन्फ़िगर किए गए कस्टम प्रोवाइडर्स के प्रमाणीकरण तरीकों की घोषणा करता है।
+`--experimental-acp` एक डिप्रिकेटेड एलायस है और डिप्रिकेशन नोटिस प्रिंट करता है; नई इंटीग्रेशन के लिए `--acp` उपयोग करें। ACP `initialize` हैंडशेक सभी बिल्ट-इन प्रोवाइडर्स (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`, `freeai`) तथा कॉन्फ़िगर किए गए कस्टम प्रोवाइडर्स के प्रमाणीकरण तरीकों की घोषणा करता है।
 
 ## ट्रांसपोर्ट और प्रोटोकॉल
 

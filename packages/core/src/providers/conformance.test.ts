@@ -28,6 +28,7 @@ import {
   BUILT_IN_PROVIDER_IDS,
   BUILT_IN_PROVIDER_METADATA,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+  FREEAI_PROVIDER_ID,
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
@@ -98,9 +99,11 @@ const PROVIDER_CASES = [
     secret:
       id === GROQ_PROVIDER_ID
         ? 'gsk_conformance_secret_123456'
-        : id === NVIDIA_NIM_PROVIDER_ID
-          ? 'nvapi-conformance-secret-123456'
-          : `sk-${id}-conformance-secret-123456`,
+        : id === FREEAI_PROVIDER_ID
+          ? 'fai_conformance_secret_123456'
+          : id === NVIDIA_NIM_PROVIDER_ID
+            ? 'nvapi-conformance-secret-123456'
+            : `sk-${id}-conformance-secret-123456`,
     isBuiltIn: true,
     baseUrl: undefined as string | undefined,
   })),
@@ -113,10 +116,10 @@ const PROVIDER_CASES = [
   },
 ];
 
-describe('Provider conformance suite (all 7 built-ins + custom endpoint)', () => {
+describe('Provider conformance suite (all 8 built-ins + custom endpoint)', () => {
   describe('Metadata and single-source-of-truth consistency', () => {
     it('defines complete metadata for every built-in provider', () => {
-      expect(BUILT_IN_PROVIDER_IDS).toHaveLength(7);
+      expect(BUILT_IN_PROVIDER_IDS).toHaveLength(8);
       for (const id of BUILT_IN_PROVIDER_IDS) {
         const meta = BUILT_IN_PROVIDER_METADATA[id];
         expect(meta.id).toBe(id);
@@ -598,6 +601,12 @@ describe('Provider conformance suite (all 7 built-ins + custom endpoint)', () =>
       expect(
         redactSensitiveErrorText('Rejected key gsk_1234567890abcdef'),
       ).not.toContain('gsk_1234567890abcdef');
+      expect(redactSecret('Failed with fai_abcdefghijklmnop')).not.toContain(
+        'fai_abcdefghijklmnop',
+      );
+      expect(
+        redactSensitiveErrorText('Rejected key fai_1234567890abcdef'),
+      ).not.toContain('fai_1234567890abcdef');
     });
 
     it('extracts Cloudflare errors[] array, retry-after-ms, and classifies HTTP 422 / 402 as non-retryable', () => {

@@ -6,6 +6,7 @@ import {
   ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+  FREEAI_PROVIDER_ID,
   type Config,
 } from '@m31a/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,6 +55,13 @@ vi.mock('@m31a/core', async (importOriginal) => {
           requiresApiKey: true,
         };
       }
+      if (normalized === FREEAI_PROVIDER_ID) {
+        return {
+          apiKeyEnvVar: 'FREEAI_API_KEY',
+          displayName: 'FreeAI',
+          requiresApiKey: true,
+        };
+      }
       if (normalized === CLOUDFLARE_WORKERS_AI_PROVIDER_ID) {
         return {
           apiKeyEnvVar: 'CLOUDFLARE_API_TOKEN',
@@ -88,6 +96,7 @@ describe('validateProviderAuth', () => {
     vi.stubEnv('OPENROUTER_API_KEY', undefined);
     vi.stubEnv('TOKENROUTER_API_KEY', undefined);
     vi.stubEnv('ORCAROUTER_API_KEY', undefined);
+    vi.stubEnv('FREEAI_API_KEY', undefined);
     vi.stubEnv('CLOUDFLARE_API_TOKEN', undefined);
     vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', undefined);
   });
@@ -171,6 +180,17 @@ describe('validateProviderAuth', () => {
     expect(error).toContain('OrcaRouter');
     expect(error).toContain('ORCAROUTER_API_KEY');
   });
+
+  it('should validate FreeAI from FREEAI_API_KEY', async () => {
+    vi.stubEnv('FREEAI_API_KEY', 'fai-test-key');
+    expect(await validateProviderAuth(FREEAI_PROVIDER_ID)).toBeNull();
+  });
+
+  it('should return a FreeAI-specific error when no API key is available', async () => {
+    const error = await validateProviderAuth(FREEAI_PROVIDER_ID);
+    expect(error).toContain('FreeAI');
+    expect(error).toContain('FREEAI_API_KEY');
+  });
 });
 
 describe('validateAuthMethod (legacy path without config)', () => {
@@ -201,7 +221,7 @@ describe('validateAuthMethod (legacy path without config)', () => {
   it('should reject an invalid auth method with updated message', async () => {
     const error = await validateAuthMethod('invalid-method' as AuthType);
     expect(error).toContain(
-      'M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, RapidRouter, and Cloudflare Workers AI',
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, RapidRouter, Cloudflare Workers AI, and FreeAI',
     );
   });
 });

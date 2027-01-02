@@ -11,7 +11,7 @@ exports[`<ModelDialog /> visual snapshots > matches Free category tab snapshot 1
 │                                                                                              │
 │  All  [Free]  NVIDIA NIM   Groq   OpenRouter   TokenRouter   OrcaRouter   RapidRouter        │
 │                                                                                              │
-│  Cloudflare Workers AI  (/ switch)                                                         │
+│  FreeAI   Cloudflare Workers AI  (/ switch)                                                │
 │                                                                                              │
 │ OPENROUTER · Set OPENROUTER_API_KEY or press Enter to configure      Not configured · 1 free │
 │  Llama 3.3 Free (meta-llama/llama-3.3-70b-instruct:free)            131K ctx · Free · tools │
@@ -40,7 +40,7 @@ exports[`<ModelDialog /> visual snapshots > matches empty search results snapsho
 │                                                                                              │
 │ [All]  Free   NVIDIA NIM   Groq   OpenRouter   TokenRouter   OrcaRouter   RapidRouter        │
 │                                                                                              │
-│  Cloudflare Workers AI  (/ switch)                                                         │
+│  FreeAI   Cloudflare Workers AI  (/ switch)                                                │
 │                                                                                              │
 │ No models matching "zzzz-no-such-model". Press Esc to clear search.                          │
 │                                                                                              │
@@ -61,7 +61,7 @@ exports[`<ModelDialog /> visual snapshots > matches initial provider catalogue s
 │                                                                                              │
 │ [All]  Free   NVIDIA NIM   Groq   OpenRouter   TokenRouter   OrcaRouter   RapidRouter        │
 │                                                                                              │
-│  Cloudflare Workers AI  (/ switch)                                                         │
+│  FreeAI   Cloudflare Workers AI  (/ switch)                                                │
 │                                                                                              │
 │ NVIDIA NIM · Cached 5m ago                                               Connected · 1 model │
 │  Auto (active)                           Let M31A use the default model: qwen/qwen4-35b-a3b │
@@ -76,7 +76,7 @@ exports[`<ModelDialog /> visual snapshots > matches initial provider catalogue s
 │   Custom OpenRouter model ID...               Enter any OpenRouter model identifier directly │
 │ TOKENROUTER · Cached 5m ago                                     Connected · 1 model · 1 free │
 │  DeepSeek V4.1 Flash 1017 (deepseek/deepseek-v4.1-flash-1… 1M ctx · Free · tools · reasoning │
-│  14 more below                                                                              │
+│  17 more below                                                                              │
 │                                                                                              │
 │ Remember model for future sessions: false (Press Tab to toggle)                              │
 │ Enter: Select · ↑↓: Navigate · Ctrl+F / *: Favorite · Ctrl+R: Refresh · Tab: Persist · Esc:  │
@@ -95,7 +95,7 @@ exports[`<ModelDialog /> visual snapshots > matches narrow terminal model catalo
 │                                                            │
 │ [All]  Free   NVIDIA NIM   Groq   OpenRouter               │
 │                                                            │
-│  TokenRouter   OrcaRouter   RapidRouter                    │
+│  TokenRouter   OrcaRouter   RapidRouter   FreeAI           │
 │                                                            │
 │  Cloudflare Workers AI  (/ switch)                       │
 │                                                            │
@@ -112,7 +112,7 @@ exports[`<ModelDialog /> visual snapshots > matches narrow terminal model catalo
 │   Custom O… Enter any OpenRouter model identifier directly │
 │ TOKENROUTER · Cached 5m ago   Connected · 1 model · 1 free │
 │  DeepSeek V4.1 Flash 10… 1M ctx · Free · tools · reasoning │
-│  14 more below                                            │
+│  17 more below                                            │
 │                                                            │
 │ Remember model for future        fals (Press Tab to        │
 │ sessions:                            toggle)               │

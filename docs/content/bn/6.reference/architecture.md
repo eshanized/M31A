@@ -29,7 +29,7 @@ ESLint ওয়ার্কস্পেসের মাঝপথে প্যা�
 
 ## মূল সাবসিস্টেম
 
-- **প্রোভাইডার রেজিস্ট্রি ও মডেল ক্যাটালগ** — `packages/core/src/providers/registry.ts` এবং `packages/core/src/providers/catalogue/` বিল্ট-ইন (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) ও কাস্টম প্রোভাইডার (`openai-chat`, `openai-responses`, এবং `anthropic` ওয়্যার প্রোটোকলসহ), স্ট্যান্ডার্ডাইজড মেটাডেটা/কম্প্যাটিবিলিটি হেল্পার ও ক্যাটালগ ক্যাশিং পরিচালনা করে।
+- **প্রোভাইডার রেজিস্ট্রি ও মডেল ক্যাটালগ** — `packages/core/src/providers/registry.ts` এবং `packages/core/src/providers/catalogue/` বিল্ট-ইন (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`, `freeai`) ও কাস্টম প্রোভাইডার (`openai-chat`, `openai-responses`, এবং `anthropic` ওয়্যার প্রোটোকলসহ), স্ট্যান্ডার্ডাইজড মেটাডেটা/কম্প্যাটিবিলিটি হেল্পার ও ক্যাটালগ ক্যাশিং পরিচালনা করে।
 - **টুল সিস্টেম** — `packages/core/src/tools/`; [বিল্ট-ইন টুলস](/bn/guides/tools) দেখুন।
 - **পলিসি ইঞ্জিন** — `packages/core/src/policy/`; [আপ্রুবাল মোড](/bn/guides/approval-modes) দেখুন।
 - **কনটেক্স্ট কম্প্রেশন** — `packages/core/src/context/`; [সেশন এবং কনটেক্সট](/bn/guides/sessions-and-context) দেখুন।

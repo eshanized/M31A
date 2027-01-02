@@ -427,6 +427,7 @@ describe('<Sidebar />', () => {
     vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-secret-key');
     vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-secret-token');
     vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '0123456789abcdef0123456789abcdef');
+    vi.stubEnv('FREEAI_API_KEY', '');
 
     const configWithCustom = createMockConfig({
       getProviders: () => ({
@@ -453,13 +454,14 @@ describe('<Sidebar />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('api keys (4/8)');
+    expect(frame).toContain('api keys (4/9)');
     expect(frame).toContain('NVIDIA NIM');
     expect(frame).toContain('Groq');
     expect(frame).toContain('OpenRouter');
     expect(frame).toContain('TokenRouter');
     expect(frame).toContain('OrcaRouter');
     expect(frame).toContain('RapidRouter');
+    expect(frame).toContain('FreeAI');
     expect(frame).toContain('Cloudflare Workers AI');
     expect(frame).toContain('Local vLLM');
     expect(frame).toContain(`key ${Icons.success}`);

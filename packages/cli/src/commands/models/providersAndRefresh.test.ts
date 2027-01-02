@@ -15,6 +15,7 @@ import {
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
   RAPIDROUTER_PROVIDER_ID,
+  FREEAI_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   type Config,
   type ProviderCatalogueSnapshot,
@@ -162,6 +163,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     vi.stubEnv('TOKENROUTER_API_KEY', 'tr-test');
     vi.stubEnv('ORCAROUTER_API_KEY', 'sk-orca-test');
     vi.stubEnv('RAPIDROUTER_API_KEY', '');
+    vi.stubEnv('FREEAI_API_KEY', '');
     vi.stubEnv('CLOUDFLARE_API_TOKEN', '');
     vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '');
 
@@ -218,7 +220,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     vi.unstubAllEnvs();
   });
 
-  it('lists all seven built-in providers and custom providers in JSON and text formats', async () => {
+  it('lists all eight built-in providers and custom providers in JSON and text formats', async () => {
     await handleProviders({ outputFormat: 'json' });
     const parsed = JSON.parse(capturedStdout) as {
       providers: Array<{ id: string; active: boolean; configured: boolean }>;
@@ -230,6 +232,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       TOKENROUTER_PROVIDER_ID,
       ORCAROUTER_PROVIDER_ID,
       RAPIDROUTER_PROVIDER_ID,
+      FREEAI_PROVIDER_ID,
       CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
     ]);
     expect(parsed.providers[0]).toMatchObject({
@@ -265,8 +268,14 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       active: false,
       configured: false,
     });
-    // No Cloudflare token/account stubbed in this suite: not configured.
+    // No FreeAI key stubbed in this suite: not configured.
     expect(parsed.providers[6]).toMatchObject({
+      id: FREEAI_PROVIDER_ID,
+      active: false,
+      configured: false,
+    });
+    // No Cloudflare token/account stubbed in this suite: not configured.
+    expect(parsed.providers[7]).toMatchObject({
       id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
       active: false,
       configured: false,
@@ -281,8 +290,10 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     expect(text).toContain('TokenRouter');
     expect(text).toContain('OrcaRouter');
     expect(text).toContain('RapidRouter');
+    expect(text).toContain('FreeAI');
     expect(text).toContain('Cloudflare Workers AI');
     expect(text).toContain('ORCAROUTER_API_KEY');
+    expect(text).toContain('FREEAI_API_KEY');
   });
 
   it('marks Cloudflare configured only when both token and a valid Account ID are set', async () => {

@@ -8,6 +8,18 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- **FreeAI built-in provider (`@m31a/core`, `@m31a/cli`):** Added first-class
+  `freeai` provider (`auto/coding:free` default model,
+  `https://www.freeai.com/api/v1` base URL) configured via `FREEAI_API_KEY` with
+  optional `FREEAI_BASE_URL` and `FREEAI_MODEL` overrides. It reuses the generic
+  OpenAI Chat Completions path with FreeAI-strict wire behavior (no
+  `stream_options`/`seed`/`stop`/`top_k`; `reasoning_effort` only when discovery
+  advertises reasoning) and a dedicated discovery adapter that maps `free: true`
+  catalogue entries to zero-cost pricing and excludes tool-selection-only
+  entries (`#409`).
+
 ## [v2.7.1] - 2026-12-29
 
 ### Added

@@ -601,6 +601,7 @@ const SENSITIVE_TEXT_PATTERNS: ReadonlyArray<[RegExp, string]> = [
     '[REDACTED]',
   ],
   [/\bgsk_[A-Za-z0-9_-]{8,}\b/gi, '[REDACTED]'],
+  [/\bfai_[A-Za-z0-9_-]{8,}\b/gi, '[REDACTED]'],
   [/\bAIza[0-9A-Za-z_-]{16,}\b/g, '[REDACTED]'],
   [
     /([?&](?:api[_-]?key|key|token|access_token|secret|password|auth)=)[^&\s]+/gi,

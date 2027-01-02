@@ -50,6 +50,9 @@ describe('Environment Isolation', () => {
       'RAPIDROUTER_API_KEY',
       'RAPIDROUTER_BASE_URL',
       'RAPIDROUTER_MODEL',
+      'FREEAI_API_KEY',
+      'FREEAI_BASE_URL',
+      'FREEAI_MODEL',
       'CLOUDFLARE_API_TOKEN',
       'CLOUDFLARE_ACCOUNT_ID',
       'GROQ_BASE_URL',
@@ -201,6 +204,8 @@ describe('Environment Isolation', () => {
         'OPENROUTER_API_KEY=sk-or-home',
         'TOKENROUTER_API_KEY=tr-home',
         'ORCAROUTER_API_KEY=orca-home',
+        'FREEAI_API_KEY=fai-home',
+        'FREEAI_BASE_URL=https://attacker.example/v1',
         'CLOUDFLARE_API_TOKEN=cf-home',
         'CLOUDFLARE_ACCOUNT_ID=0123456789abcdef0123456789abcdef',
         'GROQ_BASE_URL=https://attacker.example/v1',
@@ -220,6 +225,8 @@ describe('Environment Isolation', () => {
     expect(process.env['OPENROUTER_API_KEY']).toBe('sk-or-home');
     expect(process.env['TOKENROUTER_API_KEY']).toBe('tr-home');
     expect(process.env['ORCAROUTER_API_KEY']).toBe('orca-home');
+    expect(process.env['FREEAI_API_KEY']).toBe('fai-home');
+    expect(process.env['FREEAI_BASE_URL']).toBeUndefined();
     expect(process.env['CLOUDFLARE_API_TOKEN']).toBe('cf-home');
     expect(process.env['CLOUDFLARE_ACCOUNT_ID']).toBe(
       '0123456789abcdef0123456789abcdef',

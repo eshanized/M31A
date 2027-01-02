@@ -3,7 +3,7 @@
  *
  * Skipped unless `M31A_RUN_LIVE_PROVIDER_TESTS=1` AND the corresponding
  * provider API key (`NVIDIA_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`,
- * `TOKENROUTER_API_KEY`, `ORCAROUTER_API_KEY`) are present in the environment.
+ * `TOKENROUTER_API_KEY`, `ORCAROUTER_API_KEY`, `FREEAI_API_KEY`) are present in the environment.
  * Never uses mocked HTTP responses.
  */
 
@@ -18,10 +18,14 @@ import {
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_DEFAULT_BASE_URL,
   ORCAROUTER_PROVIDER_ID,
+  FREEAI_DEFAULT_BASE_URL,
+  FREEAI_DEFAULT_MODEL,
+  FREEAI_PROVIDER_ID,
   TOKENROUTER_DEFAULT_BASE_URL,
   TOKENROUTER_PROVIDER_ID,
 } from './types.js';
 import {
+  FreeAIDiscoveryAdapter,
   GroqDiscoveryAdapter,
   NvidiaNimDiscoveryAdapter,
   OpenRouterDiscoveryAdapter,
@@ -38,6 +42,7 @@ const GROQ_KEY = process.env['GROQ_API_KEY']?.trim();
 const OPENROUTER_KEY = process.env['OPENROUTER_API_KEY']?.trim();
 const TOKENROUTER_KEY = process.env['TOKENROUTER_API_KEY']?.trim();
 const ORCAROUTER_KEY = process.env['ORCAROUTER_API_KEY']?.trim();
+const FREEAI_KEY = process.env['FREEAI_API_KEY']?.trim();
 
 describe('Live Provider Integration Tests (opt-in)', () => {
   describe.skipIf(!RUN_LIVE || !NIM_KEY)('NVIDIA NIM live API', () => {
@@ -307,6 +312,56 @@ describe('Live Provider Integration Tests (opt-in)', () => {
         expect(toolResponse.functionCalls?.length).toBeGreaterThan(0);
         expect(toolResponse.functionCalls?.[0]?.name).toBe('echo');
       }
+    }, 60_000);
+  });
+
+  describe.skipIf(!RUN_LIVE || !FREEAI_KEY)('FreeAI live API', () => {
+    it('discovers live free models and runs a streaming completion', async () => {
+      const baseUrl = process.env['FREEAI_BASE_URL'] || FREEAI_DEFAULT_BASE_URL;
+      const adapter = new FreeAIDiscoveryAdapter();
+      const discovery = await adapter.discover({
+        providerId: FREEAI_PROVIDER_ID,
+        baseUrl,
+        apiKey: FREEAI_KEY!,
+      });
+      expect(discovery.models.length).toBeGreaterThan(0);
+
+      const configuredModel = process.env['FREEAI_MODEL']?.trim();
+      const targetModel = configuredModel || FREEAI_DEFAULT_MODEL;
+      expect(
+        discovery.models.some((model) => model.id === targetModel) ||
+          targetModel === FREEAI_DEFAULT_MODEL,
+      ).toBe(true);
+
+      const target = discovery.models.find((model) => model.id === targetModel);
+      const generator = createOpenAICompatibleContentGenerator({
+        id: FREEAI_PROVIDER_ID,
+        baseUrl,
+        apiKey: FREEAI_KEY!,
+        model: targetModel,
+        modelCapabilities: {
+          reasoning: target?.capabilities.reasoning,
+          toolCalling: target?.capabilities.toolCalling,
+        },
+      });
+
+      const stream = await generator.generateContentStream(
+        {
+          model: targetModel,
+          contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
+          // Auto routes may serve reasoning models whose reasoning counts
+          // against the output budget (observed live: ~103 reasoning tokens
+          // before a 2-token reply), so 512 gives the reply room to exist.
+          config: { maxOutputTokens: 512 },
+        },
+        'live-freeai',
+        LlmRole.MAIN,
+      );
+      let text = '';
+      for await (const chunk of stream) {
+        text += chunk.text ?? '';
+      }
+      expect(text.trim().length).toBeGreaterThan(0);
     }, 60_000);
   });
 });

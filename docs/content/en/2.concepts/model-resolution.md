@@ -11,9 +11,9 @@ Main source files:
 
 | File | Responsibility |
 | --- | --- |
-| `packages/core/src/providers/registry.ts` | Built-in (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) and custom provider definitions. |
+| `packages/core/src/providers/registry.ts` | Built-in (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`, `freeai`) and custom provider definitions. |
 | `packages/core/src/providers/catalogue/` | Per-provider discovery adapters, normalization, disk caching, and `ModelCatalogueService`. |
-| `packages/core/src/providers/openaiChatGenerator.ts` | Generic OpenAI chat-completions generator (used for Groq, OpenRouter, TokenRouter, OrcaRouter, RapidRouter, Cloudflare Workers AI, and custom endpoints). |
+| `packages/core/src/providers/openaiChatGenerator.ts` | Generic OpenAI chat-completions generator (used for Groq, OpenRouter, TokenRouter, OrcaRouter, RapidRouter, Cloudflare Workers AI, FreeAI, and custom endpoints). |
 | `packages/core/src/services/modelConfigService.ts` | Alias chains, overrides, ID resolution, chains. |
 | `packages/core/src/config/defaultModelConfigs.ts` | Built-in aliases, definitions, resolutions, chains. |
 | `packages/core/src/config/models.ts` | Short aliases and the default NIM model. |
@@ -171,7 +171,7 @@ NIM-specific fields (`reasoning_effort`, `reasoning_budget`,
 `chat_template_kwargs`).
 
 For non-NIM built-in providers (`groq`, `openrouter`, `tokenrouter`,
-`orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) and generic
+`orcarouter`, `rapidrouter`, `cloudflare-workers-ai`, `freeai`) and generic
 `openai-chat` custom
 providers, selected model IDs are sent verbatim to the active provider's
 endpoint via `OpenAICompatibleChatGenerator` without inheriting NIM-only body

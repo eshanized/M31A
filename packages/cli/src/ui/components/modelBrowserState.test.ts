@@ -322,7 +322,7 @@ describe('modelBrowserState', () => {
       ]),
     ];
 
-    it('groups recent, favorites, all seven providers, filters deprecated except active, and preserves unavailable active selections', () => {
+    it('groups recent, favorites, all eight providers, filters deprecated except active, and preserves unavailable active selections', () => {
       const index = buildBrowserModelIndex({
         snapshots,
         favorites: [
@@ -355,6 +355,7 @@ describe('modelBrowserState', () => {
         'TOKENROUTER',
         'ORCAROUTER',
         'RAPIDROUTER',
+        'FREEAI',
         'CLOUDFLARE WORKERS AI',
         'MODEL OPTIONS',
       ]);
@@ -433,6 +434,7 @@ describe('modelBrowserState', () => {
         'TOKENROUTER',
         'ORCAROUTER',
         'RAPIDROUTER',
+        'FREEAI',
         'CLOUDFLARE WORKERS AI',
         'MODEL OPTIONS',
       ]);
