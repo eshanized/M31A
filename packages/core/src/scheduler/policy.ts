@@ -21,7 +21,7 @@ import {
 import { buildFilePathArgsPattern } from '../policy/utils.js';
 import { makeRelative } from '../utils/paths.js';
 import { DiscoveredMCPTool, formatMcpToolName } from '../tools/mcp-tool.js';
-import { EDIT_TOOL_NAMES } from '../tools/tool-names.js';
+import { APPLY_PATCH_TOOL_NAME, EDIT_TOOL_NAMES } from '../tools/tool-names.js';
 import type { ValidatingToolCall } from './types.js';
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
 
@@ -225,7 +225,11 @@ async function handleStandardPolicyUpdate(
 
     if (!options.commandPrefix && confirmationDetails?.type === 'exec') {
       options.commandPrefix = confirmationDetails.rootCommands;
-    } else if (!options.argsPattern && confirmationDetails?.type === 'edit') {
+    } else if (
+      !options.argsPattern &&
+      confirmationDetails?.type === 'edit' &&
+      tool.name !== APPLY_PATCH_TOOL_NAME
+    ) {
       const filePath = config
         ? makeRelative(confirmationDetails.filePath, config.getTargetDir())
         : confirmationDetails.filePath;

@@ -393,5 +393,39 @@ describe('AllowedPathChecker', () => {
         expect(result.reason).toContain('outside of the allowed workspace');
       }
     });
+
+    it('should validate all file paths inside apply_patch patch_text', async () => {
+      const outsidePath = path.join(testRootDir, 'outside', 'evil.ts');
+      const outsideResult = await checker.check(
+        createInput({
+          patch_text: `*** Begin Patch\n*** Add File: ${outsidePath}\n+export const x = 1;\n*** End Patch`,
+        }),
+      );
+      expect(outsideResult.decision).toBe(SafetyCheckDecision.DENY);
+      expect(outsideResult.reason).toContain(
+        'outside of the allowed workspace',
+      );
+
+      const moveOutsideResult = await checker.check(
+        createInput({
+          patch_text: `*** Begin Patch\n*** Update File: src/a.ts\n*** Move to: ${outsidePath}\n@@\n-a\n+b\n*** End Patch`,
+        }),
+      );
+      expect(moveOutsideResult.decision).toBe(SafetyCheckDecision.DENY);
+
+      const m31aResult = await checker.check(
+        createInput({
+          patch_text: `*** Begin Patch\n*** Update File: .m31a/settings.json\n@@\n-{}\n+{}\n*** End Patch`,
+        }),
+      );
+      expect(m31aResult.decision).toBe(SafetyCheckDecision.ASK_USER);
+
+      const validResult = await checker.check(
+        createInput({
+          patch_text: `*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n*** End Patch`,
+        }),
+      );
+      expect(validResult.decision).toBe(SafetyCheckDecision.ALLOW);
+    });
   });
 });

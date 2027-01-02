@@ -229,9 +229,23 @@ function collectCommands(args: unknown): string[] {
   return result;
 }
 
+function hasCodeArgument(args: unknown): boolean {
+  if (!isRecord(args)) return false;
+  const code = args['code'];
+  return typeof code === 'string' && code.trim().length > 0;
+}
+
 export class PlanModeCommandGuard implements InProcessChecker {
   async check(input: SafetyCheckInput): Promise<SafetyCheckResult> {
-    const commands = collectCommands(input.toolCall.args);
+    const { name, args } = input.toolCall;
+    if (name === 'execute' || hasCodeArgument(args)) {
+      return {
+        decision: SafetyCheckDecision.DENY,
+        reason: `tool '${name}' executes arbitrary code and is not permitted in Plan mode`,
+      };
+    }
+
+    const commands = collectCommands(args);
     for (const command of commands) {
       const reason = isRiskyCommand(command);
       if (reason) {

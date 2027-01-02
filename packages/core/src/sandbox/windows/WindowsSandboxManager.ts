@@ -281,7 +281,7 @@ export class WindowsSandboxManager implements SandboxManager {
     }
 
     const defaultNetwork =
-      this.options.modeConfig?.network ?? req.policy?.networkAccess ?? false;
+      this.options.modeConfig?.network || req.policy?.networkAccess || false;
     const networkAccess = defaultNetwork || mergedAdditional.network;
 
     await initializeShellParsers();

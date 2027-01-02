@@ -470,6 +470,7 @@ export class HookRunner {
         // Parse output
         let output: HookOutput | undefined;
         let outputFormat: 'json' | 'text' | undefined;
+        const resolvedExitCode = exitCode ?? -1;
 
         const textToParse = stdout.trim() || stderr.trim();
         if (textToParse) {
@@ -480,19 +481,44 @@ export class HookRunner {
               // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
               parsed = JSON.parse(parsed);
             }
-            if (parsed && typeof parsed === 'object') {
+            if (
+              parsed &&
+              typeof parsed === 'object' &&
+              !Array.isArray(parsed)
+            ) {
               // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
               output = parsed as HookOutput;
               outputFormat = 'json';
+            } else {
+              output = this.convertPlainTextToHookOutput(
+                textToParse,
+                resolvedExitCode,
+              );
+              outputFormat = 'text';
             }
           } catch {
             // Not JSON, convert plain text to structured output
             output = this.convertPlainTextToHookOutput(
               textToParse,
-              exitCode ?? -1,
+              resolvedExitCode,
             );
             outputFormat = 'text';
           }
+        }
+
+        // When a hook exits with a blocking error code (>= 2 or negative),
+        // enforce blocking even if stdout contained JSON without a decision.
+        if (
+          resolvedExitCode !== EXIT_CODE_SUCCESS &&
+          resolvedExitCode !== EXIT_CODE_NON_BLOCKING_ERROR &&
+          output &&
+          !output.decision
+        ) {
+          output = {
+            ...output,
+            decision: 'deny',
+            reason: output.reason || stderr.trim() || output.systemMessage,
+          };
         }
 
         resolve({

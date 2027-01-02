@@ -8,8 +8,11 @@ import {
   type SandboxPermissions,
   type GlobalSandboxOptions,
   type ParsedSandboxDenial,
+  GOVERNANCE_FILES,
   resolveSandboxPaths,
 } from '../../services/sandboxManager.js';
+import { assertValidPathString } from '../../utils/paths.js';
+import { isErrnoException } from '../utils/fsUtils.js';
 import type { ShellExecutionResult } from '../../services/shellExecutionService.js';
 import {
   sanitizeEnvironment,
@@ -38,10 +41,46 @@ import {
 import { handleReadWriteCommands } from '../utils/sandboxReadWriteUtils.js';
 import { getSandboxNodeExecutable } from '../utils/sandboxGlob.js';
 
+/**
+ * Ensures a file or directory exists.
+ */
+function touch(filePath: string, isDirectory: boolean): void {
+  assertValidPathString(filePath);
+  try {
+    // If it exists (even as a broken symlink), do nothing
+    fs.lstatSync(filePath);
+    return;
+  } catch (e: unknown) {
+    if (isErrnoException(e) && e.code !== 'ENOENT') {
+      throw e;
+    }
+  }
+
+  if (isDirectory) {
+    fs.mkdirSync(filePath, { recursive: true });
+  } else {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.closeSync(fs.openSync(filePath, 'a'));
+  }
+}
+
 export class MacOsSandboxManager implements SandboxManager {
   private readonly denialCache: SandboxDenialCache = createSandboxDenialCache();
+  private governanceFilesInitialized = false;
 
   constructor(private readonly options: GlobalSandboxOptions) {}
+
+  private ensureGovernanceFilesExist(workspace: string): void {
+    if (this.governanceFilesInitialized) return;
+
+    // These must exist on the host before running the sandbox to ensure they are protected.
+    for (const file of GOVERNANCE_FILES) {
+      const filePath = path.join(workspace, file.path);
+      touch(filePath, file.isDirectory);
+    }
+
+    this.governanceFilesInitialized = true;
+  }
 
   isKnownSafeCommand(args: string[], cwd?: string): boolean {
     const effectiveCwd = cwd ?? this.options.workspace;
@@ -192,6 +231,48 @@ export class MacOsSandboxManager implements SandboxManager {
       req,
       mergedAdditional,
     );
+
+    // Protect sensitive credential paths under $HOME unless explicitly allowed
+    // or if the workspace itself lives inside one of them (parity with Linux/Windows).
+    const userHome = os.homedir();
+    const sensitiveHomeRelative = [
+      '.ssh',
+      '.aws',
+      '.gnupg',
+      '.kube',
+      '.netrc',
+      '.git-credentials',
+      '.npmrc',
+      '.pypirc',
+      '.azure',
+      path.join('.config', 'gh'),
+      path.join('.config', 'gcloud'),
+      path.join('.docker', 'config.json'),
+    ];
+    const explicitAllows = new Set([
+      resolvedPaths.workspace.original,
+      resolvedPaths.workspace.resolved,
+      ...resolvedPaths.policyAllowed,
+      ...resolvedPaths.policyRead,
+      ...resolvedPaths.policyWrite,
+      ...resolvedPaths.globalIncludes,
+    ]);
+    for (const rel of sensitiveHomeRelative) {
+      const candidate = path.join(userHome, rel);
+      const isAllowed =
+        explicitAllows.has(candidate) ||
+        resolvedPaths.workspace.original.startsWith(`${candidate}/`) ||
+        resolvedPaths.workspace.resolved.startsWith(`${candidate}/`);
+      if (
+        !isAllowed &&
+        fs.existsSync(candidate) &&
+        !resolvedPaths.forbidden.includes(candidate)
+      ) {
+        resolvedPaths.forbidden.push(candidate);
+      }
+    }
+
+    this.ensureGovernanceFilesExist(resolvedPaths.workspace.resolved);
 
     const sandboxArgs = buildSeatbeltProfile({
       resolvedPaths,
