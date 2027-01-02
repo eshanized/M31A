@@ -69,7 +69,12 @@ export class MacOsSandboxManager implements SandboxManager {
     if (command === '__read' || command === '__write') {
       return true;
     }
-    if (command === '__glob') {
+    if (
+      command === '__glob' ||
+      command === '__stat' ||
+      command === '__lstat' ||
+      command === '__readdir'
+    ) {
       return getSandboxNodeExecutable() !== undefined;
     }
     return false;
@@ -91,7 +96,11 @@ export class MacOsSandboxManager implements SandboxManager {
 
     let command = req.command;
     let args = req.args;
-    const isVirtualGlob = req.command === '__glob';
+    const isReadOnlyVirtual =
+      req.command === '__glob' ||
+      req.command === '__stat' ||
+      req.command === '__lstat' ||
+      req.command === '__readdir';
 
     // Translate virtual commands for sandboxed file system access
     if (command === '__read') {
@@ -105,7 +114,7 @@ export class MacOsSandboxManager implements SandboxManager {
 
     // If not in readonly mode OR it's a strictly approved pipeline, allow workspace writes
     const isApproved =
-      !isVirtualGlob && allowOverrides
+      !isReadOnlyVirtual && allowOverrides
         ? await isStrictlyApproved(
             currentReq,
             this.options.modeConfig?.approvedTools,
@@ -114,17 +123,17 @@ export class MacOsSandboxManager implements SandboxManager {
 
     const isYolo = this.options.modeConfig?.yolo ?? false;
     const workspaceWrite =
-      !isVirtualGlob && (!isReadonlyMode || isApproved || isYolo);
+      !isReadOnlyVirtual && (!isReadonlyMode || isApproved || isYolo);
     const defaultNetwork =
-      !isVirtualGlob &&
+      !isReadOnlyVirtual &&
       (this.options.modeConfig?.network || req.policy?.networkAccess || isYolo);
 
     // Fetch persistent approvals for this command
-    const commandName = isVirtualGlob
-      ? '__glob'
+    const commandName = isReadOnlyVirtual
+      ? req.command
       : await getFullCommandName(currentReq);
     const persistentPermissions =
-      !isVirtualGlob && allowOverrides
+      !isReadOnlyVirtual && allowOverrides
         ? this.options.policyManager?.getCommandPermissions(commandName)
         : undefined;
 
@@ -134,14 +143,14 @@ export class MacOsSandboxManager implements SandboxManager {
           ...(persistentPermissions?.fileSystem?.read ?? []),
           ...(req.policy?.additionalPermissions?.fileSystem?.read ?? []),
         ],
-        write: isVirtualGlob
+        write: isReadOnlyVirtual
           ? []
           : [
               ...(persistentPermissions?.fileSystem?.write ?? []),
               ...(req.policy?.additionalPermissions?.fileSystem?.write ?? []),
             ],
       },
-      network: isVirtualGlob
+      network: isReadOnlyVirtual
         ? false
         : defaultNetwork ||
           persistentPermissions?.network ||
@@ -151,7 +160,7 @@ export class MacOsSandboxManager implements SandboxManager {
 
     // If the workspace is writable and we're running a git command,
     // automatically allow write access to the .git directory.
-    if (!isVirtualGlob) {
+    if (!isReadOnlyVirtual) {
       const fullCmd = [command, ...args].join(' ');
       const stripped = stripShellWrapper(fullCmd);
       const roots = getCommandRoots(stripped).filter(

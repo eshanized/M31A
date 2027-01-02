@@ -1,6 +1,7 @@
 import fs from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, isAbsolute, resolve, basename } from 'node:path';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import {
   type SandboxManager,
   type GlobalSandboxOptions,
@@ -20,7 +21,7 @@ import {
   isStrictlyApproved,
   verifySandboxOverrides,
 } from '../utils/commandUtils.js';
-import { assertValidPathString } from '../../utils/paths.js';
+import { assertValidPathString, isSubpath } from '../../utils/paths.js';
 import {
   isKnownSafeCommand,
   isDangerousCommand,
@@ -39,6 +40,63 @@ import {
   initializeShellParsers,
   stripShellWrapper,
 } from '../../utils/shell-utils.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Resolves a command path when it points to a regular file inside M31A's own
+ * module/runtime directory under `/tmp` (or `os.tmpdir()`). Node SEA builds
+ * extract bundled binaries such as `vendor/ripgrep/rg-linux-x64` into
+ * `/tmp/m31a-runtime-*`, which bubblewrap's `--tmpfs /tmp` otherwise hides.
+ * Returning the canonical path lets us bind-mount just that single executable
+ * read-only inside the sandbox without trusting arbitrary `/tmp` paths.
+ */
+export function resolveRuntimeExecutableForSandbox(
+  command: string,
+  moduleDir: string = __dirname,
+): string | undefined {
+  if (!isAbsolute(command)) {
+    return undefined;
+  }
+  try {
+    const tmpDir = os.tmpdir();
+    const resolvedModuleDir = fs.realpathSync(moduleDir);
+    const resolvedTmpDir = fs.realpathSync(tmpDir);
+    const resolvedTmpRoot = fs.existsSync('/tmp')
+      ? fs.realpathSync('/tmp')
+      : '/tmp';
+    const resolvedCommand = fs.realpathSync(command);
+
+    if (!isSubpath(resolvedModuleDir, resolvedCommand)) {
+      return undefined;
+    }
+
+    const underTmp =
+      isSubpath('/tmp', resolvedCommand) ||
+      isSubpath(resolvedTmpRoot, resolvedCommand) ||
+      isSubpath(resolvedTmpDir, resolvedCommand) ||
+      isSubpath('/tmp', resolve(command)) ||
+      isSubpath(tmpDir, resolve(command));
+    if (!underTmp) {
+      return undefined;
+    }
+
+    const stat = fs.statSync(resolvedCommand);
+    if (typeof stat.isFile !== 'function' || !stat.isFile()) {
+      return undefined;
+    }
+    if (
+      typeof stat.uid === 'number' &&
+      typeof process.getuid === 'function' &&
+      stat.uid !== process.getuid()
+    ) {
+      return undefined;
+    }
+    return resolvedCommand;
+  } catch {
+    return undefined;
+  }
+}
 
 let cachedBpfPath: string | undefined;
 
@@ -200,7 +258,12 @@ export class LinuxSandboxManager implements SandboxManager {
     if (command === '__read' || command === '__write') {
       return true;
     }
-    if (command === '__glob') {
+    if (
+      command === '__glob' ||
+      command === '__stat' ||
+      command === '__lstat' ||
+      command === '__readdir'
+    ) {
       return getSandboxNodeExecutable() !== undefined;
     }
     return false;
@@ -239,7 +302,11 @@ export class LinuxSandboxManager implements SandboxManager {
 
     let command = req.command;
     let args = req.args;
-    const isVirtualGlob = req.command === '__glob';
+    const isReadOnlyVirtual =
+      req.command === '__glob' ||
+      req.command === '__stat' ||
+      req.command === '__lstat' ||
+      req.command === '__readdir';
 
     // Translate virtual commands for sandboxed file system access
     if (command === '__read') {
@@ -252,15 +319,35 @@ export class LinuxSandboxManager implements SandboxManager {
     let commandName = join(command);
     let isGitCommand = false;
     let isApproved = false;
-    if (!isVirtualGlob) {
-      await initializeShellParsers();
-      const fullCmd = [command, ...args].join(' ');
-      const stripped = stripShellWrapper(fullCmd);
-      const roots = getCommandRoots(stripped).filter(
-        (r) => r !== 'shopt' && r !== 'set',
-      );
-      commandName = roots.length > 0 ? roots[0] : join(command);
-      isGitCommand = roots.includes('git');
+    if (!isReadOnlyVirtual) {
+      const cmdBase = basename(command);
+      const isShellInvocation =
+        cmdBase === 'sh' ||
+        cmdBase === 'bash' ||
+        cmdBase === 'zsh' ||
+        cmdBase === 'dash' ||
+        cmdBase === 'ksh' ||
+        cmdBase === 'ash' ||
+        cmdBase === 'cmd' ||
+        cmdBase === 'cmd.exe' ||
+        cmdBase === 'powershell' ||
+        cmdBase === 'pwsh';
+
+      if (isShellInvocation) {
+        await initializeShellParsers();
+        const fullCmd = [command, ...args].join(' ');
+        const stripped = stripShellWrapper(fullCmd);
+        const roots = getCommandRoots(stripped).filter(
+          (r) => r !== 'shopt' && r !== 'set',
+        );
+        commandName = roots.length > 0 ? roots[0] : join(command);
+        isGitCommand = roots.includes('git');
+      } else {
+        // Non-shell invocations pass literal argv (e.g. regexes containing `|`),
+        // so avoid re-parsing args as shell syntax.
+        commandName = cmdBase;
+        isGitCommand = cmdBase === 'git';
+      }
 
       isApproved = allowOverrides
         ? await isStrictlyApproved(
@@ -271,14 +358,14 @@ export class LinuxSandboxManager implements SandboxManager {
     }
     const isYolo = this.options.modeConfig?.yolo ?? false;
     const workspaceWrite =
-      !isVirtualGlob && (!isReadonlyMode || isApproved || isYolo);
+      !isReadOnlyVirtual && (!isReadonlyMode || isApproved || isYolo);
 
     const networkAccess =
-      !isVirtualGlob &&
+      !isReadOnlyVirtual &&
       (this.options.modeConfig?.network || req.policy?.networkAccess || isYolo);
 
     const persistentPermissions =
-      !isVirtualGlob && allowOverrides
+      !isReadOnlyVirtual && allowOverrides
         ? this.options.policyManager?.getCommandPermissions(commandName)
         : undefined;
 
@@ -288,14 +375,14 @@ export class LinuxSandboxManager implements SandboxManager {
           ...(persistentPermissions?.fileSystem?.read ?? []),
           ...(req.policy?.additionalPermissions?.fileSystem?.read ?? []),
         ],
-        write: isVirtualGlob
+        write: isReadOnlyVirtual
           ? []
           : [
               ...(persistentPermissions?.fileSystem?.write ?? []),
               ...(req.policy?.additionalPermissions?.fileSystem?.write ?? []),
             ],
       },
-      network: isVirtualGlob
+      network: isReadOnlyVirtual
         ? false
         : networkAccess ||
           persistentPermissions?.network ||
@@ -377,12 +464,21 @@ export class LinuxSandboxManager implements SandboxManager {
 
     this.ensureGovernanceFilesExist(resolvedPaths.workspace.resolved);
 
+    const runtimeExecutable = !isReadOnlyVirtual
+      ? resolveRuntimeExecutableForSandbox(finalCommand)
+      : undefined;
+    const execCommand =
+      runtimeExecutable && finalCommand === req.command
+        ? runtimeExecutable
+        : finalCommand;
+
     const bwrapArgs = await buildBwrapArgs({
       resolvedPaths,
       workspaceWrite,
       networkAccess: mergedAdditional.network ?? false,
       maskFilePath: this.getMaskFilePath(),
-      isReadOnlyCommand: req.command === '__read' || req.command === '__glob',
+      isReadOnlyCommand: req.command === '__read' || isReadOnlyVirtual,
+      ...(runtimeExecutable ? { readOnlyBindPaths: [runtimeExecutable] } : {}),
     });
 
     const bpfPath = getSeccompBpfPath();
@@ -397,7 +493,7 @@ export class LinuxSandboxManager implements SandboxManager {
       bpfPath,
       argsPath,
       '--',
-      finalCommand,
+      execCommand,
       ...finalArgs,
     ];
 

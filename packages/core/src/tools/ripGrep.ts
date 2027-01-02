@@ -748,10 +748,20 @@ class GrepToolInvocation extends BaseToolInvocation<
       if (!rgPath) {
         throw new Error('Cannot find bundled ripgrep binary.');
       }
+      let stderrOutput = '';
+      const MAX_CAPTURED_STDERR_CHARS = 2048;
       const generator = execStreaming(rgPath, rgArgs, {
         signal: options.signal,
         allowedExitCodes: [0, 1],
         sandboxManager: this.config.sandboxManager,
+        onStderr: (chunk: string) => {
+          if (stderrOutput.length < MAX_CAPTURED_STDERR_CHARS) {
+            stderrOutput += chunk.slice(
+              0,
+              MAX_CAPTURED_STDERR_CHARS - stderrOutput.length,
+            );
+          }
+        },
       });
 
       let matchesFound = 0;
@@ -778,6 +788,15 @@ class GrepToolInvocation extends BaseToolInvocation<
             break;
           }
         }
+      }
+
+      // bwrap exits with code 1 when execvp fails (e.g. missing binary inside
+      // sandbox), which allowedExitCodes: [0, 1] would otherwise mistake for a
+      // genuine zero-match ripgrep run.
+      if (matchesFound === 0 && /^\s*bwrap:\s/m.test(stderrOutput)) {
+        throw new Error(
+          `ripgrep sandbox execution failed: ${stderrOutput.trim()}`,
+        );
       }
 
       return { matches: results, stats };

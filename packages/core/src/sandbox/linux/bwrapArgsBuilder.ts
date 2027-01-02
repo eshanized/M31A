@@ -8,7 +8,7 @@ import {
 import { isErrnoException } from '../utils/fsUtils.js';
 import { spawnAsync } from '../../utils/shell-utils.js';
 import { debugLogger } from '../../utils/debugLogger.js';
-import { toPathKey } from '../../utils/paths.js';
+import { toPathKey, isSubpath } from '../../utils/paths.js';
 
 /**
  * Options for building bubblewrap (bwrap) arguments.
@@ -19,6 +19,11 @@ export interface BwrapArgsOptions {
   networkAccess: boolean;
   maskFilePath: string;
   isReadOnlyCommand: boolean;
+  /**
+   * Extra host paths (e.g. a bundled runtime binary extracted into `/tmp` by
+   * a Node SEA launcher) to bind-mount read-only after `--tmpfs /tmp`.
+   */
+  readOnlyBindPaths?: string[];
 }
 
 /**
@@ -109,6 +114,17 @@ export async function buildBwrapArgs(
     mounts.push({ type: '--ro-bind-try', src: p, dest: p });
   }
 
+  if (options.readOnlyBindPaths?.length) {
+    for (const p of options.readOnlyBindPaths) {
+      const isForbidden = resolvedPaths.forbidden.some((forbidden) =>
+        isSubpath(forbidden, p),
+      );
+      if (!isForbidden) {
+        mounts.push({ type: '--ro-bind-try', src: p, dest: p });
+      }
+    }
+  }
+
   // Collect explicit additional write permissions.
   for (const p of resolvedPaths.policyWrite) {
     mounts.push({ type: '--bind-try', src: p, dest: p });
@@ -188,6 +204,9 @@ export async function buildBwrapArgs(
 
   for (const dir of searchDirs) {
     try {
+      if (!fs.existsSync(dir)) {
+        continue;
+      }
       const findResult = await spawnAsync('find', [
         dir,
         '-maxdepth',
