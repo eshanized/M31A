@@ -130,13 +130,9 @@ exports[`<ModelDialog /> visual snapshots > matches thinking effort subview snap
 │      Use default (effort mode for Qwen4 35B-A3B)                                             │
 │   2. off                                                                                     │
 │      Disable reasoning/thinking via chat_template_kwargs                                     │
-│   3. minimal                                                                                 │
-│      Request minimal reasoning effort                                                        │
-│   4. low                                                                                     │
+│   3. low                                                                                     │
 │      Request low reasoning effort                                                            │
-│   5. medium                                                                                  │
-│      Request medium reasoning effort                                                         │
-│   6. high                                                                                    │
+│   4. high                                                                                    │
 │      Request high reasoning effort                                                           │
 │                                                                                              │
 │ Remember model for future sessions: false (Press Tab to toggle)                              │
