@@ -65,7 +65,6 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `sidebar.items` | अनसेट | क्रमबद्ध साइडबार आइटम IDs। |
 | `sidebar.showLabels` | `true` | साइडबार लेबल दिखाएं। |
 | `sidebar.showProviderBadge` | `true` | साइडबार हेडर में प्रोवाइडर बैज दिखाएं। |
-| `sidebar.showApiKeys` | `true` | प्रति-प्रोवाइडर API कुंजी सूची दिखाएं। |
 | `sidebar.showSessionStatus` | `true` | संदर्भ सारांश और टू-डू ट्रे दिखाएं। |
 | `sidebar.showFooter` | `true` | साइडबार फुटर दिखाएं। |
 | `sidebar.hideCWD` | `false` | वर्किंग डायरेक्टरी छुपाएं। |
@@ -74,7 +73,6 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `sidebar.hideContextPercentage` | `true` | कॉन्टेक्स्ट प्रतिशत छुपाएं। |
 | `hideSidebar` | `false` | साइडबार छुपाएं। |
 | `collapseDrawerDuringApproval` | `true` | अप्रूवल के दौरान ड्रॉअर कॉलेप्स करें। |
-| `showMemoryUsage` | `false` | मेमोरी उपयोग दिखाएं। |
 | `showLineNumbers` | `true` | चैट में लाइन नंबर्स। |
 | `showCitations` | `false` | साइटेशन्स दिखाएं। |
 | `showModelInfoInChat` | `false` | प्रति टर्न मॉडल नाम दिखाएं। |
@@ -346,7 +344,6 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `ui.sidebar.items` | `array` | `unset` | नहीं |
 | `ui.sidebar.showLabels` | `boolean` | `true` | नहीं |
 | `ui.sidebar.showProviderBadge` | `boolean` | `true` | नहीं |
-| `ui.sidebar.showApiKeys` | `boolean` | `true` | नहीं |
 | `ui.sidebar.showSessionStatus` | `boolean` | `true` | नहीं |
 | `ui.sidebar.showFooter` | `boolean` | `true` | नहीं |
 | `ui.sidebar.hideCWD` | `boolean` | `false` | नहीं |
@@ -355,7 +352,6 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `ui.sidebar.hideContextPercentage` | `boolean` | `true` | नहीं |
 | `ui.hideSidebar` | `boolean` | `false` | नहीं |
 | `ui.collapseDrawerDuringApproval` | `boolean` | `true` | नहीं |
-| `ui.showMemoryUsage` | `boolean` | `false` | नहीं |
 | `ui.showLineNumbers` | `boolean` | `true` | नहीं |
 | `ui.showCitations` | `boolean` | `false` | नहीं |
 | `ui.showModelInfoInChat` | `boolean` | `false` | नहीं |

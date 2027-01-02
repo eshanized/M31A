@@ -71,7 +71,6 @@ Selected keys (the full object contains 36 entries):
 | `sidebar.items` | unset | Ordered sidebar item IDs. |
 | `sidebar.showLabels` | `true` | Show sidebar labels. |
 | `sidebar.showProviderBadge` | `true` | Show provider badge in sidebar header. |
-| `sidebar.showApiKeys` | `true` | Show per-provider API key list. |
 | `sidebar.showSessionStatus` | `true` | Show context summary and todo tray. |
 | `sidebar.showFooter` | `true` | Show sidebar footer (approval, tokens, turns, shortcut). |
 | `sidebar.hideCWD` | `false` | Hide working directory. |
@@ -80,7 +79,6 @@ Selected keys (the full object contains 36 entries):
 | `sidebar.hideContextPercentage` | `true` | Hide context percentage. |
 | `hideSidebar` | `false` | Hide sidebar. |
 | `collapseDrawerDuringApproval` | `true` | Collapse drawer during approval. |
-| `showMemoryUsage` | `false` | Show memory usage. |
 | `showLineNumbers` | `true` | Line numbers in chat. |
 | `showCitations` | `false` | Show citations. |
 | `showModelInfoInChat` | `false` | Show model name per turn. |
@@ -360,7 +358,6 @@ This generated index lists every documented leaf setting, its schema type, defau
 | `ui.sidebar.items` | `array` | `unset` | No |
 | `ui.sidebar.showLabels` | `boolean` | `true` | No |
 | `ui.sidebar.showProviderBadge` | `boolean` | `true` | No |
-| `ui.sidebar.showApiKeys` | `boolean` | `true` | No |
 | `ui.sidebar.showSessionStatus` | `boolean` | `true` | No |
 | `ui.sidebar.showFooter` | `boolean` | `true` | No |
 | `ui.sidebar.hideCWD` | `boolean` | `false` | No |
@@ -369,7 +366,6 @@ This generated index lists every documented leaf setting, its schema type, defau
 | `ui.sidebar.hideContextPercentage` | `boolean` | `true` | No |
 | `ui.hideSidebar` | `boolean` | `false` | No |
 | `ui.collapseDrawerDuringApproval` | `boolean` | `true` | No |
-| `ui.showMemoryUsage` | `boolean` | `false` | No |
 | `ui.showLineNumbers` | `boolean` | `true` | No |
 | `ui.showCitations` | `boolean` | `false` | No |
 | `ui.showModelInfoInChat` | `boolean` | `false` | No |

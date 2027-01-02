@@ -93,13 +93,11 @@ Custom themes are declared in `ui.customThemes`.
 
 Run `/sidebar` (alias `/statusline`) to open the interactive sidebar editor
 with a live preview. Ordered sections include `workspace`, `git-branch`,
-`sandbox`, `model-name`, `openrouter-quota`, `context-used`, `memory-usage`,
-`session-id`, `hostname`, `auth`, `code-changes`, `token-count`, `mcp-status`,
-and `skill-activity`. Display blocks outside the ordered list can be toggled
+`sandbox`, `model-name`, `context-used`, `code-changes`, and `token-count`.
+Display blocks outside the ordered list can be toggled
 with:
 
 - `ui.sidebar.showProviderBadge` (default `true`)
-- `ui.sidebar.showApiKeys` (default `true`)
 - `ui.sidebar.showSessionStatus` (default `true`)
 - `ui.sidebar.showFooter` (default `true`)
 

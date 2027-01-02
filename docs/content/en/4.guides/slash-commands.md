@@ -48,7 +48,7 @@ settings or feature flags.
 | `/rewind` | Rewind the conversation to a checkpoint. |
 | `/settings` | Open the settings dialog. |
 | `/shortcuts` | Show keyboard shortcuts. |
-| `/sidebar` | Open the sidebar editor to reorder/toggle sections (`mcp-status`, `skill-activity`, context usage, etc.), toggle display blocks, and preview changes live (alias: `/statusline`). |
+| `/sidebar` | Open the sidebar editor to reorder/toggle sections (workspace, branch, sandbox, model, context usage, etc.), toggle display blocks, and preview changes live (alias: `/statusline`). |
 | `/skills` | List, link, enable, disable, or reload agent skills. |
 | `/setup-github` | Configure GitHub integration. |
 | `/stats` | Show session, model, and tool statistics, plus the 196-day engineering activity heatmap (alias: `/usage`). |

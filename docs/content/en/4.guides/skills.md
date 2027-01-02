@@ -48,8 +48,7 @@ m31a skills uninstall <name> [--scope]
 
 In the TUI, use `/skills list|activity|link|disable|enable|reload`. The
 command is gated by the skills feature setting. `/skills activity` displays
-session-level skill availability and activation history, which is also surfaced
-in the configurable `skill-activity` sidebar section.
+session-level skill availability and activation history.
 
 ## Settings
 

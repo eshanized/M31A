@@ -80,10 +80,9 @@ M31A सेटिंग्स JSON फाइलें हैं जो एक �
 
 ## साइडबार कस्टमाइज़ेशन
 
-लाइव प्रीव्यू के साथ इंटरैक्टिव साइडबार एडिटर खोलने के लिए `/sidebar` (एलायस `/statusline`) चलाएं। क्रमबद्ध सेक्शन में `workspace`, `git-branch`, `sandbox`, `model-name`, `openrouter-quota`, `context-used`, `memory-usage`, `session-id`, `hostname`, `auth`, `code-changes`, `token-count`, `mcp-status`, और `skill-activity` शामिल हैं। क्रमबद्ध सूची के बाहर के डिस्प्ले ब्लॉक इन सेटिंग्स से टॉगल होते हैं:
+लाइव प्रीव्यू के साथ इंटरैक्टिव साइडबार एडिटर खोलने के लिए `/sidebar` (एलायस `/statusline`) चलाएं। क्रमबद्ध सेक्शन में `workspace`, `git-branch`, `sandbox`, `model-name`, `context-used`, `code-changes`, और `token-count` शामिल हैं। क्रमबद्ध सूची के बाहर के डिस्प्ले ब्लॉक इन सेटिंग्स से टॉगल होते हैं:
 
 - `ui.sidebar.showProviderBadge` (डिफ़ॉल्ट `true`)
-- `ui.sidebar.showApiKeys` (डिफ़ॉल्ट `true`)
 - `ui.sidebar.showSessionStatus` (डिफ़ॉल्ट `true`)
 - `ui.sidebar.showFooter` (डिफ़ॉल्ट `true`)
 
