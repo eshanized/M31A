@@ -103,6 +103,12 @@ describe('remote security modules', () => {
     expect(extractBearerToken(undefined)).toBeUndefined();
     expect(extractBearerToken(['Bearer tok1', 'Bearer tok2'])).toBe('tok1');
     expect(extractBearerToken('Basic abc')).toBeUndefined();
+    expect(extractBearerToken('Bearer   ')).toBeUndefined();
+    expect(extractBearerToken('Bearer\ttok')).toBe('tok');
+    expect(
+      extractBearerToken('Bearer' + ' '.repeat(40000) + '\na\nb'),
+    ).toBeUndefined();
+    expect(extractBearerToken('Bearer tok\nline2')).toBeUndefined();
     expect(
       isAuthorizedGatewayRequest(
         makeRequestWithAuth('Bearer secret'),

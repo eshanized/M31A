@@ -121,6 +121,16 @@ describe('analyzeReadOnlyShellCommand (fail-closed)', () => {
     expect(analyzeReadOnlyShellCommand('find src -name "*.ts"').allowed).toBe(
       true,
     );
+    expect(analyzeReadOnlyShellCommand('sort -rn file.txt').allowed).toBe(true);
+    expect(analyzeReadOnlyShellCommand('sort -k 2 file.txt').allowed).toBe(
+      true,
+    );
+    expect(analyzeReadOnlyShellCommand('rg -n "foo" src').allowed).toBe(true);
+    expect(analyzeReadOnlyShellCommand('rg -ez src').allowed).toBe(true);
+    expect(analyzeReadOnlyShellCommand('uniq file.txt').allowed).toBe(true);
+    expect(analyzeReadOnlyShellCommand('uniq -c -f 1 file.txt').allowed).toBe(
+      true,
+    );
   });
 
   it('blocks redirection, substitution, interpreters, mutators, and opaque wrappers', () => {
@@ -147,6 +157,28 @@ describe('analyzeReadOnlyShellCommand (fail-closed)', () => {
       'find src -name "*.ts" -delete',
       'find src -exec rm {} +',
       'sort -o out.txt file.txt',
+      'sort -oout.txt file.txt',
+      'sort -roout.txt file.txt',
+      'sort -R -o out.txt file.txt',
+      'sort --out=out.txt file.txt',
+      'sort --compress-program=sh file.txt',
+      'sort --compress-prog=sh file.txt',
+      'sort -T /tmp file.txt',
+      'sort --temp=/tmp file.txt',
+      './cat README.md',
+      '/tmp/git status',
+      'bin\\grep foo bar',
+      'rg --pre=sh pattern file.ts',
+      'rg --pre sh pattern file.ts',
+      'rg --pre-glob="*.sh" pattern file.ts',
+      'rg -z pattern file.gz',
+      'rg -nz pattern file.gz',
+      'rg --search-zip pattern file.gz',
+      'rg --hostname-bin=sh pattern file.ts',
+      'uniq in.txt out.txt',
+      'uniq -c in.txt out.txt',
+      'uniq -f 1 in.txt out.txt',
+      'uniq -- -in.txt out.txt',
       'git status && rm src/config.ts',
       'curl https://example.com',
       'eval "ls"',

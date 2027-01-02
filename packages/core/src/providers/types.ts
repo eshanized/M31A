@@ -331,6 +331,14 @@ export function listBuiltInProviderMetadata(): readonly ProviderMetadata[] {
   return BUILT_IN_PROVIDER_IDS.map((id) => BUILT_IN_PROVIDER_METADATA[id]);
 }
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') {
+    end--;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
 /**
  * Safely joins a provider base URL and endpoint path while:
  *   - stripping trailing slashes on the base URL
@@ -348,7 +356,7 @@ export function buildProviderEndpointUrl(
 
   try {
     const parsed = new URL(trimmedBase);
-    const cleanPathname = parsed.pathname.replace(/\/+$/, '');
+    const cleanPathname = stripTrailingSlashes(parsed.pathname);
     if (!cleanPathname.toLowerCase().endsWith(normalizedPath.toLowerCase())) {
       parsed.pathname = `${cleanPathname}${normalizedPath}`;
     } else {
@@ -356,7 +364,7 @@ export function buildProviderEndpointUrl(
     }
     return parsed.toString();
   } catch {
-    const cleanBase = trimmedBase.replace(/\/+$/, '');
+    const cleanBase = stripTrailingSlashes(trimmedBase);
     if (cleanBase.toLowerCase().endsWith(normalizedPath.toLowerCase())) {
       return cleanBase;
     }

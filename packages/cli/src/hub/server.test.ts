@@ -299,5 +299,14 @@ describe('local hub server', () => {
     expect(receivedTexts).toEqual(['build finished']);
     const globalEvent = await globalEventPromise;
     expect((globalEvent['event'] as Json)['type']).toBe('connector.message');
+
+    // Malformed percent-encoding in webhook connector name returns 400 without crashing hub.
+    const badEncode = await fetch(
+      `${runtime.httpEndpoint}/connectors/%/webhook`,
+      { method: 'POST', body: '{}' },
+    );
+    expect(badEncode.status).toBe(400);
+    const stillHealthy = await fetch(`${runtime.httpEndpoint}/health`);
+    expect(stillHealthy.status).toBe(200);
   });
 });

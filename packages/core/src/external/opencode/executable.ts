@@ -225,12 +225,22 @@ export function resolveOpenCodeExecutable(
   };
 }
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') {
+    end--;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
 export function parseOpenCodeVersionOutput(output: string): string | undefined {
   const trimmed = output.trim();
   if (!trimmed) {
     return undefined;
   }
-  const match = trimmed.match(/v?(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)/);
+  const match = trimmed.match(
+    /(?<![0-9A-Za-z])v?(\d{1,12}\.\d{1,12}\.\d{1,12}(?:[-+][0-9A-Za-z.-]{1,64})?)(?![0-9A-Za-z.-])/,
+  );
   if (match) {
     return match[1];
   }
@@ -292,7 +302,7 @@ export async function probeOpenCodeServiceUrl(
 ): Promise<string | undefined> {
   const envUrl = (env ?? process.env)['OPENCODE_SERVER_URL']?.trim();
   if (envUrl && /^https?:\/\//i.test(envUrl)) {
-    return envUrl.replace(/\/+$/, '');
+    return stripTrailingSlashes(envUrl);
   }
 
   try {
@@ -302,7 +312,7 @@ export async function probeOpenCodeServiceUrl(
     });
     const combined = `${result.stdout}\n${result.stderr}`;
     const urlMatch = combined.match(/https?:\/\/[^\s"'<>]+/i);
-    return urlMatch ? urlMatch[0].replace(/\/+$/, '') : undefined;
+    return urlMatch ? stripTrailingSlashes(urlMatch[0]) : undefined;
   } catch {
     return undefined;
   }
