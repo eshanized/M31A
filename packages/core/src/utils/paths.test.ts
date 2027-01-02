@@ -553,6 +553,12 @@ describe('shortenPath', () => {
         ),
       ).toBe('C\\...\\directory\\name\\file.txt');
     });
+
+    it('shortens forward-slash drive paths by segment', () => {
+      expect(
+        shortenPath('C:/path/to/a/very/long/directory/name/file.txt', 30),
+      ).toBe('C:/path/.../name/file.txt');
+    });
   });
 
   describe.skipIf(process.platform !== 'win32')('on Windows', () => {

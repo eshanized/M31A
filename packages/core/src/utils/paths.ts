@@ -152,11 +152,21 @@ export function shortenPath(filePath: string, maxLen: number = 35): string {
   const pathModule = isWindowsStylePath ? path.win32 : path.posix;
   const parsedPath = pathModule.parse(filePath);
   const root = parsedPath.root;
-  const separator = pathModule.sep;
+  // Windows-style paths may use '/' (e.g. C:/...); win32.sep is always '\\',
+  // so derive the separator from the input to stay segment-aware.
+  const separator = isWindowsStylePath
+    ? filePath.includes('\\')
+      ? '\\'
+      : '/'
+    : pathModule.sep;
 
   // Get segments of the path *after* the root
   const relativePath = filePath.substring(root.length);
-  const segments = relativePath.split(separator).filter((s) => s !== ''); // Filter out empty segments
+  const segments = (
+    isWindowsStylePath
+      ? relativePath.split(/[\\/]+/)
+      : relativePath.split(separator)
+  ).filter((s) => s !== ''); // Filter out empty segments
 
   // Handle cases with no segments after root (e.g., "/", "C:\") or only one segment
   if (segments.length <= 1) {
