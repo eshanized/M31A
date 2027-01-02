@@ -143,9 +143,16 @@ export function shortenPath(filePath: string, maxLen: number = 35): string {
     )}`;
   };
 
-  const parsedPath = path.parse(filePath);
+  // Parse by the path's own style, not the host platform: a POSIX-style
+  // path on Windows (or vice versa) must still split into segments,
+  // otherwise it falls back to simple truncation and renders differently
+  // per host (e.g. snapshot tests with mocked '/home/...' paths).
+  const isWindowsStylePath =
+    filePath.includes('\\') || /^[a-zA-Z]:/.test(filePath);
+  const pathModule = isWindowsStylePath ? path.win32 : path.posix;
+  const parsedPath = pathModule.parse(filePath);
   const root = parsedPath.root;
-  const separator = path.sep;
+  const separator = pathModule.sep;
 
   // Get segments of the path *after* the root
   const relativePath = filePath.substring(root.length);

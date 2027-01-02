@@ -538,6 +538,23 @@ describe('shortenPath', () => {
     });
   });
 
+  describe('cross-style paths (any platform)', () => {
+    it('shortens POSIX-style paths by segment regardless of host platform', () => {
+      expect(shortenPath('/home/dev/workspace/M31A', 20)).toBe(
+        '/home/.../M31A',
+      );
+    });
+
+    it('shortens Windows-style paths by segment regardless of host platform', () => {
+      expect(
+        shortenPath(
+          'C\\path\\to\\a\\very\\long\\directory\\name\\file.txt',
+          30,
+        ),
+      ).toBe('C\\...\\directory\\name\\file.txt');
+    });
+  });
+
   describe.skipIf(process.platform !== 'win32')('on Windows', () => {
     it('should not shorten a path that is shorter than maxLen', () => {
       const p = 'C\\Users\\Test\\file.txt';
