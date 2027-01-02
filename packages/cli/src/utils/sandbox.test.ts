@@ -128,6 +128,9 @@ describe('getSandboxProviderEnvVars', () => {
     RAPIDROUTER_API_KEY: 'rr-secret',
     RAPIDROUTER_BASE_URL: 'https://rapidrouter.ai/api/v1',
     RAPIDROUTER_MODEL: 'rapidrouter/auto',
+    FREEAI_API_KEY: 'fai-secret',
+    FREEAI_BASE_URL: 'https://www.freeai.com/api/v1',
+    FREEAI_MODEL: 'auto/coding:free',
     M31A_MODEL: 'llama-3.3-70b-versatile',
   };
 
@@ -155,6 +158,19 @@ describe('getSandboxProviderEnvVars', () => {
     expect(vars['OPENROUTER_API_KEY']).toBeUndefined();
     expect(vars['NVIDIA_API_KEY']).toBeUndefined();
     expect(vars['M31A_PROVIDER']).toBe('rapidrouter');
+  });
+
+  it('forwards FreeAI credentials and overrides only for the active provider', () => {
+    const vars = getSandboxProviderEnvVars(
+      { getActiveProvider: () => 'freeai' } as unknown as Config,
+      env,
+    );
+    expect(vars['FREEAI_API_KEY']).toBe('fai-secret');
+    expect(vars['FREEAI_BASE_URL']).toBe('https://www.freeai.com/api/v1');
+    expect(vars['FREEAI_MODEL']).toBe('auto/coding:free');
+    expect(vars['RAPIDROUTER_API_KEY']).toBeUndefined();
+    expect(vars['NVIDIA_API_KEY']).toBeUndefined();
+    expect(vars['M31A_PROVIDER']).toBe('freeai');
   });
 
   it('defaults to NIM forwarding when no provider is configured', () => {

@@ -165,6 +165,7 @@ describe('<Sidebar /> visual snapshots', () => {
     vi.stubEnv('TOKENROUTER_API_KEY', '');
     vi.stubEnv('ORCAROUTER_API_KEY', '');
     vi.stubEnv('RAPIDROUTER_API_KEY', '');
+    vi.stubEnv('FREEAI_API_KEY', '');
     vi.stubEnv('CLOUDFLARE_API_TOKEN', '');
     vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '');
     vi.stubEnv('M31A_REDUCED_MOTION', '');

@@ -423,14 +423,14 @@ describe('<SidebarConfigDialog />', () => {
       expect(lastFrame()).toMatch(
         new RegExp(`> \\[${Icons.success}\\] API key status`),
       );
-      expect(lastFrame()).toContain('api keys (1/7)');
+      expect(lastFrame()).toContain('api keys (1/8)');
     });
     act(() => {
       stdin.write('\r');
     });
     await waitFor(() => {
       expect(lastFrame()).toMatch(/> \[ \] API key status/);
-      expect(lastFrame()).not.toContain('api keys (1/7)');
+      expect(lastFrame()).not.toContain('api keys (1/8)');
     });
     unmount();
   });

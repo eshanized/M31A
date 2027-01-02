@@ -113,10 +113,10 @@ const PROVIDER_CASES = [
   },
 ];
 
-describe('Provider conformance suite (all 7 built-ins + custom endpoint)', () => {
+describe('Provider conformance suite (all 8 built-ins + custom endpoint)', () => {
   describe('Metadata and single-source-of-truth consistency', () => {
     it('defines complete metadata for every built-in provider', () => {
-      expect(BUILT_IN_PROVIDER_IDS).toHaveLength(7);
+      expect(BUILT_IN_PROVIDER_IDS).toHaveLength(8);
       for (const id of BUILT_IN_PROVIDER_IDS) {
         const meta = BUILT_IN_PROVIDER_METADATA[id];
         expect(meta.id).toBe(id);

@@ -42,8 +42,9 @@
     <text x="0" y="155" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="855" y="155" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="172" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="172" fill="#8d9893" textLength="207" lengthAdjust="spacingAndGlyphs"> Cloudflare Workers AI </text>
-    <text x="234" y="172" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs">(/ switch)</text>
+    <text x="18" y="172" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs"> FreeAI </text>
+    <text x="99" y="172" fill="#8d9893" textLength="207" lengthAdjust="spacingAndGlyphs"> Cloudflare Workers AI </text>
+    <text x="315" y="172" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs">(/ switch)</text>
     <text x="855" y="172" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="189" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="855" y="189" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>

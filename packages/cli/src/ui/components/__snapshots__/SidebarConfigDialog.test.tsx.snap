@@ -24,7 +24,7 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │    [ ] context-used                                                                ┃ github · Connected           ┃  │
 │     Context window usage (used / total, remaining, and percentage when space       ┃ diff                         ┃  │
 │    permits)                                                                        ┃ +12 -4                       ┃  │
-│    [ ] memory-usage                                                                ┃ api keys (1/7)               ┃  │
+│    [ ] memory-usage                                                                ┃ api keys (1/8)               ┃  │
 │     Memory used by the application                                                 ┃ 1 M31A.md file · 1 MCP serv… ┃  │
 │    [ ] session-id                                                                  ┃ turns: 0          Alt+S hide ┃  │
 │     Unique identifier for the current session                                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
@@ -81,7 +81,7 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │    [] mcp-status                                              ┃ 38/50 free today · 12 left … ┃  │
 │     Live MCP server connections, effective configuration       ┃ MCP servers                  ┃  │
 │    scope, capabilities, and session usage                      ┃ github · Connected           ┃  │
-│    [ ] context-used                                            ┃ api keys (1/7)               ┃  │
+│    [ ] context-used                                            ┃ api keys (1/8)               ┃  │
 │     Context window usage (used / total, remaining, and         ┃ 1 M31A.md file · 1 MCP serv… ┃  │
 │    percentage when space permits)                              ┃ turns: 0          Alt+S hide ┃  │
 │    [ ] memory-usage                                            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
@@ -146,7 +146,7 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │    [] mcp-status                                              ┃ 38/50 free today · 12 left … ┃  │
 │     Live MCP server connections, effective configuration       ┃ MCP servers                  ┃  │
 │    scope, capabilities, and session usage                      ┃ github · Connected           ┃  │
-│    [ ] context-used                                            ┃ api keys (1/7)               ┃  │
+│    [ ] context-used                                            ┃ api keys (1/8)               ┃  │
 │     Context window usage (used / total, remaining, and         ┃ 1 M31A.md file · 1 MCP serv… ┃  │
 │    percentage when space permits)                              ┃ turns: 0          Alt+S hide ┃  │
 │    [ ] memory-usage                                            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
@@ -204,7 +204,7 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │    [] model-name                                              ┃ nvidia/nemotron-3-ultra-550… ┃  │
 │     Current model identifier                                   ┃ 38/50 free today · 12 left … ┃  │
 │    [] openrouter-quota                                        ┃ github · Connected           ┃  │
-│     OpenRouter free-model daily allowance, key spending when   ┃ api keys (1/7)               ┃  │
+│     OpenRouter free-model daily allowance, key spending when   ┃ api keys (1/8)               ┃  │
 │    reported, and M31A-observed requests per minute (this       ┃ 1 M31A.md file · 1 MCP serv… ┃  │
 │    process only)                                               ┃ turns: 0          Alt+S hide ┃  │
 │    [] mcp-status                                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
