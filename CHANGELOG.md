@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [v2.8.0] - 2027-01-02
+
 ### Added
 
 - **FreeAI built-in provider (`@m31a/core`, `@m31a/cli`):** Added first-class
@@ -18,7 +20,55 @@ and this project adheres to
   `stream_options`/`seed`/`stop`/`top_k`; `reasoning_effort` only when discovery
   advertises reasoning) and a dedicated discovery adapter that maps `free: true`
   catalogue entries to zero-cost pricing and excludes tool-selection-only
-  entries (`#409`).
+  entries (`#409`, `#410`).
+
+### Changed
+
+- **Simplified workspace sidebar (`@m31a/cli`, `docs/`):** Refactored the
+  sidebar into dashboard cards by removing duplicate API-key lists, the
+  duplicate auth row, MCP status, skill activity, OpenRouter quota, hostname,
+  session ID, and memory usage sections, along with obsolete sidebar-only
+  components, settings, keybindings, docs, tests, and snapshots. Preserved
+  intra-card item ordering and memoized `hasTodos` (`#411`).
+- **Chocolatey packaging (`packaging/`, `scripts/`):** Added the Chocolatey icon
+  and description with listing validation (`#381`).
+- **Dependencies & CI:** Updated `ink-gradient` (`4.0.1`), `open` (`11.0.4`),
+  `cross-env` (`10.1.0`), `lint-staged` (`17.7.0`), `@types/minimatch`
+  (`6.0.0`), remote-cloud Node Docker base (`#383`), and GitHub Actions
+  dependencies (`#384`).
+
+### Fixed
+
+- **Security & ReDoS hardening (`@m31a/core`, `@m31a/cli`):** Resolved confirmed
+  code-scanning alerts and polynomial ReDoS patterns; hardened GNU `sort` (`-R`,
+  `-T`, and unambiguous long-option prefixes), `rg`, and `uniq` policy checks,
+  `git_diff` combined-diff (`--cc`/`--combined`) and `--stat` pipe filtering,
+  OpenCode version token parsing, and chained/subscript call detection in the
+  Python impact provider (`#406`).
+- **Transactional `apply_patch` rollback (`@m31a/core`):** Added pre-flight
+  checks and reverse-order rollback journaling for partial commits on failure,
+  including indeterminate rejected mutations, move source `ENOENT`, and
+  final-operation aborts (`#212`, `#405`).
+- **Provider audit & protocol fixes (`@m31a/core`, `@m31a/cli`):** Fixed
+  TokenRouter, NVIDIA NIM, OpenRouter, Cloudflare Workers AI, and protocol
+  generator bugs (`#401`, `#402`, `#403`), enforced `allowedFunctionNames` in
+  OpenAI tool mapping (`#400`), hardened upstream `429` handling, error
+  surfacing, and discovery auth checks (`#399`), and separated unindexed tool
+  calls when the first ID is missing (`#395`).
+- **Sandboxed search & Plan mode FS (`@m31a/core`):** Fixed sandboxed ripgrep
+  and SEA discovery, `grep` fallback behavior, and Plan mode filesystem calls
+  (`#407`).
+- **Background output cancellation (`@m31a/core`):** Made
+  `read_background_output` delay cancellation-aware and bounded to `[0, 30000]`
+  ms (`#210`, `#404`).
+- **Hooks & search correctness (`@m31a/core`):** Excluded thought parts from
+  GenAI hook payloads (`#380`, `#398`) and prevented `SearchText` false empty
+  results (`#396`, `#397`).
+- **Path & test portability (`@m31a/core`, `@m31a/cli`):** Parsed `shortenPath`
+  by path style while keeping POSIX absolute paths with literal backslashes
+  POSIX-styled (`#410`), fixed Windows path/line-ending test portability
+  (`#408`), and resolved team persistence, dialog edit, and perf header test
+  races (`54aab99f`).
 
 ## [v2.7.1] - 2026-12-29
 
