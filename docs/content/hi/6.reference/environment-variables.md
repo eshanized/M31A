@@ -27,6 +27,9 @@ M31A एनवायरनमेंट वेरिएबल्स को सी
 | `RAPIDROUTER_API_KEY` | `rapidrouter` प्रोवाइडर के लिए RapidRouter API की। |
 | `RAPIDROUTER_BASE_URL` | RapidRouter बेस URL ओवरराइड (डिफ़ॉल्ट `https://rapidrouter.ai/api/v1`)। |
 | `RAPIDROUTER_MODEL` | RapidRouter डिफ़ॉल्ट मॉडल ओवरराइड (डिफ़ॉल्ट `rapidrouter/auto`)। |
+| `FREEAI_API_KEY` | `freeai` प्रोवाइडर के लिए FreeAI API की। |
+| `FREEAI_BASE_URL` | FreeAI बेस URL ओवरराइड (डिफ़ॉल्ट `https://www.freeai.com/api/v1`)। |
+| `FREEAI_MODEL` | FreeAI डिफ़ॉल्ट मॉडल ओवरराइड (डिफ़ॉल्ट `auto/coding:free`)। |
 | `CLOUDFLARE_API_TOKEN` | Workers AI inference और model discovery के लिए Cloudflare API token। |
 | `CLOUDFLARE_ACCOUNT_ID` | 32-अक्षरों वाली hexadecimal Cloudflare Account ID; account-scoped endpoint बनाने के लिए उपयोग की जाती है। |
 | `CLOUDFLARE_MODEL` | Cloudflare Workers AI मॉडल ओवरराइड (डिफ़ॉल्ट `@cf/zai-org/glm-4.7-flash`)। |

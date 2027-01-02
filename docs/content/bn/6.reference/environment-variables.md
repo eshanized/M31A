@@ -27,6 +27,9 @@ M31A এনভায়রনমেন্ট ভেরিয়েবল সরাস�
 | `RAPIDROUTER_API_KEY` | `rapidrouter` প্রোভাইডারের জন্য RapidRouter API কী। |
 | `RAPIDROUTER_BASE_URL` | RapidRouter বেস URL ওভাররাইড (ডিফল্ট `https://rapidrouter.ai/api/v1`)। |
 | `RAPIDROUTER_MODEL` | RapidRouter ডিফল্ট মডেল ওভাররাইড (ডিফল্ট `rapidrouter/auto`)। |
+| `FREEAI_API_KEY` | `freeai` প্রোভাইডারের জন্য FreeAI API কী। |
+| `FREEAI_BASE_URL` | FreeAI বেস URL ওভাররাইড (ডিফল্ট `https://www.freeai.com/api/v1`)। |
+| `FREEAI_MODEL` | FreeAI ডিফল্ট মডেল ওভাররাইড (ডিফল্ট `auto/coding:free`)। |
 | `CLOUDFLARE_API_TOKEN` | Workers AI inference এবং model discovery-এর জন্য Cloudflare API token। |
 | `CLOUDFLARE_ACCOUNT_ID` | ৩২-অক্ষরের hexadecimal Cloudflare Account ID; account-scoped endpoint তৈরি করতে ব্যবহৃত হয়। |
 | `CLOUDFLARE_MODEL` | Cloudflare Workers AI মডেল ওভাররাইড (ডিফল্ট `@cf/zai-org/glm-4.7-flash`)। |

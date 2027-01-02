@@ -29,7 +29,7 @@ ESLint वर्कस्पेस के बीच पैकेज इम्प
 
 ## मुख्य सबसिस्टम्स
 
-- **प्रोवाइडर रजिस्ट्री और मॉडल कैटलॉग** — `packages/core/src/providers/registry.ts` और `packages/core/src/providers/catalogue/` बिल्ट-इन (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) और कस्टम प्रोवाइडर (`openai-chat`, `openai-responses`, और `anthropic` वायर प्रोटोकॉल सहित), मानकीकृत मेटाडेटा/कम्पैटिबिलिटी हेल्पर्स और कैटलॉग कैशिंग संभालते हैं।
+- **प्रोवाइडर रजिस्ट्री और मॉडल कैटलॉग** — `packages/core/src/providers/registry.ts` और `packages/core/src/providers/catalogue/` बिल्ट-इन (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`, `freeai`) और कस्टम प्रोवाइडर (`openai-chat`, `openai-responses`, और `anthropic` वायर प्रोटोकॉल सहित), मानकीकृत मेटाडेटा/कम्पैटिबिलिटी हेल्पर्स और कैटलॉग कैशिंग संभालते हैं।
 - **टूल सिस्टम** — `packages/core/src/tools/`; [बिल्ट-इन टूल्स](/hi/guides/tools) देखें।
 - **पॉलिसी इंजन** — `packages/core/src/policy/`; [अप्रूवल मोड्स](/hi/guides/approval-modes) देखें।
 - **कॉन्टेक्स्ट कम्प्रेशन** — `packages/core/src/context/`; [सेशन्स और कॉन्टेक्स्ट](/hi/guides/sessions-and-context) देखें।

@@ -33,7 +33,7 @@ than relative paths across workspaces.
 5. **Agent loop** — prompts are constructed with workspace context (`M31A.md`,
    include directories), sent through the active provider generator (`nvidia-nim`
    via `NvidiaNimContentGenerator`, or `groq` / `openrouter` / `tokenrouter` /
-   `orcarouter` / `rapidrouter` / `cloudflare-workers-ai` / custom
+   `orcarouter` / `rapidrouter` / `cloudflare-workers-ai` / `freeai` / custom
    OpenAI-compatible providers
    via `OpenAICompatibleChatGenerator`), and
    streamed back into the Ink UI or headless output. Active provider and model
@@ -49,7 +49,7 @@ than relative paths across workspaces.
   `packages/core/src/providers/registry.ts` and
   `packages/core/src/providers/catalogue/` manage built-in (`nvidia-nim`,
   `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`,
-  `cloudflare-workers-ai`)
+  `cloudflare-workers-ai`, `freeai`)
   and custom providers (supporting `openai-chat`, `openai-responses`, and
   `anthropic` wire protocols), standardized metadata and compatibility helpers,
   per-provider discovery adapters, normalized model metadata/pricing, and

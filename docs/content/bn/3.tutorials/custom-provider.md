@@ -3,10 +3,10 @@ title: একটি কাস্টম প্রোভাইডার কনফ�
 description: এনভায়রনমেন্ট ভেরিয়েবল এবং ফ্ল্যাগ দিয়ে M31A-কে OpenAI-সামঞ্জস্যপূর্ণ এন্ডপয়েন্টে পয়েন্ট করুন, তারপর মডেলগুলো এবং একটি বাস্তব রিকোয়েস্ট ভেরিফাই করুন।
 ---
 
-M31A-তে ছয়টি built-in first-class provider রয়েছে: NVIDIA NIM
+M31A-তে আটটি built-in first-class provider রয়েছে: NVIDIA NIM
 (`nvidia-nim`), Groq (`groq`), OpenRouter (`openrouter`), TokenRouter
-(`tokenrouter`), OrcaRouter (`orcarouter`), RapidRouter (`rapidrouter`), এবং Cloudflare Workers AI
-(`cloudflare-workers-ai`)। M31A custom OpenAI-compatible endpoint-ও সমর্থন
+(`tokenrouter`), OrcaRouter (`orcarouter`), RapidRouter (`rapidrouter`), Cloudflare Workers AI
+(`cloudflare-workers-ai`) এবং FreeAI (`freeai`)। M31A custom OpenAI-compatible endpoint-ও সমর্থন
 করে, যেমন local vLLM server বা corporate gateway।
 
 Built-in provider-গুলোর নিজস্ব default এবং credential handling রয়েছে। Custom
