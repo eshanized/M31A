@@ -17,7 +17,7 @@ import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
 import { createMockWorkspaceContext } from '../test-utils/mockWorkspaceContext.js';
 import { DEFAULT_FILE_FILTERING_OPTIONS } from '../config/constants.js';
-import { isSubpath } from '../utils/paths.js';
+import { isSubpath, resolveToRealPath } from '../utils/paths.js';
 import { LSTool } from './ls.js';
 import { GlobTool } from './glob.js';
 import { ReadManyFilesTool } from './read-many-files.js';
@@ -247,7 +247,7 @@ describe('filesystem backend routing (#202)', () => {
 
   it('routes ls, glob, read_many_files, grep, write_file, edit, and apply_patch through a backend-only workspace absent from host', async () => {
     const virtualRoot = path.join(
-      fs.realpathSync(os.tmpdir()),
+      resolveToRealPath(os.tmpdir()),
       `m31a-virtual-only-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     expect(fs.existsSync(virtualRoot)).toBe(false);
@@ -294,7 +294,9 @@ describe('filesystem backend routing (#202)', () => {
       .build({ file_path: nestedFile, content: 'export const n = 1;\n' })
       .execute({ abortSignal });
     expect(writeResult.error).toBeUndefined();
-    expect(backend.files.get(nestedFile)).toBe('export const n = 1;\n');
+    // New files use the host line ending; edits and patches preserve it.
+    const eol = os.EOL;
+    expect(backend.files.get(nestedFile)).toBe(`export const n = 1;${eol}`);
     expect(backend.createdDirs).toContain(path.dirname(nestedFile));
     expect(fs.existsSync(virtualRoot)).toBe(false);
 
@@ -308,7 +310,7 @@ describe('filesystem backend routing (#202)', () => {
       })
       .execute({ abortSignal });
     expect(editResult.error).toBeUndefined();
-    expect(backend.files.get(nestedFile)).toBe('export const n = 2;\n');
+    expect(backend.files.get(nestedFile)).toBe(`export const n = 2;${eol}`);
 
     // apply_patch add + update + move + delete
     const movedFile = path.join(virtualRoot, 'moved', 'renamed.ts');
@@ -330,7 +332,7 @@ describe('filesystem backend routing (#202)', () => {
       .execute({ abortSignal });
     expect(patchResult.error).toBeUndefined();
     expect(backend.files.get(addedFile)).toBe('export const added = true;\n');
-    expect(backend.files.get(movedFile)).toBe('export const n = 3;\n');
+    expect(backend.files.get(movedFile)).toBe(`export const n = 3;${eol}`);
     expect(backend.files.has(nestedFile)).toBe(false);
     expect(backend.files.has(virtualFile)).toBe(false);
     expect(backend.deletedPaths).toContain(nestedFile);

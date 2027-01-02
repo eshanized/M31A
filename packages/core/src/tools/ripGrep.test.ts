@@ -165,6 +165,10 @@ describe('RipGrepTool', () => {
     mockSpawn.mockReset();
     mockSpawn.mockImplementation(createMockSpawn());
     tempRootDir = await fs.mkdtemp(path.join(os.tmpdir(), 'grep-tool-root-'));
+    // Canonicalize the temp root so paths built here match the paths resolved
+    // by the filesystem service (Windows returns an 8.3 short path from
+    // os.tmpdir() but expands it in realpath).
+    tempRootDir = resolveToRealPath(tempRootDir);
 
     mockConfig = createMockConfig(tempRootDir);
 
