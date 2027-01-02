@@ -19,7 +19,9 @@ export class HybridTokenStorage extends BaseTokenStorage {
   }
 
   private async initializeStorage(): Promise<TokenStorage> {
-    const forceFileStorage = process.env[FORCE_FILE_STORAGE_ENV_VAR] === 'true';
+    const forceFileStorage =
+      process.env[FORCE_FILE_STORAGE_ENV_VAR] === 'true' ||
+      process.env['M31A_FORCE_ENCRYPTED_FILE_STORAGE'] === 'true';
 
     const keychainStorage = new KeychainTokenStorage(this.serviceName);
     this.storage = keychainStorage;

@@ -213,7 +213,7 @@ describe('validateAuthMethod (legacy path without config)', () => {
 
   it('should return an error message for USE_NVIDIA_NIM if NVIDIA_API_KEY is not set', async () => {
     expect(await validateAuthMethod(AuthType.USE_NVIDIA_NIM)).toBe(
-      'When using NVIDIA NIM, you must specify the NVIDIA_API_KEY environment variable.\\n' +
+      'When using NVIDIA NIM, you must specify the NVIDIA_API_KEY environment variable.\n' +
         'Update your environment and try again (no reload needed if using .env)!',
     );
   });

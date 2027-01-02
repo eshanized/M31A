@@ -1108,6 +1108,7 @@ export async function loadCliConfig(
 
   const contextManagement = {
     enabled: !!profileSelector,
+    ...(settings.contextManagement ?? {}),
   };
 
   return new Config({

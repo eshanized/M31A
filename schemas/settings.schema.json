@@ -313,11 +313,11 @@
       "properties": {
         "format": {
           "title": "Output Format",
-          "description": "The format of the CLI output. Can be `text` or `json`.",
-          "markdownDescription": "The format of the CLI output. Can be `text` or `json`.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `text`",
+          "description": "The format of the CLI output. Can be `text`, `json`, or `stream-json`.",
+          "markdownDescription": "The format of the CLI output. Can be `text`, `json`, or `stream-json`.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `text`",
           "default": "text",
           "type": "string",
-          "enum": ["text", "json"]
+          "enum": ["text", "json", "stream-json"]
         }
       },
       "additionalProperties": false

@@ -8,6 +8,7 @@ import process from 'node:process';
 import prompts from 'prompts';
 import type { Argv, CommandModule } from 'yargs';
 import {
+  AuthType,
   isBinaryAvailable,
   tildeifyPath,
   writeToStderr,
@@ -1156,7 +1157,7 @@ export async function runRemoteCommand(
 
       const settings = loadSettings();
       const selectedAuth =
-        settings.merged.security.auth.selectedType || 'nvidia-nim';
+        settings.merged.security.auth.selectedType || AuthType.USE_NVIDIA_NIM;
       const authError = await validateAuthMethod(selectedAuth);
       if (authError) {
         issues += 1;

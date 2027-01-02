@@ -12,6 +12,15 @@ interface IDevTools {
   getPort(): number;
 }
 
+function getDevToolsPort(): number {
+  const raw = process.env['M31A_DEVTOOLS_PORT'];
+  if (!raw) return DEFAULT_DEVTOOLS_PORT;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isInteger(parsed) && parsed > 0 && parsed <= 65535
+    ? parsed
+    : DEFAULT_DEVTOOLS_PORT;
+}
+
 const DEFAULT_DEVTOOLS_PORT = 25417;
 const DEFAULT_DEVTOOLS_HOST = '127.0.0.1';
 const MAX_PROMOTION_ATTEMPTS = 3;
@@ -97,7 +106,7 @@ async function handlePromotion(config: Config) {
   try {
     const result = await startOrJoinDevTools(
       DEFAULT_DEVTOOLS_HOST,
-      DEFAULT_DEVTOOLS_PORT,
+      getDevToolsPort(),
     );
     addNetworkTransport(config, result.host, result.port, () =>
       handlePromotion(config),
@@ -142,25 +151,23 @@ export function startDevToolsServer(config: Config): Promise<string> {
 async function startDevToolsServerImpl(config: Config): Promise<string> {
   const onReconnectFailed = () => handlePromotion(config);
 
+  const configuredPort = getDevToolsPort();
   // Probe for an existing DevTools server
-  const existing = await probeDevTools(
-    DEFAULT_DEVTOOLS_HOST,
-    DEFAULT_DEVTOOLS_PORT,
-  );
+  const existing = await probeDevTools(DEFAULT_DEVTOOLS_HOST, configuredPort);
 
   let host = DEFAULT_DEVTOOLS_HOST;
-  let port = DEFAULT_DEVTOOLS_PORT;
+  let port = configuredPort;
 
   if (existing) {
     debugLogger.log(
-      `DevTools (existing) at: http://${DEFAULT_DEVTOOLS_HOST}:${DEFAULT_DEVTOOLS_PORT}`,
+      `DevTools (existing) at: http://${DEFAULT_DEVTOOLS_HOST}:${configuredPort}`,
     );
   } else {
     // No existing server — start (or join if we lose the race)
     try {
       const result = await startOrJoinDevTools(
         DEFAULT_DEVTOOLS_HOST,
-        DEFAULT_DEVTOOLS_PORT,
+        configuredPort,
       );
       host = result.host;
       port = result.port;

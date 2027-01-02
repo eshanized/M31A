@@ -54,7 +54,8 @@ export function useDevToolsData() {
             next[idx] = log;
             return next;
           }
-          return [...prev, log];
+          const next = [...prev, log];
+          return next.length > 200 ? next.slice(-200) : next;
         });
       } catch {
         // Malformed network event — ignore

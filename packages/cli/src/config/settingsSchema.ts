@@ -569,11 +569,13 @@ const SETTINGS_SCHEMA = {
         category: 'General',
         requiresRestart: false,
         default: 'text',
-        description: 'The format of the CLI output. Can be `text` or `json`.',
+        description:
+          'The format of the CLI output. Can be `text`, `json`, or `stream-json`.',
         showInDialog: true,
         options: [
           { value: 'text', label: 'Text' },
           { value: 'json', label: 'JSON' },
+          { value: 'stream-json', label: 'Stream JSON' },
         ],
       },
     },
