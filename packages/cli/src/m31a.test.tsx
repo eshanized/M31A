@@ -28,6 +28,7 @@ import { start_sandbox } from './utils/sandbox.js';
 import { resolveFolderTrustForSandbox } from './utils/sandboxFolderTrust.js';
 import { validateNonInteractiveAuth } from './validateNonInterActiveAuth.js';
 import os from 'node:os';
+import path from 'node:path';
 import v8 from 'node:v8';
 import { loadSettings, type LoadedSettings } from './config/settings.js';
 import {
@@ -229,11 +230,17 @@ vi.mock('./utils/events.js', async (importOriginal) => {
 
 import * as readStdinModule from './utils/readStdin.js';
 
-vi.mock('./utils/sandbox.js', () => ({
-  sandbox_command: vi.fn(() => ''), // Default to no sandbox command
-  start_sandbox: vi.fn(() => Promise.resolve()), // Mock as an async function that resolves
-  resolveSandboxRuntimeDir: vi.fn(() => '/home/user/.m31a/sandbox-runtime'),
-}));
+vi.mock('./utils/sandbox.js', async () => {
+  const osModule = await import('node:os');
+  const pathModule = await import('node:path');
+  return {
+    sandbox_command: vi.fn(() => ''), // Default to no sandbox command
+    start_sandbox: vi.fn(() => Promise.resolve()), // Mock as an async function that resolves
+    resolveSandboxRuntimeDir: vi.fn(() =>
+      pathModule.join(osModule.tmpdir(), 'm31a-test-sandbox-runtime'),
+    ),
+  };
+});
 
 vi.mock('./utils/sandboxFolderTrust.js', () => ({
   resolveFolderTrustForSandbox: vi.fn(() => Promise.resolve()),
@@ -789,7 +796,7 @@ describe('m31a.tsx main function kitty protocol', () => {
     // Parent aligns its runtime storage with the container runtime
     // directory before resolving the session (issue #179).
     expect(process.env['M31A_RUNTIME_DIR']).toBe(
-      '/home/user/.m31a/sandbox-runtime',
+      path.join(os.tmpdir(), 'm31a-test-sandbox-runtime'),
     );
     delete process.env['M31A_RUNTIME_DIR'];
     expect(processExitSpy).toHaveBeenCalledWith(0);

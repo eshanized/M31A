@@ -946,7 +946,7 @@ describe('MCPOAuthProvider', () => {
       delete configWithoutAuth.authorizationUrl;
       delete configWithoutAuth.tokenUrl;
 
-      mockFetch.mockResolvedValueOnce(
+      mockFetch.mockResolvedValue(
         createMockResponse({
           ok: false,
           status: 404,

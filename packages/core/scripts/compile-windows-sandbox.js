@@ -1,5 +1,3 @@
-/* eslint-env node */
-
 import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,

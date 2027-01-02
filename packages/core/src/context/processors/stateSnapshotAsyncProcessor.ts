@@ -104,14 +104,20 @@ export function createStateSnapshotAsyncProcessor(
                 new Set(priorSupersededDraftIds).size ===
                   priorSupersededDraftIds.length);
 
-            if (
-              !isSnapshotState(latest.payload.newText) ||
-              !validDraftCoverage ||
-              !validDraftAncestry
-            ) {
-              debugLogger.error(
-                '[StateSnapshotAsyncProcessor] Refusing to replace an invalid or stale accumulated snapshot draft.',
-              );
+            const isValidState = isSnapshotState(latest.payload.newText);
+            if (!isValidState || !validDraftCoverage || !validDraftAncestry) {
+              if (!isValidState || !validDraftAncestry) {
+                debugLogger.error(
+                  '[StateSnapshotAsyncProcessor] Refusing to replace an invalid accumulated snapshot draft.',
+                );
+              } else {
+                // A draft whose consumed IDs no longer align with the current
+                // targets is expected after concurrent masking, degradation, or
+                // compaction; retain it at debug level without failing noisy stderr.
+                debugLogger.debug(
+                  '[StateSnapshotAsyncProcessor] Refusing to replace a stale accumulated snapshot draft.',
+                );
+              }
               return;
             }
 

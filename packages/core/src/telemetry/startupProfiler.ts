@@ -27,6 +27,7 @@ export interface StartupPhaseHandle {
  */
 export class StartupProfiler {
   private phases: Map<string, StartupPhase> = new Map();
+  private generation = 0;
   private static instance: StartupProfiler;
 
   private constructor() {}
@@ -80,6 +81,7 @@ export class StartupProfiler {
     const startMarkName = this.getStartMarkName(phaseName);
     performance.mark(startMarkName, { detail: details });
 
+    const startGeneration = this.generation;
     const phase: StartupPhase = {
       name: phaseName,
       startCpuUsage: process.cpuUsage(),
@@ -92,9 +94,20 @@ export class StartupProfiler {
     // Return a handle that allows ending the phase without repeating the name
     return {
       end: (endDetails?: Record<string, string | number | boolean>) => {
+        if (this.generation !== startGeneration) {
+          return;
+        }
         this._end(phase, endDetails);
       },
     };
+  }
+
+  /**
+   * Returns true if the named phase has been started and not yet ended.
+   */
+  hasActivePhase(phaseName: string): boolean {
+    const phase = this.phases.get(phaseName);
+    return Boolean(phase && !phase.ended);
   }
 
   /**
@@ -237,8 +250,23 @@ export class StartupProfiler {
       performance.clearMeasures(phaseName);
     }
 
-    // Clear all phases.
+    // Clear all phases and advance generation so stale handles become no-ops.
     this.phases.clear();
+    this.generation++;
+  }
+
+  /**
+   * Clears all tracked phases and performance marks/measures without emitting
+   * metrics. Intended for test isolation when a previous run exited early.
+   */
+  reset(): void {
+    for (const phaseName of this.phases.keys()) {
+      performance.clearMarks(this.getStartMarkName(phaseName));
+      performance.clearMarks(this.getEndMarkName(phaseName));
+      performance.clearMeasures(phaseName);
+    }
+    this.phases.clear();
+    this.generation++;
   }
 }
 

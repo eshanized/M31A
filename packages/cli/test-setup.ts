@@ -1,7 +1,7 @@
 import './src/test-utils/envSetup.js';
 import { vi, beforeEach, afterEach } from 'vitest';
 import { format } from 'node:util';
-import { coreEvents, debugLogger } from '@m31a/core';
+import { coreEvents, debugLogger, startupProfiler } from '@m31a/core';
 import { themeManager } from './src/ui/themes/theme-manager.js';
 import { mockInkSpinner } from './src/test-utils/mockSpinner.js';
 
@@ -12,6 +12,10 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 
 // Increase max listeners to avoid warnings in large test suites
 coreEvents.setMaxListeners(100);
+
+const testCleanups = new Set<() => void>();
+(globalThis as { __m31aTestCleanups?: Set<() => void> }).__m31aTestCleanups =
+  testCleanups;
 
 import './src/test-utils/customMatchers.js';
 
@@ -110,6 +114,10 @@ afterEach(() => {
   debugSpy?.mockRestore();
 
   vi.unstubAllEnvs();
+  for (const fn of testCleanups) {
+    fn();
+  }
+  startupProfiler?.reset?.();
   if (actWarnings.length > 0) {
     const messages = actWarnings
       .map(({ message, stack }) => `${message}\n${stack}`)

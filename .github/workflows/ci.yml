@@ -110,12 +110,14 @@ jobs:
 
       - name: 'Run tests'
         env:
-          NO_COLOR: 'true'
           M31A_TRUST_WORKSPACE: 'true'
         run: |
           if [[ "${{ matrix.shard }}" == "cli" ]]; then
+            # @m31a/cli vitest.config.ts sets FORCE_COLOR=3 for color snapshots;
+            # avoid setting NO_COLOR here to prevent Node env-conflict warnings.
             npm run test:ci --workspace '@m31a/cli' -- --coverage.enabled=false
           else
+            export NO_COLOR='true'
             npm run test:ci --workspace '@m31a/core' --workspace '@m31a/genai' --workspace '@m31a/devtools' --workspace '@m31a/test-utils' --if-present -- --coverage.enabled=false
             npm run test:proof-graph:coverage --workspace '@m31a/core'
             npm run test:shell-environment:coverage --workspace '@m31a/core'
@@ -375,10 +377,9 @@ jobs:
 
       - name: 'Run deterministic performance scaling tests'
         env:
-          NO_COLOR: 'true'
           M31A_TRUST_WORKSPACE: 'true'
         run: |
-          npx --workspace '@m31a/core' vitest run src/utils/thoughtUtils.perf.test.ts src/context/historyPerf.test.ts --coverage.enabled=false
+          NO_COLOR='true' npx --workspace '@m31a/core' vitest run src/utils/thoughtUtils.perf.test.ts src/context/historyPerf.test.ts --coverage.enabled=false
           npx --workspace '@m31a/cli' vitest run src/ui/components/messages/ThinkingMessage.perf.test.tsx --coverage.enabled=false
 
       - name: 'Measure bundle cold --version startup'
