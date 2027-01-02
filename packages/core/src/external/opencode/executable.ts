@@ -239,7 +239,7 @@ export function parseOpenCodeVersionOutput(output: string): string | undefined {
     return undefined;
   }
   const match = trimmed.match(
-    /(?<![0-9A-Za-z])v?(\d{1,12}\.\d{1,12}\.\d{1,12}(?:[-+][0-9A-Za-z.-]{1,64})?)/,
+    /(?<![0-9A-Za-z])v?(\d{1,12}\.\d{1,12}\.\d{1,12}(?:[-+][0-9A-Za-z.-]{1,64})?)(?![0-9A-Za-z.-])/,
   );
   if (match) {
     return match[1];

@@ -77,6 +77,8 @@ describe('GitTools (git_status, git_diff)', () => {
       .execute({ abortSignal });
     expect(dirScoped.llmContent).toContain('+visible');
     expect(dirScoped.llmContent).not.toContain('super-secret-value');
+    expect(dirScoped.llmContent).not.toContain('.env');
+    expect(dirScoped.llmContent).toContain('1 sensitive file omitted');
 
     const statRes = await diffTool
       .build({ stat: true })

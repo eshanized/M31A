@@ -416,9 +416,26 @@ function isSafeToCallWithExec(
           }
           if (arg.startsWith('-')) {
             if (cmd === 'uniq' && !arg.startsWith('--')) {
+              const uniqKnownShortFlags = new Set([
+                'c',
+                'd',
+                'D',
+                'i',
+                'u',
+                'z',
+                'f',
+                's',
+                'w',
+              ]);
               let consumedNext = false;
+              let allKnownFlags = arg.length > 1;
               for (let j = 1; j < arg.length; j++) {
-                if (uniqValueShortFlags.has(arg[j])) {
+                const flag = arg[j];
+                if (!uniqKnownShortFlags.has(flag)) {
+                  allKnownFlags = false;
+                  break;
+                }
+                if (uniqValueShortFlags.has(flag)) {
                   if (j === arg.length - 1) {
                     const next = args[++i];
                     if (
@@ -436,7 +453,7 @@ function isSafeToCallWithExec(
                   break;
                 }
               }
-              if (consumedNext) {
+              if (consumedNext || allKnownFlags) {
                 continue;
               }
             }

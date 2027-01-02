@@ -795,7 +795,8 @@ function isReadOnlyGitInvocation(args: string[]): boolean {
 
 function isSafeSortInvocation(args: string[]): boolean {
   // Short flags in GNU sort that consume a value (either attached or next arg).
-  const valueShortFlags = new Set(['k', 't', 'T', 'S', 'R']);
+  // `-R` (--random-sort) takes no value; `-o` and `-T` are rejected below.
+  const valueShortFlags = new Set(['k', 't', 'S']);
   let passedDoubleDash = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -810,11 +811,13 @@ function isSafeSortInvocation(args: string[]): boolean {
       continue;
     }
     if (arg.startsWith('--')) {
+      const optName = arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : arg;
+      // Reject output, compress-program, and temporary-directory including
+      // unambiguous GNU long-option prefixes (e.g. --out=, --comp=, --temp=).
       if (
-        arg === '--output' ||
-        arg.startsWith('--output=') ||
-        arg === '--compress-program' ||
-        arg.startsWith('--compress-program=')
+        (optName.length >= 3 && '--output'.startsWith(optName)) ||
+        (optName.length >= 3 && '--temporary-directory'.startsWith(optName)) ||
+        (optName.length >= 4 && '--compress-program'.startsWith(optName))
       ) {
         return false;
       }
@@ -823,7 +826,7 @@ function isSafeSortInvocation(args: string[]): boolean {
     if (arg.startsWith('-')) {
       for (let j = 1; j < arg.length; j++) {
         const flag = arg[j];
-        if (flag === 'o') {
+        if (flag === 'o' || flag === 'T') {
           return false;
         }
         if (valueShortFlags.has(flag)) {

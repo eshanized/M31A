@@ -121,16 +121,21 @@ function filterSensitiveGitDiff(
     const kept: string[] = [];
     let omitted = 0;
     for (const line of lines) {
-      const pipeIdx = line.indexOf('|');
+      // Git's stat delimiter is the last `|`, so filenames containing `|`
+      // are checked in full.
+      const pipeIdx = line.lastIndexOf('|');
       if (pipeIdx !== -1) {
         const filePart = line.slice(0, pipeIdx).trim();
-        // Handle rename notation like `a => b` or `dir/{old => new}`
-        const isBlocked = filePart.includes('=>')
-          ? filePart
-              .replace(/[{}]/g, '')
-              .split('=>')
-              .some((part) => isBlockedGitDiffPath(part.trim(), cwd, config))
-          : isBlockedGitDiffPath(filePart, cwd, config);
+        // Handle rename notation like `a => b` or `dir/{old => new}` while
+        // also checking the literal path.
+        const isBlocked =
+          isBlockedGitDiffPath(filePart, cwd, config) ||
+          (filePart.includes(' => ')
+            ? filePart
+                .replace(/[{}]/g, '')
+                .split(' => ')
+                .some((part) => isBlockedGitDiffPath(part.trim(), cwd, config))
+            : false);
         if (isBlocked) {
           omitted++;
           continue;
@@ -146,18 +151,35 @@ function filterSensitiveGitDiff(
     return kept.join('\n');
   }
 
-  const sections = stdout.split(/^(?=diff --git )/m);
+  const sections = stdout.split(/^(?=diff --(?:git|cc|combined) )/m);
   const kept: string[] = [];
   let omitted = 0;
   for (const section of sections) {
-    if (!section.startsWith('diff --git ')) {
+    const isGitDiff = section.startsWith('diff --git ');
+    const isCombinedDiff =
+      section.startsWith('diff --cc ') ||
+      section.startsWith('diff --combined ');
+    if (!isGitDiff && !isCombinedDiff) {
+      // Fail closed on unrecognized diff sections so blocked hunks cannot
+      // leak via unexpected Git headers.
       if (section.trim()) {
-        kept.push(section);
+        omitted++;
       }
       continue;
     }
     const lines = section.split('\n');
-    const headerPaths = extractDiffHeaderPaths(lines[0] ?? '');
+    const firstLine = lines[0] ?? '';
+    const headerPaths = isGitDiff
+      ? extractDiffHeaderPaths(firstLine)
+      : [
+          unquoteGitPath(
+            firstLine.slice(
+              firstLine.startsWith('diff --cc ')
+                ? 'diff --cc '.length
+                : 'diff --combined '.length,
+            ),
+          ),
+        ];
     const extraPaths: string[] = [];
     for (const line of lines.slice(1)) {
       if (line.startsWith('--- ') || line.startsWith('+++ ')) {
@@ -166,7 +188,7 @@ function filterSensitiveGitDiff(
         extraPaths.push(unquoteGitPath(line.slice('rename from '.length)));
       } else if (line.startsWith('rename to ')) {
         extraPaths.push(unquoteGitPath(line.slice('rename to '.length)));
-      } else if (line.startsWith('@@ ')) {
+      } else if (line.startsWith('@@ ') || line.startsWith('@@@ ')) {
         break;
       }
     }

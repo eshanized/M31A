@@ -492,10 +492,11 @@ export class PythonLanguageProvider implements LanguageProvider {
         });
       }
 
-      // Extract calls in expressions
+      // Extract calls in expressions (including chained calls like foo().bar()
+      // and subscript calls like items[0].run()).
       const loc = makeLineLoc(normalizedFilePath, lineNo, rawLine);
       const callRegex =
-        /(?<![A-Za-z0-9_.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*\(/g;
+        /(?:(?<![A-Za-z0-9_.])|(?<=[)\]]\.))([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*\(/g;
       let match: RegExpExecArray | null;
       while ((match = callRegex.exec(trimmed)) !== null) {
         const parts = match[1].split('.');
