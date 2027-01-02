@@ -40,8 +40,14 @@ export class JsonRpcTransport {
     const logger: Logger = {
       error: (message: string) => {
         // Suppress expected write-after-end messages raised while tearing down
-        // the transport after close/dispose has already started.
-        if (this.closed && message.includes('ERR_STREAM_WRITE_AFTER_END')) {
+        // the transport after close/dispose has already started. Match both
+        // the Node error code and message text since vscode-jsonrpc Logger
+        // often receives only "write after end".
+        if (
+          this.closed &&
+          (message.includes('ERR_STREAM_WRITE_AFTER_END') ||
+            message.includes('write after end'))
+        ) {
           debugLogger.debug(
             `[LSP:${options.serverId}] Ignoring post-close JSON-RPC error: ${message}`,
           );

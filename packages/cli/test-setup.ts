@@ -103,21 +103,26 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (originalConsoleError) {
-    console.error = originalConsoleError;
-    originalConsoleError = undefined;
-  }
+  try {
+    // Unmount leaked Ink trees before restoring console.error so any
+    // cleanup-triggered React/act warnings are still captured.
+    for (const fn of testCleanups) {
+      fn();
+    }
+  } finally {
+    if (originalConsoleError) {
+      console.error = originalConsoleError;
+      originalConsoleError = undefined;
+    }
 
-  logSpy?.mockRestore();
-  warnSpy?.mockRestore();
-  errorSpy?.mockRestore();
-  debugSpy?.mockRestore();
+    logSpy?.mockRestore();
+    warnSpy?.mockRestore();
+    errorSpy?.mockRestore();
+    debugSpy?.mockRestore();
 
-  vi.unstubAllEnvs();
-  for (const fn of testCleanups) {
-    fn();
+    vi.unstubAllEnvs();
+    startupProfiler?.reset?.();
   }
-  startupProfiler?.reset?.();
   if (actWarnings.length > 0) {
     const messages = actWarnings
       .map(({ message, stack }) => `${message}\n${stack}`)
