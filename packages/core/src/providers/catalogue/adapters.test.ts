@@ -711,6 +711,7 @@ describe('Provider Discovery Adapters', () => {
         baseUrl: 'https://api.tokenrouter.com/v1',
         apiKey: 'tr-test-key',
         fetchImpl: fetchMock as unknown as typeof fetch,
+        enrichmentFetchImpl: fetchMock as unknown as typeof fetch,
       });
 
       expect(result.models.map((m) => m.id)).toEqual([
@@ -772,6 +773,95 @@ describe('Provider Discovery Adapters', () => {
       expect(explicitCtx.contextLength).toBe(512000);
       expect(explicitCtx.capabilities.toolCalling).toBe(true);
       expect(explicitCtx.capabilities.vision).toBe(true);
+    });
+
+    it('strips control characters in tags, filters system-one/gemini-image endpoints, preserves baseUrl prefix & headers, and never routes models.dev through provider fetchImpl', async () => {
+      const providerCalls: Array<{ url: string; headers?: HeadersInit }> = [];
+      const fetchMock = vi.fn(
+        async (input: string | URL | Request, init?: RequestInit) => {
+          const url = typeof input === 'string' ? input : input.toString();
+          providerCalls.push({ url, headers: init?.headers });
+          if (url === 'https://proxy.example.com/tokenrouter/v1/models') {
+            return new Response(
+              JSON.stringify({
+                data: [
+                  { id: 'anthropic/claude-opus-5.6' },
+                  { id: 'typesafe/jev-1.14' },
+                  { id: 'google/gemini-3-pro-image' },
+                  { id: 'z-ai/glm-5.3' },
+                ],
+              }),
+              { status: 200 },
+            );
+          }
+          if (url === 'https://proxy.example.com/tokenrouter/api/pricing') {
+            return new Response(
+              JSON.stringify({
+                data: [
+                  {
+                    model_name: 'anthropic/claude-opus-5.6',
+                    tags: '\u0008Text',
+                    quota_type: 0,
+                    model_ratio: 2.5,
+                    completion_ratio: 5,
+                    supported_endpoint_types: ['anthropic', 'openai'],
+                  },
+                  {
+                    model_name: 'typesafe/jev-1.14',
+                    tags: 'Text',
+                    quota_type: 0,
+                    model_ratio: 0.021,
+                    completion_ratio: 0,
+                    supported_endpoint_types: ['system-one'],
+                  },
+                  {
+                    model_name: 'google/gemini-3-pro-image',
+                    tags: 'Text,Image',
+                    quota_type: 0,
+                    model_ratio: 1,
+                    completion_ratio: 6,
+                    supported_endpoint_types: ['gemini'],
+                  },
+                  {
+                    model_name: 'z-ai/glm-5.3',
+                    tags: 'Text',
+                    quota_type: 0,
+                    model_ratio: 0.385,
+                    completion_ratio: 3,
+                    supported_endpoint_types: ['openai'],
+                  },
+                ],
+              }),
+              { status: 200 },
+            );
+          }
+          return new Response('Unexpected URL', { status: 500 });
+        },
+      );
+
+      const result = await adapter.discover({
+        providerId: TOKENROUTER_PROVIDER_ID,
+        baseUrl: 'https://proxy.example.com/tokenrouter/v1',
+        apiKey: 'tr-test-key',
+        headers: { 'X-Custom-Proxy': 'yes' },
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
+
+      expect(result.models.map((m) => m.id)).toEqual([
+        'anthropic/claude-opus-5.6',
+        'z-ai/glm-5.3',
+      ]);
+      // Provider fetchImpl must never receive third-party models.dev requests.
+      expect(providerCalls.some((c) => c.url.includes('models.dev'))).toBe(
+        false,
+      );
+      const pricingCall = providerCalls.find((c) =>
+        c.url.endsWith('/tokenrouter/api/pricing'),
+      );
+      expect(pricingCall).toBeDefined();
+      expect(
+        (pricingCall?.headers as Record<string, string>)['X-Custom-Proxy'],
+      ).toBe('yes');
     });
   });
 

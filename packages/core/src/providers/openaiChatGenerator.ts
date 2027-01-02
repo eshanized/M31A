@@ -743,7 +743,14 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
 
   constructor(config: OpenAICompatibleChatGeneratorConfig) {
     this.apiKey = config.apiKey ?? '';
-    this.baseUrl = config.baseUrl.replace(/\/+$/, '');
+    let baseEnd = config.baseUrl.length;
+    while (baseEnd > 0 && config.baseUrl[baseEnd - 1] === '/') {
+      baseEnd--;
+    }
+    this.baseUrl =
+      baseEnd === config.baseUrl.length
+        ? config.baseUrl
+        : config.baseUrl.slice(0, baseEnd);
     this.model = config.model;
     this.embedModel = config.embedModel ?? '';
     this.customHeaders = config.customHeaders ?? {};

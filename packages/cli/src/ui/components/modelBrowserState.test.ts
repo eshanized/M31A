@@ -193,6 +193,34 @@ describe('modelBrowserState', () => {
         'Free',
       );
       expect(formatPricingLabel(unknownModel)).toBe('Pricing: unknown');
+      const requestFeeOnlyModel = makeModel(
+        TOKENROUTER_PROVIDER_ID,
+        'vendor/per-request',
+        {
+          pricing: {
+            requestFee: 0.11,
+            currency: 'USD',
+            isFree: false,
+          },
+        },
+      );
+      const tokenPlusRequestFeeModel = makeModel(
+        OPENROUTER_PROVIDER_ID,
+        'google/lyria-4',
+        {
+          pricing: {
+            inputPerMillion: 0,
+            outputPerMillion: 0,
+            requestFee: 0.05,
+            currency: 'USD',
+            isFree: false,
+          },
+        },
+      );
+      expect(formatPricingLabel(requestFeeOnlyModel)).toBe('$0.11 / request');
+      expect(formatPricingLabel(tokenPlusRequestFeeModel)).toBe(
+        '$0 in / $0 out per 1M + $0.05/req',
+      );
       expect(formatCapabilityValue(true)).toBe('yes');
       expect(formatCapabilityValue(false)).toBe('no');
       expect(formatCapabilityValue(undefined)).toBe('unknown');

@@ -373,9 +373,14 @@ class GrepToolInvocation extends BaseToolInvocation<
     if (cached !== undefined) {
       return cached;
     }
-    const checkCommand = process.platform === 'win32' ? 'where' : 'command';
+    // Run `command -v` via `sh -c` on POSIX because `command` is a shell
+    // builtin (not an executable binary that sandboxes like bwrap can execvp),
+    // and keep `shell: false` so sandbox wrapper args are never re-parsed.
+    const checkCommand = process.platform === 'win32' ? 'where' : 'sh';
     const checkArgs =
-      process.platform === 'win32' ? [command] : ['-v', command];
+      process.platform === 'win32'
+        ? [command]
+        : ['-c', 'command -v "$1" >/dev/null 2>&1', '_', command];
     try {
       const sandboxManager = this.config.sandboxManager;
 
@@ -408,7 +413,7 @@ class GrepToolInvocation extends BaseToolInvocation<
         const available = await new Promise<boolean>((resolve) => {
           const child = spawn(finalCommand, finalArgs, {
             stdio: 'ignore',
-            shell: true,
+            shell: false,
             env: finalEnv,
           });
           child.on('close', (code) => {
@@ -641,7 +646,13 @@ class GrepToolInvocation extends BaseToolInvocation<
         throw createUnsupportedCapabilityError('glob', absolutePath);
       }
 
-      const globPattern = include_pattern ? include_pattern : '**/*';
+      const globPattern = include_pattern
+        ? !include_pattern.includes('/') &&
+          !include_pattern.includes('\\') &&
+          !include_pattern.startsWith('**/')
+          ? `**/${include_pattern}`
+          : include_pattern
+        : '**/*';
       const ignorePatterns = this.fileExclusions.getGlobExcludes();
 
       let searchRootCanonical = path.resolve(absolutePath);

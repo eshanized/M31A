@@ -7,6 +7,8 @@ import { isValidPathString } from '../../utils/paths.js';
 import {
   getSandboxNodeExecutable,
   SANDBOX_GLOB_SCRIPT,
+  SANDBOX_READDIR_SCRIPT,
+  SANDBOX_STAT_SCRIPT,
 } from './sandboxGlob.js';
 
 /**
@@ -98,6 +100,47 @@ export function handleReadWriteCommands(
     mergedAdditional.fileSystem!.read!.push(req.args[0]);
     finalCommand = nodeExecutable;
     finalArgs = ['-e', SANDBOX_GLOB_SCRIPT];
+  } else if (req.command === '__stat' || req.command === '__lstat') {
+    if (
+      req.args.length !== 1 ||
+      !validatePaths(req.args, workspace, readAllowedPaths)
+    ) {
+      throw new Error(
+        `Sandbox Error: Path traversal or unauthorized access attempt detected in ${req.command}: ${req.args.join(', ')}`,
+      );
+    }
+    const nodeExecutable = getSandboxNodeExecutable();
+    if (!nodeExecutable) {
+      throw new Error(
+        `Sandbox Error: Node.js runtime is unavailable for sandbox-native ${req.command}.`,
+      );
+    }
+    mergedAdditional.fileSystem!.read!.push(req.args[0]);
+    finalCommand = nodeExecutable;
+    finalArgs = [
+      '-e',
+      SANDBOX_STAT_SCRIPT,
+      req.args[0],
+      req.command === '__lstat' ? 'lstat' : 'stat',
+    ];
+  } else if (req.command === '__readdir') {
+    if (
+      req.args.length !== 1 ||
+      !validatePaths(req.args, workspace, readAllowedPaths)
+    ) {
+      throw new Error(
+        `Sandbox Error: Path traversal or unauthorized access attempt detected in __readdir: ${req.args.join(', ')}`,
+      );
+    }
+    const nodeExecutable = getSandboxNodeExecutable();
+    if (!nodeExecutable) {
+      throw new Error(
+        'Sandbox Error: Node.js runtime is unavailable for sandbox-native __readdir.',
+      );
+    }
+    mergedAdditional.fileSystem!.read!.push(req.args[0]);
+    finalCommand = nodeExecutable;
+    finalArgs = ['-e', SANDBOX_READDIR_SCRIPT, req.args[0]];
   }
 
   return { command: finalCommand, args: finalArgs };

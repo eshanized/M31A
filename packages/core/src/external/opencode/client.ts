@@ -186,6 +186,14 @@ function extractPagedData(raw: unknown): {
  *
  * Never reads or modifies OpenCode's internal SQLite database directly.
  */
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') {
+    end--;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
 export class OpenCodeClient {
   private readonly executablePath?: string;
   private readonly serverUrl?: string;
@@ -197,7 +205,9 @@ export class OpenCodeClient {
 
   constructor(options: OpenCodeClientOptions = {}) {
     this.executablePath = options.executablePath;
-    this.serverUrl = options.serverUrl?.replace(/\/+$/, '');
+    this.serverUrl = options.serverUrl
+      ? stripTrailingSlashes(options.serverUrl)
+      : undefined;
     this.cwd = options.cwd;
     this.env = options.env ?? process.env;
     this.fetchFn = options.fetchFn ?? fetch;

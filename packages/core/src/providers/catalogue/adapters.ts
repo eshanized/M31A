@@ -23,12 +23,14 @@ import {
   CLOUDFLARE_DEFAULT_MODEL,
   buildProviderEndpointUrl,
   isValidCloudflareAccountId,
+  mergeHeadersCaseInsensitive,
 } from '../types.js';
 import { ProviderDiscoveryError } from '../errors.js';
 import {
   MAX_DISCOVERY_RESPONSE_BYTES,
   fetchDiscoveryJson,
   probeProviderAuth,
+  readResponseTextBounded,
 } from './http.js';
 import type {
   DiscoveredModel,
@@ -211,6 +213,7 @@ const NIM_NON_CHAT_MODEL_PATTERNS: readonly RegExp[] = [
   /sparsedrive/i,
   /bevformer/i,
   /streampetr/i,
+  /^bigcode\/starcoder2/i,
 ];
 
 function isHostedNvidiaNimBaseUrl(baseUrl: string): boolean {
@@ -623,7 +626,14 @@ function parseOpenRouterPricing(
   const requestFee = parseNonNegativeNumber(rawPricing['request']);
 
   if (promptPerToken === undefined && completionPerToken === undefined) {
-    return undefined;
+    if (requestFee === undefined) {
+      return undefined;
+    }
+    return {
+      ...(requestFee > 0 ? { requestFee } : {}),
+      currency: 'USD',
+      ...(requestFee > 0 ? { isFree: false } : {}),
+    };
   }
 
   const inputPerMillion =
@@ -741,9 +751,12 @@ export class OpenRouterDiscoveryAdapter implements ProviderDiscoveryAdapter {
         (topProvider
           ? asPositiveInt(topProvider['context_length'])
           : undefined);
-      const maxOutputTokens = topProvider
-        ? asPositiveInt(topProvider['max_completion_tokens'])
-        : undefined;
+      const maxOutputTokens =
+        (topProvider
+          ? asPositiveInt(topProvider['max_completion_tokens'])
+          : undefined) ??
+        asPositiveInt(item['max_completion_tokens']) ??
+        asPositiveInt(item['max_output_tokens']);
 
       const capabilities: DiscoveredModelCapabilities = {
         ...(supportedParameters
@@ -1167,11 +1180,22 @@ const TOKENROUTER_NON_CHAT_ENDPOINT_TYPES = new Set([
   'image-generation',
   'image-edit',
   'embeddings',
+  'system-one',
+  'audio-speech',
+  'tts',
+  'moderation',
+]);
+
+const TOKENROUTER_OPENAI_CHAT_ENDPOINT_TYPES = new Set([
+  'openai',
+  'openai-chat',
+  'chat-completions',
 ]);
 
 const MODELS_DEV_API_URL = 'https://models.dev/api.json';
 const MODELS_DEV_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 const TOKENROUTER_AUX_TIMEOUT_MS = 5_000;
+const MODELS_DEV_TIMEOUT_MS = 15_000;
 
 interface TokenRouterPricingEntry {
   pricing?: DiscoveredModelPricing;
@@ -1336,6 +1360,13 @@ function isTokenRouterNonChatByPricingMeta(
   ) {
     return true;
   }
+  if (
+    tags.includes('image') &&
+    endpointTypes.length > 0 &&
+    !endpointTypes.some((ep) => TOKENROUTER_OPENAI_CHAT_ENDPOINT_TYPES.has(ep))
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -1343,12 +1374,10 @@ async function fetchAuxiliaryJson(
   url: string,
   context: DiscoveryAdapterContext,
   headers: Record<string, string> = { Accept: 'application/json' },
+  maxTimeoutMs: number = TOKENROUTER_AUX_TIMEOUT_MS,
 ): Promise<unknown> {
   const fetchFn = context.fetchImpl ?? fetch;
-  const timeoutMs = Math.min(
-    context.timeoutMs ?? TOKENROUTER_AUX_TIMEOUT_MS,
-    TOKENROUTER_AUX_TIMEOUT_MS,
-  );
+  const timeoutMs = Math.min(context.timeoutMs ?? maxTimeoutMs, maxTimeoutMs);
   const controller = new AbortController();
   const timeoutHandle =
     timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
@@ -1370,20 +1399,11 @@ async function fetchAuxiliaryJson(
     if (!res.ok) {
       return undefined;
     }
-    const contentLengthHeader = res.headers.get('content-length');
-    if (contentLengthHeader) {
-      const declaredBytes = Number(contentLengthHeader);
-      if (
-        Number.isFinite(declaredBytes) &&
-        declaredBytes > MAX_DISCOVERY_RESPONSE_BYTES
-      ) {
-        return undefined;
-      }
-    }
-    const text = await res.text();
-    if (Buffer.byteLength(text, 'utf8') > MAX_DISCOVERY_RESPONSE_BYTES) {
-      return undefined;
-    }
+    const text = await readResponseTextBounded(
+      res,
+      MAX_DISCOVERY_RESPONSE_BYTES,
+      context.providerId,
+    );
     return JSON.parse(text) as unknown;
   } catch {
     return undefined;
@@ -1402,12 +1422,18 @@ async function fetchTokenRouterPricing(
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return undefined;
     }
-    pricingUrl = `${parsed.origin}/api/pricing`;
+    const trimmedPath = parsed.pathname.replace(/\/+$/, '');
+    const basePrefix = trimmedPath.replace(/\/v1$/i, '');
+    pricingUrl = `${parsed.origin}${basePrefix}/api/pricing`;
   } catch {
     return undefined;
   }
 
-  const payload = await fetchAuxiliaryJson(pricingUrl, context);
+  const headers = mergeHeadersCaseInsensitive(
+    { Accept: 'application/json' },
+    context.headers,
+  );
+  const payload = await fetchAuxiliaryJson(pricingUrl, context, headers);
   if (!isPlainRecord(payload) || !Array.isArray(payload['data'])) {
     return undefined;
   }
@@ -1612,10 +1638,15 @@ async function fetchModelsDevIndex(
     const fetchContext = overrideFetch
       ? { ...context, fetchImpl: overrideFetch }
       : context;
-    const payload = await fetchAuxiliaryJson(MODELS_DEV_API_URL, fetchContext, {
-      Accept: 'application/json',
-      'User-Agent': 'm31a-cli/1.0',
-    });
+    const payload = await fetchAuxiliaryJson(
+      MODELS_DEV_API_URL,
+      fetchContext,
+      {
+        Accept: 'application/json',
+        'User-Agent': 'm31a-cli/1.0',
+      },
+      MODELS_DEV_TIMEOUT_MS,
+    );
     const index = parseModelsDevIndex(payload);
     if (index && !overrideFetch) {
       cachedModelsDev = { index, fetchedAt: Date.now() };
@@ -1656,9 +1687,11 @@ function lookupModelsDevMeta(
 
   const baseId = stripFreeSuffix(modelId);
   const direct =
-    index.byTokenRouterId.get(modelId) ??
+    (providerId === TOKENROUTER_PROVIDER_ID
+      ? (index.byTokenRouterId.get(modelId) ??
+        index.byTokenRouterId.get(baseId))
+      : undefined) ??
     index.byExactId.get(modelId) ??
-    index.byTokenRouterId.get(baseId) ??
     index.byExactId.get(baseId);
   if (direct) {
     return { meta: direct, fromProviderSection: false };
@@ -1817,7 +1850,14 @@ function normalizeTokenRouterList(value: unknown): string[] {
       : [];
   return values
     .filter((entry): entry is string => typeof entry === 'string')
-    .map((entry) => entry.trim().toLowerCase())
+    .map((entry) =>
+      entry
+        // Strip stray ASCII control characters (e.g. "\u0008Text" in upstream tags).
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\x00-\x1f\x7f]+/g, '')
+        .trim()
+        .toLowerCase(),
+    )
     .filter(Boolean);
 }
 
@@ -2164,6 +2204,8 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
           ' Cloudflare Workers AI model entries were malformed.',
       });
     }
+
+    models.sort((a, b) => a.id.localeCompare(b.id));
 
     return {
       models,
@@ -2532,9 +2574,11 @@ export class TokenRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
         model.capabilities.vision === undefined,
     );
     if (needsSpecEnrichment && models.length > 0) {
-      const modelsDevIndex = await fetchModelsDevIndex(context);
+      const modelsDevIndex = await fetchModelsDevIndex(context, false);
       if (modelsDevIndex) {
-        models = applyModelsDevEnrichment(models, modelsDevIndex);
+        models = applyModelsDevEnrichment(models, modelsDevIndex, {
+          providerId: TOKENROUTER_PROVIDER_ID,
+        });
       }
     }
 

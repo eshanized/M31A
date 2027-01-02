@@ -49,4 +49,42 @@ describe('GitTools (git_status, git_diff)', () => {
       .execute({ abortSignal });
     expect(statRes.llmContent).toContain('a.txt');
   });
+
+  it('omits sensitive files such as .env from unfiltered, directory-scoped, and --stat git_diff', async () => {
+    await fs.writeFile(path.join(repoDir, '.env'), 'API_KEY=initial\n', 'utf8');
+    execFileSync('git', ['add', '.env'], { cwd: repoDir });
+    execFileSync('git', ['commit', '-m', 'track env'], { cwd: repoDir });
+
+    await fs.writeFile(
+      path.join(repoDir, '.env'),
+      'API_KEY=super-secret-value\n',
+      'utf8',
+    );
+    await fs.writeFile(path.join(repoDir, 'a.txt'), 'hello\nvisible\n', 'utf8');
+
+    const config = makeFakeConfig({ targetDir: repoDir });
+    const bus = createMockMessageBus();
+    const diffTool = new GitDiffTool(config, bus);
+    const abortSignal = new AbortController().signal;
+
+    const unfiltered = await diffTool.build({}).execute({ abortSignal });
+    expect(unfiltered.llmContent).toContain('+visible');
+    expect(unfiltered.llmContent).not.toContain('super-secret-value');
+    expect(unfiltered.llmContent).toContain('1 sensitive file omitted');
+
+    const dirScoped = await diffTool
+      .build({ path: '.' })
+      .execute({ abortSignal });
+    expect(dirScoped.llmContent).toContain('+visible');
+    expect(dirScoped.llmContent).not.toContain('super-secret-value');
+    expect(dirScoped.llmContent).not.toContain('.env');
+    expect(dirScoped.llmContent).toContain('1 sensitive file omitted');
+
+    const statRes = await diffTool
+      .build({ stat: true })
+      .execute({ abortSignal });
+    expect(statRes.llmContent).toContain('a.txt');
+    expect(statRes.llmContent).not.toContain('.env');
+    expect(statRes.llmContent).toContain('1 sensitive file omitted');
+  });
 });

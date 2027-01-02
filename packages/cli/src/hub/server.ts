@@ -301,7 +301,13 @@ export class HubServer {
         typeof this.options.connectors === 'function'
           ? this.options.connectors()
           : this.options.connectors;
-      const connectorName = decodeURIComponent(webhookMatch[1]);
+      let connectorName: string;
+      try {
+        connectorName = decodeURIComponent(webhookMatch[1]);
+      } catch {
+        this.writeJson(res, 400, { error: 'invalid connector name' });
+        return;
+      }
       const connector = connectorRegistry.get(connectorName);
       if (!(connector instanceof WebhookConnector)) {
         this.writeJson(res, 404, { error: 'connector not found' });

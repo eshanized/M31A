@@ -92,8 +92,19 @@ export function extractBearerToken(
   if (!raw) {
     return undefined;
   }
-  const match = /^Bearer\s+(.+)$/i.exec(raw.trim());
-  return match?.[1]?.trim();
+  const trimmed = raw.trim();
+  if (trimmed.length <= 7 || trimmed.slice(0, 6).toLowerCase() !== 'bearer') {
+    return undefined;
+  }
+  const rest = trimmed.slice(6);
+  if (!/^\s/.test(rest)) {
+    return undefined;
+  }
+  const token = rest.trimStart();
+  if (!token || token.includes('\r') || token.includes('\n')) {
+    return undefined;
+  }
+  return token;
 }
 
 export function isAuthorizedGatewayRequest(

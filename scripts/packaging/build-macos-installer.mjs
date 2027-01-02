@@ -28,6 +28,24 @@ import {
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../..');
 
+function redactArgs(args) {
+  const redacted = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--password' && i + 1 < args.length) {
+      redacted.push(arg, '[REDACTED]');
+      i++;
+      continue;
+    }
+    if (arg.startsWith('--password=')) {
+      redacted.push('--password=[REDACTED]');
+      continue;
+    }
+    redacted.push(arg);
+  }
+  return redacted;
+}
+
 function run(cmd, args, opts = {}) {
   const result = spawnSync(cmd, args, {
     stdio: 'inherit',
@@ -39,7 +57,7 @@ function run(cmd, args, opts = {}) {
       throw result.error;
     }
     throw new Error(
-      `Command failed (${result.status}): ${cmd} ${args.join(' ')}`,
+      `Command failed (${result.status}): ${cmd} ${redactArgs(args).join(' ')}`,
     );
   }
 }

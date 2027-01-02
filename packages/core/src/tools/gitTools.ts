@@ -13,6 +13,7 @@ import {
   type ToolResult,
 } from './tools.js';
 import { GIT_DIFF_TOOL_NAME, GIT_STATUS_TOOL_NAME } from './tool-names.js';
+import { hasBlockedPathSegment } from '../utils/paths.js';
 
 const execFileAsync = promisify(execFile);
 const MAX_GIT_OUTPUT_BYTES = 128 * 1024;
@@ -33,6 +34,179 @@ async function runGitCommand(
     stdout: String(result.stdout ?? ''),
     stderr: String(result.stderr ?? ''),
   };
+}
+
+function unquoteGitPath(rawPath: string): string {
+  const trimmed = rawPath.trim();
+  if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    return trimmed.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+  }
+  return trimmed;
+}
+
+function stripDiffPrefix(p: string): string {
+  if (p.startsWith('a/') || p.startsWith('b/')) {
+    return p.slice(2);
+  }
+  return p;
+}
+
+function extractDiffHeaderPaths(headerLine: string): string[] {
+  // Parse `diff --git a/... b/...` or `diff --git "a/..." "b/..."`
+  const rest = headerLine.slice('diff --git '.length);
+  const paths: string[] = [];
+  if (rest.startsWith('"')) {
+    const firstEnd = rest.indexOf('"', 1);
+    let i = 1;
+    let closedFirst = -1;
+    while (i < rest.length) {
+      if (rest[i] === '\\' && i + 1 < rest.length) {
+        i += 2;
+        continue;
+      }
+      if (rest[i] === '"') {
+        closedFirst = i;
+        break;
+      }
+      i++;
+    }
+    const endIdx = closedFirst !== -1 ? closedFirst : firstEnd;
+    if (endIdx !== -1) {
+      paths.push(stripDiffPrefix(unquoteGitPath(rest.slice(0, endIdx + 1))));
+      const second = rest.slice(endIdx + 1).trim();
+      if (second) {
+        paths.push(stripDiffPrefix(unquoteGitPath(second)));
+      }
+      return paths;
+    }
+  }
+  const bMarker = rest.indexOf(' b/');
+  if (bMarker !== -1) {
+    paths.push(stripDiffPrefix(unquoteGitPath(rest.slice(0, bMarker))));
+    paths.push(stripDiffPrefix(unquoteGitPath(rest.slice(bMarker + 1))));
+    return paths;
+  }
+  return rest
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p) => stripDiffPrefix(unquoteGitPath(p)));
+}
+
+function isBlockedGitDiffPath(
+  relPath: string,
+  cwd: string,
+  config: Config,
+): boolean {
+  if (!relPath || relPath === '/dev/null') {
+    return false;
+  }
+  if (hasBlockedPathSegment(relPath)) {
+    return true;
+  }
+  const absPath = path.resolve(cwd, relPath);
+  return config.validatePathAccess(absPath, 'read') !== null;
+}
+
+function filterSensitiveGitDiff(
+  stdout: string,
+  cwd: string,
+  config: Config,
+  isStat: boolean,
+): string {
+  if (!stdout.trim()) {
+    return stdout;
+  }
+  if (isStat) {
+    const lines = stdout.split('\n');
+    const kept: string[] = [];
+    let omitted = 0;
+    for (const line of lines) {
+      // Git's stat delimiter is the last `|`, so filenames containing `|`
+      // are checked in full.
+      const pipeIdx = line.lastIndexOf('|');
+      if (pipeIdx !== -1) {
+        const filePart = line.slice(0, pipeIdx).trim();
+        // Handle rename notation like `a => b` or `dir/{old => new}` while
+        // also checking the literal path.
+        const isBlocked =
+          isBlockedGitDiffPath(filePart, cwd, config) ||
+          (filePart.includes(' => ')
+            ? filePart
+                .replace(/[{}]/g, '')
+                .split(' => ')
+                .some((part) => isBlockedGitDiffPath(part.trim(), cwd, config))
+            : false);
+        if (isBlocked) {
+          omitted++;
+          continue;
+        }
+      }
+      kept.push(line);
+    }
+    if (omitted > 0) {
+      kept.push(
+        `[${omitted} sensitive file${omitted === 1 ? '' : 's'} omitted from git diff --stat]`,
+      );
+    }
+    return kept.join('\n');
+  }
+
+  const sections = stdout.split(/^(?=diff --(?:git|cc|combined) )/m);
+  const kept: string[] = [];
+  let omitted = 0;
+  for (const section of sections) {
+    const isGitDiff = section.startsWith('diff --git ');
+    const isCombinedDiff =
+      section.startsWith('diff --cc ') ||
+      section.startsWith('diff --combined ');
+    if (!isGitDiff && !isCombinedDiff) {
+      // Fail closed on unrecognized diff sections so blocked hunks cannot
+      // leak via unexpected Git headers.
+      if (section.trim()) {
+        omitted++;
+      }
+      continue;
+    }
+    const lines = section.split('\n');
+    const firstLine = lines[0] ?? '';
+    const headerPaths = isGitDiff
+      ? extractDiffHeaderPaths(firstLine)
+      : [
+          unquoteGitPath(
+            firstLine.slice(
+              firstLine.startsWith('diff --cc ')
+                ? 'diff --cc '.length
+                : 'diff --combined '.length,
+            ),
+          ),
+        ];
+    const extraPaths: string[] = [];
+    for (const line of lines.slice(1)) {
+      if (line.startsWith('--- ') || line.startsWith('+++ ')) {
+        extraPaths.push(stripDiffPrefix(unquoteGitPath(line.slice(4))));
+      } else if (line.startsWith('rename from ')) {
+        extraPaths.push(unquoteGitPath(line.slice('rename from '.length)));
+      } else if (line.startsWith('rename to ')) {
+        extraPaths.push(unquoteGitPath(line.slice('rename to '.length)));
+      } else if (line.startsWith('@@ ') || line.startsWith('@@@ ')) {
+        break;
+      }
+    }
+    const blocked = [...headerPaths, ...extraPaths].some((p) =>
+      isBlockedGitDiffPath(p, cwd, config),
+    );
+    if (blocked) {
+      omitted++;
+      continue;
+    }
+    kept.push(section);
+  }
+  if (omitted > 0) {
+    kept.push(
+      `[${omitted} sensitive file${omitted === 1 ? '' : 's'} omitted from git diff]`,
+    );
+  }
+  return kept.join('');
 }
 
 function truncateGitOutput(text: string): string {
@@ -195,7 +369,13 @@ class GitDiffInvocation extends BaseToolInvocation<GitDiffParams, ToolResult> {
     }
     try {
       const { stdout } = await runGitCommand(cwd, args, abortSignal);
-      const output = truncateGitOutput(stdout.trim() || 'No differences.');
+      const filtered = filterSensitiveGitDiff(
+        stdout,
+        cwd,
+        this.config,
+        Boolean(this.params.stat),
+      );
+      const output = truncateGitOutput(filtered.trim() || 'No differences.');
       return { llmContent: output, returnDisplay: output };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

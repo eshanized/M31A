@@ -17,13 +17,24 @@ function applyEffort(
 ): MessageActionReturn {
   const config = context.services.agentContext?.config;
   const activeModel = config?.getModel() ?? '';
+  const entry = getNimCatalogEntry(activeModel);
+  if (
+    effort !== 'default' &&
+    entry?.effortValues &&
+    !entry.effortValues.includes(effort)
+  ) {
+    return {
+      type: 'message',
+      messageType: 'error',
+      content: `Thinking effort \`${effort}\` is not supported for ${entry.name}. Supported efforts: ${entry.effortValues.join(', ')} (or \`default\`).`,
+    };
+  }
   config?.setThinkingEffort?.(effort, true);
   context.services.settings.setValue(
     SettingScope.User,
     'model.thinkingEffort',
     effort,
   );
-  const entry = getNimCatalogEntry(activeModel);
   const note = entry?.effortValues
     ? ` (catalog supported efforts for ${entry.name}: ${entry.effortValues.join(', ')})`
     : '';

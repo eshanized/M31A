@@ -11,6 +11,7 @@ import { ToolErrorType } from './tool-error.js';
 import * as glob from 'glob';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
 import { execStreaming } from '../utils/shell-utils.js';
+import { spawn } from 'node:child_process';
 import { StandardFileSystemService } from '../services/fileSystemService.js';
 
 vi.mock('glob', { spy: true });
@@ -19,7 +20,7 @@ vi.mock('../utils/shell-utils.js', () => ({
 }));
 
 // Mock the child_process module to control grep/git grep behavior
-vi.mock('child_process', () => ({
+vi.mock('node:child_process', () => ({
   spawn: vi.fn(() => ({
     on: (event: string, cb: (...args: unknown[]) => void) => {
       if (event === 'error' || event === 'close') {
@@ -736,5 +737,42 @@ describe('GrepTool', () => {
       const invocation = grepTool.build(params);
       expect(invocation.getDescription()).toBe("'testPattern' within ./");
     });
+
+    it('should match nested files in JS fallback for bare include_pattern like *.js', async () => {
+      await fs.writeFile(
+        path.join(tempRootDir, 'sub', 'nested.js'),
+        'export const nestedMarker = "deep-match";',
+      );
+
+      const params: GrepToolParams = {
+        pattern: 'deep-match',
+        include_pattern: '*.js',
+      };
+      const invocation = grepTool.build(params);
+      const result = await invocation.execute({ abortSignal });
+      expect(result.llmContent).toContain('Found 1 match');
+      expect(result.llmContent).toContain(path.join('sub', 'nested.js'));
+      expect(result.llmContent).toContain('nestedMarker');
+    }, 30000);
+
+    it('should probe command availability without shell: true', async () => {
+      vi.mocked(spawn).mockClear();
+      const params: GrepToolParams = { pattern: 'world' };
+      const invocation = grepTool.build(params);
+      await invocation.execute({ abortSignal });
+
+      expect(spawn).toHaveBeenCalled();
+      const firstCall = vi.mocked(spawn).mock.calls[0];
+      expect(firstCall[2]).toMatchObject({ shell: false });
+      if (process.platform !== 'win32') {
+        expect(firstCall[0]).toBe('sh');
+        expect(firstCall[1]).toEqual([
+          '-c',
+          'command -v "$1" >/dev/null 2>&1',
+          '_',
+          expect.any(String),
+        ]);
+      }
+    }, 30000);
   });
 });

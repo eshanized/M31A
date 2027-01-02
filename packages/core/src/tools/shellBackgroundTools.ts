@@ -12,9 +12,11 @@ import { ToolErrorType } from './tool-error.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
 import { isNodeError } from '../utils/errors.js';
+import { createAbortError, delay } from '../utils/delay.js';
 
 const MAX_BUFFER_LOAD_CAP_BYTES = 64 * 1024; // Safe 64KB buffer load Cap
 const DEFAULT_TAIL_LINES_COUNT = 100;
+export const MAX_READ_BACKGROUND_DELAY_MS = 30_000;
 
 // --- list_background_processes ---
 
@@ -124,11 +126,36 @@ class ReadBackgroundOutputInvocation extends BaseToolInvocation<
     return `Reading output for background process ${this.params.pid}`;
   }
 
-  async execute({ abortSignal: _signal }: ExecuteOptions): Promise<ToolResult> {
+  async execute({ abortSignal: signal }: ExecuteOptions): Promise<ToolResult> {
     const pid = this.params.pid;
+    const delayMs = this.params.delay_ms;
 
-    if (this.params.delay_ms && this.params.delay_ms > 0) {
-      await new Promise((resolve) => setTimeout(resolve, this.params.delay_ms));
+    if (
+      delayMs !== undefined &&
+      (!Number.isInteger(delayMs) ||
+        delayMs < 0 ||
+        delayMs > MAX_READ_BACKGROUND_DELAY_MS)
+    ) {
+      return {
+        llmContent: `Invalid delay_ms value (${delayMs}). Must be an integer between 0 and ${MAX_READ_BACKGROUND_DELAY_MS}.`,
+        returnDisplay: 'Invalid delay_ms.',
+        error: {
+          message: `delay_ms must be an integer between 0 and ${MAX_READ_BACKGROUND_DELAY_MS}`,
+          type: ToolErrorType.INVALID_TOOL_PARAMS,
+        },
+      };
+    }
+
+    if (signal.aborted) {
+      throw createAbortError();
+    }
+
+    if (delayMs && delayMs > 0) {
+      await delay(delayMs, signal);
+    }
+
+    if (signal.aborted) {
+      throw createAbortError();
     }
 
     // Verify process belongs to this session to prevent reading logs of processes from other sessions/users
@@ -144,6 +171,10 @@ class ReadBackgroundOutputInvocation extends BaseToolInvocation<
           type: ToolErrorType.EXECUTION_FAILED,
         },
       };
+    }
+
+    if (signal.aborted) {
+      throw createAbortError();
     }
 
     const logPath = ShellExecutionService.getLogFilePath(pid);
@@ -295,8 +326,9 @@ export class ReadBackgroundOutputTool extends BaseDeclarativeTool<
           },
           delay_ms: {
             type: 'integer',
-            description:
-              'Optional. Delay in milliseconds to wait before reading the output. Useful to allow the process to start and generate initial output.',
+            minimum: 0,
+            maximum: MAX_READ_BACKGROUND_DELAY_MS,
+            description: `Optional. Delay in milliseconds to wait before reading the output (0 to ${MAX_READ_BACKGROUND_DELAY_MS}). Useful to allow the process to start and generate initial output.`,
           },
         },
         required: ['pid'],

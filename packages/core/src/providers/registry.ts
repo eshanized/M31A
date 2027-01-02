@@ -37,7 +37,11 @@ import {
 type Env = Record<string, string | undefined>;
 
 function trimTrailingSlashes(value: string): string {
-  return value.replace(/\/+$/, '');
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') {
+    end--;
+  }
+  return end === value.length ? value : value.slice(0, end);
 }
 
 /** Builds the built-in NVIDIA NIM provider config from the environment. */

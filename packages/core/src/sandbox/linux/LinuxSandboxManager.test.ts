@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { LinuxSandboxManager } from './LinuxSandboxManager.js';
+import {
+  LinuxSandboxManager,
+  resolveRuntimeExecutableForSandbox,
+} from './LinuxSandboxManager.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -125,6 +128,63 @@ describe('LinuxSandboxManager', () => {
       );
     });
 
+    it('supports read-only metadata virtual commands without workspace write', async () => {
+      expect(manager.supportsVirtualCommand('__glob')).toBe(true);
+      expect(manager.supportsVirtualCommand('__stat')).toBe(true);
+      expect(manager.supportsVirtualCommand('__lstat')).toBe(true);
+      expect(manager.supportsVirtualCommand('__readdir')).toBe(true);
+
+      const statResult = await manager.prepareCommand({
+        command: '__stat',
+        args: [path.join(workspace, 'file.txt')],
+        cwd: workspace,
+        env: {},
+      });
+      expect(statResult.args).toContain('stat');
+      expect(statResult.args[statResult.args.length - 2]).toBe(
+        path.join(workspace, 'file.txt'),
+      );
+
+      const readdirResult = await manager.prepareCommand({
+        command: '__readdir',
+        args: [workspace],
+        cwd: workspace,
+        env: {},
+      });
+      expect(readdirResult.args[readdirResult.args.length - 1]).toBe(workspace);
+
+      const writtenCalls = vi
+        .mocked(fs.writeFileSync)
+        .mock.calls.filter(([p]) => String(p).endsWith('.args'));
+      const lastCall = writtenCalls[writtenCalls.length - 1];
+      const bwrapArgsStr = lastCall ? String(lastCall[1]) : '';
+      expect(bwrapArgsStr).toContain(
+        `--ro-bind-try\0${workspace}\0${workspace}`,
+      );
+      expect(bwrapArgsStr).not.toContain(
+        `--bind-try\0${workspace}\0${workspace}`,
+      );
+    });
+
+    it('does not treat regex pipe containing git as a git command', async () => {
+      const writeManager = new LinuxSandboxManager({
+        workspace,
+        modeConfig: { readonly: false },
+      });
+      const result = await writeManager.prepareCommand({
+        command: '/usr/bin/rg',
+        args: ['--regexp', 'foo|git', workspace],
+        cwd: workspace,
+        env: {},
+      });
+      expect(result.args[result.args.length - 4]).toBe('/usr/bin/rg');
+      const writtenContent = vi
+        .mocked(fs.writeFileSync)
+        .mock.calls.find(([p]) => String(p).endsWith('.args'))?.[1];
+      const bwrapArgsStr = writtenContent ? writtenContent.toString() : '';
+      expect(bwrapArgsStr).not.toContain(`--bind-try\0${workspace}/.git`);
+    });
+
     it('allows virtual commands targeting includeDirectories', async () => {
       const includeDir = '/opt/tools';
       const testFile = path.join(includeDir, 'tool.sh');
@@ -177,6 +237,69 @@ describe('LinuxSandboxManager', () => {
           },
         }),
       ).rejects.toThrow(/Path traversal or unauthorized access attempt/);
+    });
+  });
+
+  describe('resolveRuntimeExecutableForSandbox', () => {
+    const runtimeDir = '/tmp/m31a-runtime-2.7.1-user';
+    const bundledRg = `${runtimeDir}/vendor/ripgrep/rg-linux-x64`;
+
+    it('returns canonical path for a regular file inside moduleDir under /tmp', () => {
+      vi.mocked(fs.statSync).mockReturnValue({
+        isDirectory: () => false,
+        isFile: () => true,
+      } as fs.Stats);
+
+      expect(resolveRuntimeExecutableForSandbox(bundledRg, runtimeDir)).toBe(
+        bundledRg,
+      );
+    });
+
+    it('rejects arbitrary /tmp executables outside moduleDir', () => {
+      vi.mocked(fs.statSync).mockReturnValue({
+        isDirectory: () => false,
+        isFile: () => true,
+      } as fs.Stats);
+
+      expect(
+        resolveRuntimeExecutableForSandbox('/tmp/evil/rg', runtimeDir),
+      ).toBeUndefined();
+    });
+
+    it('rejects symlinks inside moduleDir that resolve outside moduleDir', () => {
+      vi.mocked(fs.realpathSync).mockImplementation((p) => {
+        if (p.toString() === bundledRg) return '/tmp/outside/rg';
+        return p.toString();
+      });
+      vi.mocked(fs.statSync).mockReturnValue({
+        isDirectory: () => false,
+        isFile: () => true,
+      } as fs.Stats);
+
+      expect(
+        resolveRuntimeExecutableForSandbox(bundledRg, runtimeDir),
+      ).toBeUndefined();
+    });
+
+    it('rejects non-file targets and files owned by a different uid', () => {
+      vi.mocked(fs.statSync).mockReturnValue({
+        isDirectory: () => true,
+        isFile: () => false,
+      } as fs.Stats);
+      expect(
+        resolveRuntimeExecutableForSandbox(bundledRg, runtimeDir),
+      ).toBeUndefined();
+
+      if (typeof process.getuid === 'function') {
+        vi.mocked(fs.statSync).mockReturnValue({
+          isDirectory: () => false,
+          isFile: () => true,
+          uid: process.getuid() + 1,
+        } as fs.Stats);
+        expect(
+          resolveRuntimeExecutableForSandbox(bundledRg, runtimeDir),
+        ).toBeUndefined();
+      }
     });
   });
 });

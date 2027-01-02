@@ -1152,7 +1152,7 @@ export class RemoteGatewayServer {
         [this.gatewaySecret],
       );
       this.log(`request error on ${method} ${pathname}: ${message}`);
-      this.writeJson(res, 500, { error: message });
+      this.writeJson(res, 500, { error: 'Internal server error.' });
     }
   }
 }
