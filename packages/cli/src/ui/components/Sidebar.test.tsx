@@ -84,9 +84,10 @@ describe('<Sidebar />', () => {
     expect(frame).toContain('M31A');
     expect(frame).toContain('NIM');
     expect(frame).toContain('master');
-    expect(frame).toContain('turns: 1');
+    expect(frame).toContain('turns');
     expect(frame).toContain('Alt+S hide');
-    expect(frame).toContain('/model');
+    expect(frame).toContain('nvidia/nemotron-3-ultra');
+    expect(frame).not.toContain('/model');
     expect(frame).not.toContain('/settings · /sidebar');
     unmount();
   });
@@ -310,9 +311,9 @@ describe('<Sidebar />', () => {
         sessionStats,
       },
     });
-    expect(fullRender.lastFrame()).toContain('1.5k tok');
-    expect(fullRender.lastFrame()).toContain('think:');
-    expect(fullRender.lastFrame()).toContain('320 tok');
+    expect(fullRender.lastFrame()).toContain('tokens');
+    expect(fullRender.lastFrame()).toContain('1.5k');
+    expect(fullRender.lastFrame()).toContain('320 think');
     fullRender.unmount();
 
     const compactRender = await renderWithProviders(
@@ -346,9 +347,9 @@ describe('<Sidebar />', () => {
         sessionStats,
       },
     });
-    expect(omittedRender.lastFrame()).not.toContain('1.5k tok');
-    expect(omittedRender.lastFrame()).not.toContain('think:');
-    expect(omittedRender.lastFrame()).not.toContain('320 tok');
+    expect(omittedRender.lastFrame()).not.toContain('1.5k');
+    expect(omittedRender.lastFrame()).not.toContain('think');
+    expect(omittedRender.lastFrame()).not.toContain('320 think');
     omittedRender.unmount();
   });
 
@@ -414,7 +415,8 @@ describe('<Sidebar />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('workspace');
+    expect(frame).toContain('/home/.../M31A');
+    expect(frame).toContain('master');
     expect(frame).not.toContain('workspace (/directory)');
     expect(frame).not.toContain('┏');
     expect(frame).not.toContain('┗');

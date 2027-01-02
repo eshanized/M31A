@@ -8,10 +8,12 @@ import { ContextSummaryDisplay } from './ContextSummaryDisplay.js';
 
 export interface StatusDisplayProps {
   hideContextSummary: boolean;
+  flush?: boolean;
 }
 
 const StatusDisplayInner: React.FC<StatusDisplayProps> = ({
   hideContextSummary,
+  flush = false,
 }) => {
   const uiState = useUIState();
   const settings = useSettings();
@@ -32,6 +34,7 @@ const StatusDisplayInner: React.FC<StatusDisplayProps> = ({
           0
         }
         backgroundProcessCount={uiState.backgroundTaskCount}
+        flush={flush}
       />
     );
   }

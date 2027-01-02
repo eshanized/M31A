@@ -11,6 +11,7 @@ export const ContextUsageDisplay = ({
   terminalWidth,
   availableWidth,
   showAbsolute = true,
+  showRemaining = true,
 }: {
   promptTokenCount: number;
   model: string | undefined;
@@ -25,6 +26,10 @@ export const ContextUsageDisplay = ({
    * footer status row, which has no room for absolute figures).
    */
   showAbsolute?: boolean;
+  /**
+   * When false, omit the trailing "X left" suffix even when space permits.
+   */
+  showRemaining?: boolean;
 }) => {
   const settings = useSettings();
   const contextWindowOverride = settings.merged.model?.contextWindow;
@@ -45,6 +50,7 @@ export const ContextUsageDisplay = ({
   const text = formatContextUsage(usage, availableWidth ?? terminalWidth, {
     showAbsolute,
     fullLabel: hasFullLabelWidth(terminalWidth),
+    showRemaining,
   });
 
   return <Text color={textColor}>{text}</Text>;

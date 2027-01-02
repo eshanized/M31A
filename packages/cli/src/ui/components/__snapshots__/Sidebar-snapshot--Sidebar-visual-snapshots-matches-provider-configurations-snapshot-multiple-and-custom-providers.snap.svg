@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="190" viewBox="0 0 920 190">
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="173" viewBox="0 0 920 173">
   <style>
     text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
   </style>
-  <rect width="920" height="190" fill="#000000" />
+  <rect width="920" height="173" fill="#000000" />
   <g transform="translate(10, 10)">
     <text x="0" y="2" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="2" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
@@ -11,19 +11,19 @@
     <text x="0" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="19" fill="#383d3b" textLength="297" lengthAdjust="spacingAndGlyphs">─────────────────────────────────</text>
     <text x="0" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="36" fill="#8d9893" textLength="81" lengthAdjust="spacingAndGlyphs">workspace</text>
+    <text x="18" y="36" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">/home/dev/workspace/M31A</text>
     <text x="0" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="53" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">/home/dev/workspace/M31A</text>
+    <text x="18" y="53" fill="#383d3b" textLength="297" lengthAdjust="spacingAndGlyphs">─────────────────────────────────</text>
     <text x="0" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="70" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/model</text>
+    <text x="18" y="70" fill="#edf2ee" textLength="279" lengthAdjust="spacingAndGlyphs">qwen/qwen2.5-coder-32b-instruct</text>
     <text x="0" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="87" fill="#edf2ee" textLength="279" lengthAdjust="spacingAndGlyphs">qwen/qwen2.5-coder-32b-instruct</text>
+    <text x="18" y="87" fill="#383d3b" textLength="297" lengthAdjust="spacingAndGlyphs">─────────────────────────────────</text>
     <text x="0" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="104" fill="#8d9893" textLength="45" lengthAdjust="spacingAndGlyphs">turns</text>
+    <text x="306" y="104" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs">0</text>
     <text x="0" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="121" fill="#383d3b" textLength="297" lengthAdjust="spacingAndGlyphs">─────────────────────────────────</text>
     <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="138" fill="#383d3b" textLength="297" lengthAdjust="spacingAndGlyphs">─────────────────────────────────</text>
-    <text x="0" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="155" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">turns: 0</text>
-    <text x="225" y="155" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">Alt+S hide</text>
+    <text x="225" y="138" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">Alt+S hide</text>
   </g>
 </svg>

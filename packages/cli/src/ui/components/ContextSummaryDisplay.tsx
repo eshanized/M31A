@@ -7,6 +7,7 @@ interface ContextSummaryDisplayProps {
   contextFileNames: string[];
   skillCount: number;
   backgroundProcessCount?: number;
+  flush?: boolean;
 }
 
 export const ContextSummaryDisplay: React.FC<ContextSummaryDisplayProps> = ({
@@ -14,6 +15,7 @@ export const ContextSummaryDisplay: React.FC<ContextSummaryDisplayProps> = ({
   contextFileNames = [],
   skillCount = 0,
   backgroundProcessCount = 0,
+  flush = false,
 }) => {
   if (
     m31aMdFileCount === 0 &&
@@ -52,7 +54,7 @@ export const ContextSummaryDisplay: React.FC<ContextSummaryDisplayProps> = ({
   const summaryParts = [m31aMdText, skillText, backgroundText].filter(Boolean);
 
   return (
-    <Box paddingX={1} flexDirection="row" flexWrap="wrap">
+    <Box paddingX={flush ? 0 : 1} flexDirection="row" flexWrap="wrap">
       {summaryParts.map((part, index) => (
         <Box key={index} flexDirection="row">
           {index > 0 && <Text color={theme.text.secondary}>{' · '}</Text>}
