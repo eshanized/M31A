@@ -592,11 +592,11 @@ EOF`);
       operation: 'delete',
       path: failingDeletePath,
     });
-    expect(data.partialCommits).toHaveLength(5);
+    expect(data.partialCommits).toHaveLength(6);
     expect(data.partialCommits.every((c) => c.status === 'rolled_back')).toBe(
       true,
     );
-    expect(result.llmContent).toContain('Rolled back 5 earlier mutation(s)');
+    expect(result.llmContent).toContain('Rolled back 6 earlier mutation(s)');
 
     // Exact pre-patch existence and raw contents restored (BOM, CRLF, EOF).
     expect(fs.existsSync(addedPath)).toBe(false);
@@ -662,6 +662,13 @@ EOF`);
       sourcePath: moveSrcPath,
     });
     expect(data.partialCommits).toEqual([
+      {
+        operation: 'move',
+        path: moveSrcPath,
+        sourcePath: moveSrcPath,
+        rollbackAction: 'restore',
+        status: 'rolled_back',
+      },
       {
         operation: 'move',
         path: moveDestPath,
@@ -736,7 +743,7 @@ EOF`);
     });
     expect(
       data.partialCommits.filter((c) => c.status === 'rolled_back'),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     expect(result.llmContent).toContain('Rollback incomplete (1 failure(s))');
     expect(result.llmContent).toContain('Rollback failed:');
     expect(result.llmContent).toContain(addedPath);
@@ -916,5 +923,138 @@ EOF`);
     expect(
       listFilesRecursively(rootDir).filter((p) => p.endsWith('.tmp')),
     ).toEqual([]);
+  });
+
+  it('rolls back a mutation when the backend mutates and then rejects', async () => {
+    const targetPath = path.join(rootDir, 'indeterminate.txt');
+    fs.writeFileSync(targetPath, 'original\n');
+
+    const baseFs = new StandardFileSystemService();
+    let failedOnce = false;
+    const flakyFs: FileSystemService = {
+      getCapabilities: () => baseFs.getCapabilities(),
+      stat: (p) => baseFs.stat(p),
+      exists: (p) => baseFs.exists(p),
+      mkdir: (p, opts) => baseFs.mkdir(p, opts),
+      readTextFile: (p) => baseFs.readTextFile(p),
+      deleteFile: (p) => baseFs.deleteFile(p),
+      writeTextFile: async (p, c) => {
+        await baseFs.writeTextFile(p, c);
+        if (!failedOnce && p === targetPath) {
+          failedOnce = true;
+          throw new Error('simulated post-write failure');
+        }
+      },
+    };
+    const flakyConfig = createConfigWithFs(flakyFs);
+
+    const patch = `*** Begin Patch
+*** Update File: indeterminate.txt
+@@
+-original
++corrupted
+*** End Patch`;
+
+    const result = await new ApplyPatchTool(flakyConfig, createMockMessageBus())
+      .build({ patch_text: patch })
+      .execute({ abortSignal: new AbortController().signal });
+
+    expect(result.error?.message).toContain('simulated post-write failure');
+    expect((result.data as ApplyPatchFailureData).rolledBack).toBe(true);
+    expect(fs.readFileSync(targetPath, 'utf8')).toBe('original\n');
+  });
+
+  it('rolls back when abort fires during the final commit mutation', async () => {
+    const targetPath = path.join(rootDir, 'last-abort.txt');
+    fs.writeFileSync(targetPath, 'original\n');
+    const controller = new AbortController();
+
+    const baseFs = new StandardFileSystemService();
+    const abortLastFs: FileSystemService = {
+      getCapabilities: () => baseFs.getCapabilities(),
+      stat: (p) => baseFs.stat(p),
+      exists: (p) => baseFs.exists(p),
+      mkdir: (p, opts) => baseFs.mkdir(p, opts),
+      readTextFile: (p) => baseFs.readTextFile(p),
+      deleteFile: (p) => baseFs.deleteFile(p),
+      writeTextFile: async (p, c) => {
+        await baseFs.writeTextFile(p, c);
+        if (p === targetPath) {
+          controller.abort();
+        }
+      },
+    };
+    const abortConfig = createConfigWithFs(abortLastFs);
+
+    const patch = `*** Begin Patch
+*** Update File: last-abort.txt
+@@
+-original
++updated
+*** End Patch`;
+
+    const result = await new ApplyPatchTool(abortConfig, createMockMessageBus())
+      .build({ patch_text: patch })
+      .execute({ abortSignal: controller.signal });
+
+    expect(result.error?.message).toBe('Patch aborted');
+    expect((result.data as ApplyPatchFailureData).rolledBack).toBe(true);
+    expect(fs.readFileSync(targetPath, 'utf8')).toBe('original\n');
+  });
+
+  it('restores move source when deleteFile reports ENOENT and a later operation fails', async () => {
+    const srcPath = path.join(rootDir, 'src-move.txt');
+    const dstPath = path.join(rootDir, 'dst-move.txt');
+    const failPath = path.join(rootDir, 'fail-later.txt');
+    fs.writeFileSync(srcPath, 'move me\n');
+    fs.writeFileSync(failPath, 'keep me\n');
+
+    const baseFs = new StandardFileSystemService();
+    let deleteCount = 0;
+    const enoentMoveFs: FileSystemService = {
+      getCapabilities: () => baseFs.getCapabilities(),
+      stat: (p) => baseFs.stat(p),
+      exists: (p) => baseFs.exists(p),
+      mkdir: (p, opts) => baseFs.mkdir(p, opts),
+      readTextFile: (p) => baseFs.readTextFile(p),
+      deleteFile: async (p) => {
+        if (p === srcPath && deleteCount++ === 0) {
+          await baseFs.deleteFile(p);
+          const err = new Error('ENOENT') as NodeJS.ErrnoException;
+          err.code = 'ENOENT';
+          throw err;
+        }
+        return baseFs.deleteFile(p);
+      },
+      writeTextFile: async (p, c) => {
+        if (p === failPath && !c.includes('keep me')) {
+          throw new Error('later write failed');
+        }
+        return baseFs.writeTextFile(p, c);
+      },
+    };
+    const moveConfig = createConfigWithFs(enoentMoveFs);
+
+    const patch = `*** Begin Patch
+*** Update File: src-move.txt
+*** Move to: dst-move.txt
+@@
+-move me
++moved
+*** Update File: fail-later.txt
+@@
+-keep me
++changed
+*** End Patch`;
+
+    const result = await new ApplyPatchTool(moveConfig, createMockMessageBus())
+      .build({ patch_text: patch })
+      .execute({ abortSignal: new AbortController().signal });
+
+    expect(result.error?.message).toContain('later write failed');
+    expect((result.data as ApplyPatchFailureData).rolledBack).toBe(true);
+    expect(fs.existsSync(dstPath)).toBe(false);
+    expect(fs.readFileSync(srcPath, 'utf8')).toBe('move me\n');
+    expect(fs.readFileSync(failPath, 'utf8')).toBe('keep me\n');
   });
 });

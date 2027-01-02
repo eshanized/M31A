@@ -986,13 +986,15 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
             }
 
             if (op.type === 'delete') {
-              await fsService.deleteFile!(op.sourcePath);
+              // Record before awaiting so a backend that mutates and then
+              // rejects is still covered by rollback.
               journal.push({
                 operation: 'delete',
                 path: op.sourcePath,
                 rollbackAction: 'restore',
                 content: op.originalRaw ?? '',
               });
+              await fsService.deleteFile!(op.sourcePath);
               continue;
             }
 
@@ -1003,7 +1005,8 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
             }
             const written = buildWrittenContent(op);
 
-            await fsService.writeTextFile(op.targetPath, written);
+            // Record before awaiting so a backend that mutates and then
+            // rejects is still covered by rollback.
             if (op.type === 'add') {
               journal.push({
                 operation: 'add',
@@ -1035,28 +1038,30 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
                 content: op.originalRaw ?? '',
               });
             }
+            await fsService.writeTextFile(op.targetPath, written);
 
             if (op.isMove) {
-              let sourceDeleted = true;
+              // Record source restoration before awaiting deleteFile so both
+              // mutate-then-reject and accepted-ENOENT cases restore it on rollback.
+              journal.push({
+                operation: 'move',
+                path: op.sourcePath,
+                sourcePath: op.sourcePath,
+                rollbackAction: 'restore',
+                content: op.originalRaw ?? '',
+              });
               try {
                 await fsService.deleteFile!(op.sourcePath);
               } catch (err: unknown) {
-                if (isNodeError(err) && err.code === 'ENOENT') {
-                  sourceDeleted = false;
-                } else {
+                if (!isNodeError(err) || err.code !== 'ENOENT') {
                   throw err;
                 }
               }
-              if (sourceDeleted) {
-                journal.push({
-                  operation: 'move',
-                  path: op.sourcePath,
-                  sourcePath: op.sourcePath,
-                  rollbackAction: 'restore',
-                  content: op.originalRaw ?? '',
-                });
-              }
             }
+          }
+
+          if (abortSignal.aborted) {
+            throw new Error('Patch aborted');
           }
         } catch (error) {
           const msg = getErrorMessage(error);
