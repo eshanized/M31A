@@ -136,10 +136,14 @@ export async function createContentGeneratorConfig(
   });
   const explicitProviderId = providerId ?? config?.getProvider?.();
 
+  const normalizedExplicitProviderId = explicitProviderId
+    ? normalizeProviderId(explicitProviderId)
+    : undefined;
+
   // Support an ad-hoc provider supplied directly via explicit arguments.
   if (
     explicitProviderId &&
-    explicitProviderId !== NVIDIA_NIM_PROVIDER_ID &&
+    normalizedExplicitProviderId !== NVIDIA_NIM_PROVIDER_ID &&
     !registry.getProvider(explicitProviderId) &&
     baseUrl
   ) {
@@ -162,10 +166,17 @@ export async function createContentGeneratorConfig(
   // Built-in non-NIM and custom OpenAI-compatible providers carry their own
   // connection details and provider-scoped credentials.
   if (resolution.provider.id !== NVIDIA_NIM_PROVIDER_ID) {
+    const resolvedBaseUrl = baseUrl || resolution.provider.baseUrl;
     const meta = getProviderMetadata(resolution.provider.id);
     if (meta?.accountIdEnvVar) {
       const accountId = getEnv(meta.accountIdEnvVar)?.trim() ?? '';
-      if (!isValidCloudflareAccountId(accountId)) {
+      const urlAccountMatch = resolvedBaseUrl?.match(
+        /\/client\/v4\/accounts\/([^/]+)\/ai\/v1\/?$/i,
+      );
+      const hasValidUrlAccountId =
+        Boolean(urlAccountMatch?.[1]) &&
+        isValidCloudflareAccountId(urlAccountMatch![1]);
+      if (!isValidCloudflareAccountId(accountId) && !hasValidUrlAccountId) {
         throw new Error(
           accountId
             ? `${meta.displayName} requires a 32-character hexadecimal ${meta.accountIdEnvVar}.`
@@ -180,7 +191,7 @@ export async function createContentGeneratorConfig(
         : null;
     contentGeneratorConfig.apiKey =
       apiKey || envKey || storedKey || resolution.provider.apiKey || '';
-    contentGeneratorConfig.baseUrl = baseUrl || resolution.provider.baseUrl;
+    contentGeneratorConfig.baseUrl = resolvedBaseUrl;
     return contentGeneratorConfig;
   }
 

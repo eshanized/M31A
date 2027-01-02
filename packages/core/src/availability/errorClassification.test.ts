@@ -3,6 +3,7 @@ import {
   classifyFailureKind,
   isCapacityQuotaError,
 } from './errorClassification.js';
+import { ApiError } from '@m31a/genai';
 import {
   RetryableQuotaError,
   TerminalQuotaError,
@@ -89,6 +90,29 @@ describe('errorClassification', () => {
 
     it('classifies unknown errors as unknown', () => {
       expect(classifyFailureKind(new Error('boom'))).toBe('unknown');
+    });
+
+    it('classifies ApiError status codes consistently', () => {
+      expect(
+        classifyFailureKind(new ApiError({ message: 'missing', status: 404 })),
+      ).toBe('not_found');
+      expect(
+        classifyFailureKind(new ApiError({ message: 'limited', status: 429 })),
+      ).toBe('transient');
+      expect(
+        classifyFailureKind(
+          new ApiError({ message: 'exhausted', status: 429, retryable: false }),
+        ),
+      ).toBe('terminal');
+      expect(
+        classifyFailureKind(new ApiError({ message: 'server', status: 503 })),
+      ).toBe('transient');
+      expect(
+        classifyFailureKind(new ApiError({ message: 'unauth', status: 401 })),
+      ).toBe('terminal');
+      expect(
+        classifyFailureKind(new ApiError({ message: 'bad req', status: 400 })),
+      ).toBe('unknown');
     });
   });
 });

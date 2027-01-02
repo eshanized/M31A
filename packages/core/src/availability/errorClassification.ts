@@ -1,3 +1,4 @@
+import { ApiError } from '@m31a/genai';
 import {
   TerminalQuotaError,
   RetryableQuotaError,
@@ -27,6 +28,20 @@ export function classifyFailureKind(error: unknown): FailureKind {
   }
   if (error instanceof ModelNotFoundError) {
     return 'not_found';
+  }
+  if (error instanceof ApiError) {
+    if (error.status === 404) {
+      return 'not_found';
+    }
+    if (error.status === 429) {
+      return error.retryable === false ? 'terminal' : 'transient';
+    }
+    if (error.status >= 500 && error.status < 600) {
+      return 'transient';
+    }
+    if (error.status === 401 || error.status === 402 || error.status === 403) {
+      return 'terminal';
+    }
   }
   return 'unknown';
 }
