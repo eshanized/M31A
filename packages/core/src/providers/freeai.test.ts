@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ThinkingLevel } from '@m31a/genai';
+import { ThinkingLevel, Type } from '@m31a/genai';
 import { createBuiltInProvider } from './registry.js';
 import {
   FREEAI_API_KEY_ENV,
@@ -77,6 +77,18 @@ describe('FreeAI provider', () => {
                   streaming: true,
                   structured_output: true,
                 },
+              },
+              {
+                // Same ID as the usable entry below, but selector-only: it must
+                // not claim the ID in dedupe before being excluded.
+                id: 'vendor/direct-model',
+                object: 'model',
+                created: 1700000000,
+                owned_by: 'freeai',
+                name: 'Toolcall Selector',
+                description: 'Selector variant listed first',
+                free: true,
+                capabilities: { tool_calling: true, tool_selection_only: true },
               },
               {
                 id: 'vendor/direct-model',
@@ -287,6 +299,73 @@ describe('FreeAI provider', () => {
 
     expect(bodies[0]).not.toHaveProperty('reasoning_effort');
     expect(bodies[1]).toMatchObject({ reasoning_effort: 'high' });
+  });
+
+  it('omits tools only when discovery explicitly advertises tool_calling: false', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async (_url: string, init: RequestInit) => {
+        bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: 'OK' }, finish_reason: 'stop' }],
+          }),
+          { status: 200 },
+        );
+      });
+
+    const request = {
+      model: FREEAI_DEFAULT_MODEL,
+      contents: [{ role: 'user', parts: [{ text: 'Use the echo tool.' }] }],
+      config: {
+        tools: [
+          {
+            functionDeclarations: [
+              {
+                name: 'echo',
+                description: 'Echoes a message',
+                parameters: {
+                  type: Type.OBJECT,
+                  properties: { msg: { type: Type.STRING } },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    } as const;
+
+    const withoutCapability = createOpenAICompatibleContentGenerator({
+      id: FREEAI_PROVIDER_ID,
+      baseUrl: FREEAI_DEFAULT_BASE_URL,
+      apiKey: 'fai-test-key',
+      model: FREEAI_DEFAULT_MODEL,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    await withoutCapability.generateContent(
+      request as never,
+      'p-freeai-tools-unknown',
+      LlmRole.MAIN,
+    );
+
+    const explicitNoTools = createOpenAICompatibleContentGenerator({
+      id: FREEAI_PROVIDER_ID,
+      baseUrl: FREEAI_DEFAULT_BASE_URL,
+      apiKey: 'fai-test-key',
+      model: FREEAI_DEFAULT_MODEL,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      modelCapabilities: { toolCalling: false },
+    });
+    await explicitNoTools.generateContent(
+      request as never,
+      'p-freeai-tools-false',
+      LlmRole.MAIN,
+    );
+
+    // Unknown capability keeps the generic send-tools behavior.
+    expect(bodies[0]).toHaveProperty('tools');
+    expect(bodies[1]).not.toHaveProperty('tools');
   });
 
   it('surfaces HTTP 401 invalid-token errors from chat completions', async () => {

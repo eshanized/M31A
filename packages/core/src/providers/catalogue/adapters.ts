@@ -2423,7 +2423,6 @@ export class FreeAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
       if (seenIds.has(id)) {
         continue;
       }
-      seenIds.add(id);
 
       const rawCapabilities = isPlainRecord(item['capabilities'])
         ? item['capabilities']
@@ -2431,6 +2430,7 @@ export class FreeAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
       if (getBooleanProp(rawCapabilities ?? {}, 'tool_selection_only')) {
         continue;
       }
+      seenIds.add(id);
 
       const ownedBy = asNonEmptyString(item['owned_by']);
       const contextLength =

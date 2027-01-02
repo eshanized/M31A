@@ -287,6 +287,10 @@ export function resolveBehaviorForProvider(
       supportsStop: false,
       thinkingStyle: 'openai-effort',
       maxTokensField: 'max_tokens',
+      // Omit tools only when discovery explicitly advertises tool_calling:
+      // false; unknown support keeps the generic send-tools behavior.
+      requireExplicitToolCallingSupport:
+        modelCapabilities?.toolCalling === false,
       wrapInlineSystemAsUserReminder: false,
       enableNimModelQuirks: false,
       includeEmptyToolsOnHistory: false,
