@@ -89,6 +89,8 @@ jobs:
           M31A_TRUST_WORKSPACE: 'true'
         run: |
           npm run test:ci --workspaces --if-present -- --coverage.enabled=false
+          npm run test:proof-graph:coverage --workspace '@m31a/core'
+          npm run test:shell-environment:coverage --workspace '@m31a/core'
           npm run test:scripts
           npm run test:sea-launch
 

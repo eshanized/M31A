@@ -193,7 +193,7 @@ export const DEFAULT_MODEL_CONFIGS: ModelConfigServiceConfig = {
     [DEFAULT_M31A_MODEL]: {
       displayName: DEFAULT_M31A_MODEL,
       tier: 'pro',
-      family: 'nemotron',
+      family: 'qwen',
       isPreview: false,
       isVisible: true,
       features: { thinking: true, multimodalToolUse: false },

@@ -42,6 +42,7 @@ import {
   M31A_IN_SHELL_ENV_VAR,
   M31A_NESTED_SESSION_ENV_VAR,
   NESTED_INTERACTIVE_SESSION_ERROR,
+  type ProviderConfigInput,
   type WorktreeSettings,
   type HookDefinition,
   type HookEventName,
@@ -74,7 +75,6 @@ import {
   resolveWorkspacePolicyState,
 } from './policy.js';
 import { McpServerEnablementManager } from './mcp/mcpServerEnablement.js';
-import type { ProviderConfigInput } from '@m31a/core/src/providers/types.js';
 import { runExitCleanup } from '../utils/cleanup.js';
 
 export interface CliArgs {

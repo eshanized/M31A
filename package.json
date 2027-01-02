@@ -10,7 +10,7 @@
   "workspaces": [
     "packages/*"
   ],
-  "private": "true",
+  "private": true,
   "repository": {
     "type": "git",
     "url": "git+https://github.com/eshanized/M31A.git"

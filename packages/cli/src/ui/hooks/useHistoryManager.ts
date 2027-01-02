@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useMemo } from 'react';
 import type { HistoryItem } from '../types.js';
-import type { ChatRecordingService } from '@m31a/core/src/services/chatRecordingService.js';
+import type { ChatRecordingService } from '@m31a/core';
 
 // Type for the updater function passed to updateHistoryItem
 type HistoryItemUpdater = (

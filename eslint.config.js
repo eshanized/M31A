@@ -186,28 +186,6 @@ export default tseslint.config(
     },
   },
   {
-    // API Response Optionality enforcement for Code Assist
-    files: ['packages/core/src/code_assist/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...commonRestrictedSyntaxRules,
-        {
-          selector:
-            'TSInterfaceDeclaration[id.name=/.+Response$/] TSPropertySignature:not([optional=true])',
-          message:
-            'All fields in API response interfaces (*Response) must be marked as optional (?) to prevent developers from accidentally assuming a field will always be present based on current backend behavior.',
-        },
-        {
-          selector:
-            'TSTypeAliasDeclaration[id.name=/.+Response$/] TSPropertySignature:not([optional=true])',
-          message:
-            'All fields in API response types (*Response) must be marked as optional (?) to prevent developers from accidentally assuming a field will always be present based on current backend behavior.',
-        },
-      ],
-    },
-  },
-  {
     // Rules that only apply to product code
     files: ['packages/*/src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.ts', '**/*.test.tsx', 'packages/*/src/test-utils/**'],
@@ -246,26 +224,69 @@ export default tseslint.config(
     },
   },
   {
-    // Prevent self-imports in packages
+    // Prevent self-imports in packages while preserving homedir()/tmpdir() restrictions
     files: ['packages/core/src/**/*.{ts,tsx}'],
+    ignores: [
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      'packages/core/src/test-utils/**',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
         {
-          name: '@m31a/core',
-          message: 'Please use relative imports within the @m31a/core package.',
+          paths: [
+            {
+              name: 'node:os',
+              importNames: ['homedir', 'tmpdir'],
+              message:
+                'Please use the helpers from @m31a/core instead of node:os homedir()/tmpdir() to ensure strict environment isolation.',
+            },
+            {
+              name: 'os',
+              importNames: ['homedir', 'tmpdir'],
+              message:
+                'Please use the helpers from @m31a/core instead of os homedir()/tmpdir() to ensure strict environment isolation.',
+            },
+            {
+              name: '@m31a/core',
+              message:
+                'Please use relative imports within the @m31a/core package.',
+            },
+          ],
         },
       ],
     },
   },
   {
     files: ['packages/cli/src/**/*.{ts,tsx}'],
+    ignores: [
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      'packages/cli/src/test-utils/**',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
         {
-          name: '@m31a/cli',
-          message: 'Please use relative imports within the @m31a/cli package.',
+          paths: [
+            {
+              name: 'node:os',
+              importNames: ['homedir', 'tmpdir'],
+              message:
+                'Please use the helpers from @m31a/core instead of node:os homedir()/tmpdir() to ensure strict environment isolation.',
+            },
+            {
+              name: 'os',
+              importNames: ['homedir', 'tmpdir'],
+              message:
+                'Please use the helpers from @m31a/core instead of os homedir()/tmpdir() to ensure strict environment isolation.',
+            },
+            {
+              name: '@m31a/cli',
+              message: 'Please use relative imports within the @m31a/cli package.',
+            },
+          ],
         },
       ],
     },
