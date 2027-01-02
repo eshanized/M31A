@@ -427,6 +427,7 @@ describe('<Sidebar />', () => {
     vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-secret-key');
     vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-secret-token');
     vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '0123456789abcdef0123456789abcdef');
+    vi.stubEnv('FREEAI_API_KEY', '');
 
     const configWithCustom = createMockConfig({
       getProviders: () => ({
