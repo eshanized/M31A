@@ -76,7 +76,6 @@ export interface UIState {
   constrainHeight: boolean;
   showErrorDetails: boolean;
   renderMarkdown: boolean;
-  mcpStatusPanelVisible: boolean;
   ctrlCPressedOnce: boolean;
   ctrlDPressedOnce: boolean;
   shortcutsHelpVisible: boolean;

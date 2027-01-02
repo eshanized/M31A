@@ -26,10 +26,6 @@ const StatusDisplayInner: React.FC<StatusDisplayProps> = ({
       <ContextSummaryDisplay
         m31aMdFileCount={uiState.m31aMdFileCount}
         contextFileNames={uiState.contextFileNames}
-        mcpServers={config.getMcpClientManager?.()?.getMcpServers() ?? {}}
-        blockedMcpServers={
-          config.getMcpClientManager?.()?.getBlockedMcpServers() ?? []
-        }
         skillCount={
           config.getSkillManager?.()?.getSkills?.().length ??
           config.getSkillManager?.()?.getDisplayableSkills().length ??

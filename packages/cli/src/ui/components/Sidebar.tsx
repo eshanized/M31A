@@ -17,7 +17,6 @@ import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { deriveItemsFromLegacySettings } from '../../config/sidebarItems.js';
 import { formatCompactTokenCount } from '../utils/formatters.js';
 import { formatApprovalModeLabel } from './ApprovalModeIndicator.js';
-import { McpSidebarSection } from './McpSidebarSection.js';
 import { Icon, getIconGlyph, useIconMode } from '../icons/index.js';
 
 interface SidebarProps {
@@ -31,9 +30,6 @@ const INLINE_VALUE_IDS = new Set([
   'git-branch',
   'sandbox',
   'context-used',
-  'memory-usage',
-  'session-id',
-  'hostname',
   'code-changes',
   'token-count',
 ]);
@@ -102,11 +98,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
     };
   }, [config, uiState.settingsNonce, uiState.currentModel]);
 
-  const { columns, showLabels } = useStatusColumnItems(
-    innerWidth,
-    storedProviderKeys,
-    compact,
-  );
+  const { columns, showLabels } = useStatusColumnItems(innerWidth);
   const reducedMotion = useReducedMotion();
   const iconMode = useIconMode();
   const checkGlyph = getIconGlyph('success', iconMode);
@@ -132,16 +124,13 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
     providerStatuses.find((entry) => entry.active) ?? providerStatuses[0];
   const providerBadge = activeStatus?.badge ?? 'NIM';
   const keyPresent = activeStatus?.configured ?? false;
-  const showUserIdentity = settings.merged.ui.showUserIdentity !== false;
   // Display toggles for blocks outside the ordered item list (see
   // DISPLAY_TOGGLES in sidebarItems.ts); all default to shown.
   const showProviderBadge =
     settings.merged.ui.sidebar.showProviderBadge !== false;
-  const showApiKeys = settings.merged.ui.sidebar.showApiKeys !== false;
   const showSessionStatus =
     settings.merged.ui.sidebar.showSessionStatus !== false;
   const showFooter = settings.merged.ui.sidebar.showFooter !== false;
-  const configuredKeys = providerStatuses.filter((entry) => entry.configured);
   // Authoritative visibility source for sections rendered outside the
   // configurable columns (currently only the thinking-token row, which is
   // part of the configurable `token-count` item). Configurable items are
@@ -268,109 +257,6 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
                 </Text>
               </Box>
             )}
-
-          {selectedItemIds.has('mcp-status') &&
-            uiState.mcpStatusPanelVisible && (
-              <McpSidebarSection
-                compact={compact || isShortTerminal || width < 32}
-              />
-            )}
-
-          {showUserIdentity &&
-            showApiKeys &&
-            providerStatuses.length > 0 &&
-            (compact || terminalHeight < 18 ? (
-              <Box
-                flexDirection="row"
-                justifyContent="space-between"
-                width="100%"
-              >
-                {showLabels && (
-                  <Box flexShrink={0}>
-                    <Text color={theme.ui.comment} wrap="truncate-end">
-                      keys:
-                    </Text>
-                  </Box>
-                )}
-                <Box
-                  flexShrink={1}
-                  marginLeft={showLabels ? 1 : 0}
-                  overflow="hidden"
-                >
-                  <Text
-                    color={
-                      configuredKeys.length > 0
-                        ? theme.status.success
-                        : theme.ui.comment
-                    }
-                    wrap="truncate-end"
-                  >
-                    {configuredKeys.length > 0
-                      ? configuredKeys
-                          .map((p) => `${p.badge} ${checkGlyph}`)
-                          .join(' · ')
-                      : `0/${providerStatuses.length} keys`}
-                  </Text>
-                </Box>
-              </Box>
-            ) : (
-              <Box
-                flexDirection="column"
-                width="100%"
-                marginTop={isShortTerminal ? 0 : 1}
-              >
-                {showLabels && (
-                  <Text color={theme.ui.comment} wrap="truncate-end">
-                    api keys ({configuredKeys.length}/{providerStatuses.length})
-                  </Text>
-                )}
-                {providerStatuses.map((provider) => {
-                  const statusLabel = provider.configured
-                    ? `key ${checkGlyph}`
-                    : provider.requiresApiKey
-                      ? 'no key'
-                      : 'optional';
-                  const statusColor = provider.configured
-                    ? theme.status.success
-                    : provider.active && provider.requiresApiKey
-                      ? theme.status.warning
-                      : theme.ui.comment;
-                  return (
-                    <Box
-                      key={provider.id}
-                      flexDirection="row"
-                      justifyContent="space-between"
-                      width="100%"
-                    >
-                      <Text
-                        color={
-                          provider.active
-                            ? theme.text.primary
-                            : theme.text.secondary
-                        }
-                        wrap="truncate-end"
-                      >
-                        {provider.active ? (
-                          <>
-                            <Icon
-                              name="active"
-                              color={theme.text.primary}
-                              trailingSpace
-                            />
-                            {provider.displayName}
-                          </>
-                        ) : (
-                          provider.displayName
-                        )}
-                      </Text>
-                      <Box flexShrink={0} marginLeft={1}>
-                        <Text color={statusColor}>{statusLabel}</Text>
-                      </Box>
-                    </Box>
-                  );
-                })}
-              </Box>
-            ))}
         </Box>
 
         {!compact && showSessionStatus && (

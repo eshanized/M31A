@@ -556,7 +556,6 @@ export interface ConfigParameters {
   m31aMdFileCount?: number;
   m31aMdFilePaths?: string[];
   approvalMode?: ApprovalMode;
-  showMemoryUsage?: boolean;
   contextFileName?: string | string[];
   accessibility?: AccessibilitySettings;
   telemetry?: TelemetrySettings;
@@ -787,7 +786,6 @@ export class Config implements McpContext, AgentLoopContext {
   private userMemory: string | HierarchicalMemory;
   private m31aMdFileCount: number;
   private m31aMdFilePaths: string[];
-  private readonly showMemoryUsage: boolean;
   private readonly logRagSnippets: boolean;
   private readonly accessibility: AccessibilitySettings;
   private readonly telemetrySettings: TelemetrySettings;
@@ -1050,7 +1048,6 @@ export class Config implements McpContext, AgentLoopContext {
     this.userMemory = params.userMemory ?? '';
     this.m31aMdFileCount = params.m31aMdFileCount ?? 0;
     this.m31aMdFilePaths = params.m31aMdFilePaths ?? [];
-    this.showMemoryUsage = params.showMemoryUsage ?? false;
     this.logRagSnippets = params.logRagSnippets ?? false;
     this.accessibility = params.accessibility ?? {};
     this.telemetrySettings = {
@@ -2869,10 +2866,6 @@ export class Config implements McpContext, AgentLoopContext {
 
   clearPendingIncludeDirectories(): void {
     this.pendingIncludeDirectories = [];
-  }
-
-  getShowMemoryUsage(): boolean {
-    return this.showMemoryUsage;
   }
 
   getAccessibility(): AccessibilitySettings {

@@ -31,7 +31,7 @@ interface SidebarConfigItem {
   label: string;
   description?: string;
   type: 'config' | 'labels-toggle' | 'display-toggle' | 'reset' | 'info';
-  /** Settings path for display toggles, e.g. `ui.sidebar.showApiKeys`. */
+  /** Settings path for display toggles, e.g. `ui.sidebar.showProviderBadge`. */
   setting?: string;
 }
 
@@ -113,7 +113,7 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
           value: {
             key: id,
             id,
-            label: 'label' in item ? item.label : item.id,
+            label: item.id,
             description: item.description as string,
             type: 'config' as const,
           },
@@ -132,8 +132,8 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
     });
 
     // Display toggles for blocks outside the ordered item list (provider
-    // badge, API key status, session status/todos, footer). The renderer
-    // honors each setting, so these are real toggles, not placeholders.
+    // badge, session status/todos, footer). The renderer honors each
+    // setting, so these are real toggles, not placeholders.
     for (const toggle of DISPLAY_TOGGLES) {
       items.push({
         key: toggle.id,
@@ -284,9 +284,6 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
   const showLabels = settings.merged.ui.sidebar.showLabels !== false;
   const showProviderBadge =
     settings.merged.ui.sidebar.showProviderBadge !== false;
-  const showApiKeysPreview =
-    settings.merged.ui.sidebar.showApiKeys !== false &&
-    settings.merged.ui.showUserIdentity !== false;
   const showSessionStatus =
     settings.merged.ui.sidebar.showSessionStatus !== false;
   const showFooter = settings.merged.ui.sidebar.showFooter !== false;
@@ -338,27 +335,8 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
           nvidia/nemotron-3-ultra-550b-a55b
         </Text>
       ),
-      'openrouter-quota': (
-        <Text
-          color={getColor('openrouter-quota', itemColor)}
-          wrap="truncate-end"
-        >
-          38/50 free today · 12 left (sample)
-        </Text>
-      ),
       'context-used': (
         <Text color={getColor('context-used', itemColor)}>4.2k / 1m (0%)</Text>
-      ),
-      'memory-usage': (
-        <Text color={getColor('memory-usage', itemColor)}>260 MB</Text>
-      ),
-      'session-id': (
-        <Text color={getColor('session-id', itemColor)}>769992f9</Text>
-      ),
-      hostname: (
-        <Text color={getColor('hostname', itemColor)} wrap="truncate-end">
-          dev-machine
-        </Text>
       ),
       'code-changes': (
         <Box flexDirection="row">
@@ -369,24 +347,8 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
           <Text color={getColor('code-changes', theme.status.error)}>-4</Text>
         </Box>
       ),
-      auth: (
-        <Text color={getColor('auth', itemColor)} wrap="truncate-end">
-          NIM (key {checkGlyph}) · 3/6 keys
-        </Text>
-      ),
-      'mcp-status': (
-        <Text wrap="truncate-end">
-          <Text color={getColor('mcp-status', itemColor)}>github</Text>
-          <Text color={theme.status.success}> · Connected</Text>
-        </Text>
-      ),
       'token-count': (
         <Text color={getColor('token-count', itemColor)}>1.5k tokens</Text>
-      ),
-      'skill-activity': (
-        <Text color={getColor('skill-activity', itemColor)} wrap="truncate-end">
-          react-patterns · Loaded (agent)
-        </Text>
       ),
     };
 
@@ -441,18 +403,11 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
             </Box>
           );
         })}
-        {showApiKeysPreview &&
-          autoLine(
-            'api-keys',
-            <Text color={theme.ui.comment} wrap="truncate-end">
-              api keys (1/8)
-            </Text>,
-          )}
         {showSessionStatus &&
           autoLine(
             'session-status',
             <Text color={theme.text.secondary} wrap="truncate-end">
-              1 M31A.md file · 1 MCP server
+              1 M31A.md file
             </Text>,
           )}
         {showFooter &&
@@ -474,10 +429,8 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
     selectedIds,
     focusKey,
     showLabels,
-    showApiKeysPreview,
     showSessionStatus,
     showFooter,
-    checkGlyph,
   ]);
 
   const contentWidth = mainAreaWidth || terminalWidth || 100;

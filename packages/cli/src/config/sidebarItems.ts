@@ -35,41 +35,10 @@ export const ALL_ITEMS = [
     kind: 'configurable',
   },
   {
-    id: 'openrouter-quota',
-    header: 'OpenRouter quota',
-    description:
-      'OpenRouter free-model daily allowance, key spending when reported, and M31A-observed requests per minute (this process only)',
-    kind: 'configurable',
-  },
-  {
     id: 'context-used',
     header: 'context',
     description:
       'Context window usage (used / total, remaining, and percentage when space permits)',
-    kind: 'configurable',
-  },
-  {
-    id: 'memory-usage',
-    header: 'memory',
-    description: 'Memory used by the application',
-    kind: 'configurable',
-  },
-  {
-    id: 'session-id',
-    header: 'session',
-    description: 'Unique identifier for the current session',
-    kind: 'configurable',
-  },
-  {
-    id: 'hostname',
-    header: 'machine',
-    description: 'Current machine hostname',
-    kind: 'configurable',
-  },
-  {
-    id: 'auth',
-    header: '/auth',
-    description: 'Current authentication info',
     kind: 'configurable',
   },
   {
@@ -83,21 +52,6 @@ export const ALL_ITEMS = [
     header: 'tokens',
     description:
       'Total and thinking tokens used in the session (not shown when zero)',
-    kind: 'configurable',
-  },
-  {
-    id: 'mcp-status',
-    header: 'MCP servers',
-    description:
-      'Live MCP server connections, effective configuration scope, capabilities, and session usage',
-    kind: 'configurable',
-  },
-  {
-    id: 'skill-activity',
-    label: 'Skill Activity',
-    header: 'skills',
-    description:
-      'Latest skill attachments and activation status from this session.',
     kind: 'configurable',
   },
 ] as const;
@@ -124,12 +78,6 @@ export const AUTOMATIC_SIDEBAR_SECTIONS: readonly AutomaticSidebarSection[] = [
       'Header setup and active-provider key status (toggle: showProviderBadge)',
   },
   {
-    id: 'api-key-status',
-    label: 'API key status',
-    description:
-      'Per-provider API key status (toggle: showApiKeys; also hidden when user identity is hidden)',
-  },
-  {
     id: 'status-and-todos',
     label: 'Session status and todos',
     description:
@@ -153,7 +101,7 @@ export interface SidebarDisplayToggle {
   id: string;
   label: string;
   description: string;
-  /** Full settings path, e.g. `ui.sidebar.showApiKeys`. */
+  /** Full settings path, e.g. `ui.sidebar.showProviderBadge`. */
   setting: string;
 }
 
@@ -169,13 +117,6 @@ export const DISPLAY_TOGGLES: readonly SidebarDisplayToggle[] = [
     label: 'Provider badge',
     description: 'Header setup/provider key badge (e.g. NIM · key)',
     setting: 'ui.sidebar.showProviderBadge',
-  },
-  {
-    id: 'api-keys',
-    label: 'API key status',
-    description:
-      'Per-provider API key list below the items (compact: configured-keys row)',
-    setting: 'ui.sidebar.showApiKeys',
   },
   {
     id: 'session-status',
@@ -199,29 +140,15 @@ export const DEFAULT_ORDER = [
   'git-branch',
   'sandbox',
   'model-name',
-  'openrouter-quota',
   'context-used',
-  'memory-usage',
-  'session-id',
-  'hostname',
-  'auth',
   'code-changes',
   'token-count',
-  'mcp-status',
-  'skill-activity',
 ];
 
 export function deriveItemsFromLegacySettings(
   settings: MergedSettings,
 ): string[] {
-  const defaults = [
-    'workspace',
-    'git-branch',
-    'sandbox',
-    'model-name',
-    'openrouter-quota',
-    'mcp-status',
-  ];
+  const defaults = ['workspace', 'git-branch', 'sandbox', 'model-name'];
   const items = [...defaults];
 
   const remove = (arr: string[], id: string) => {
@@ -243,8 +170,6 @@ export function deriveItemsFromLegacySettings(
     if (modelIdx !== -1) items.splice(modelIdx + 1, 0, 'context-used');
     else items.push('context-used');
   }
-  if (settings.ui.showMemoryUsage) items.push('memory-usage');
-
   return items;
 }
 
@@ -258,18 +183,11 @@ export function resolveSidebarState(settings: MergedSettings): {
   orderedIds: string[];
   selectedIds: Set<string>;
 } {
-  const showUserIdentity = settings.ui?.showUserIdentity !== false;
-  const filteredValidIds = showUserIdentity
-    ? VALID_IDS
-    : new Set([...VALID_IDS].filter((id) => id !== 'auth'));
-
   const source = (
     settings.ui?.sidebar?.items ?? deriveItemsFromLegacySettings(settings)
-  ).filter((id: string) => filteredValidIds.has(id));
+  ).filter((id: string) => VALID_IDS.has(id));
 
-  const others = DEFAULT_ORDER.filter(
-    (id) => !source.includes(id) && filteredValidIds.has(id),
-  );
+  const others = DEFAULT_ORDER.filter((id) => !source.includes(id));
 
   return {
     orderedIds: [...source, ...others],

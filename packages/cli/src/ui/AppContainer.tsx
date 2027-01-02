@@ -1933,8 +1933,6 @@ const AppContainerImpl = ({
   const [showErrorDetails, setShowErrorDetails] = useState<boolean>(false);
   const [showFullTodos, setShowFullTodos] = useState<boolean>(false);
   const [renderMarkdown, setRenderMarkdown] = useState<boolean>(true);
-  const [mcpStatusPanelVisible, setMcpStatusPanelVisible] =
-    useState<boolean>(true);
 
   const handleExitRepeat = useCallback(
     async (count: number) => {
@@ -2225,11 +2223,6 @@ const AppContainerImpl = ({
         if (mouseMode && !isAlternateBuffer) {
           appEvents.emit(AppEvent.ScrollToBottom);
         }
-        return true;
-      }
-
-      if (keyMatchers[Command.TOGGLE_MCP_STATUS](key)) {
-        setMcpStatusPanelVisible((prev) => !prev);
         return true;
       }
 
@@ -2861,7 +2854,6 @@ const AppContainerImpl = ({
       showErrorDetails,
       showFullTodos,
       renderMarkdown,
-      mcpStatusPanelVisible,
       ctrlCPressedOnce: ctrlCPressCount >= 1,
       ctrlDPressedOnce: ctrlDPressCount >= 1,
       shortcutsHelpVisible,
@@ -2966,7 +2958,6 @@ const AppContainerImpl = ({
       showErrorDetails,
       showFullTodos,
       renderMarkdown,
-      mcpStatusPanelVisible,
       ctrlCPressCount,
       ctrlDPressCount,
       shortcutsHelpVisible,
