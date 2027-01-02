@@ -274,6 +274,7 @@ describe('useToolScheduler', () => {
         ({
           schedule: vi.fn().mockResolvedValue([completedToolCall]),
           cancelAll: vi.fn(),
+          dispose: vi.fn(),
         }) as unknown as Scheduler,
     );
 

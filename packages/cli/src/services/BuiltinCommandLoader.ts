@@ -74,7 +74,9 @@ export class BuiltinCommandLoader implements ICommandLoader {
    * @returns A promise that resolves to an array of `SlashCommand` objects.
    */
   async loadCommands(_signal: AbortSignal): Promise<SlashCommand[]> {
-    const handle = startupProfiler.start('load_builtin_commands');
+    const handle = startupProfiler.hasActivePhase('load_builtin_commands')
+      ? undefined
+      : startupProfiler.start('load_builtin_commands');
     try {
       const packageSearchDir = path.dirname(fileURLToPath(import.meta.url));
       const isNightlyBuild = await isNightly(packageSearchDir);

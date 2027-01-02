@@ -8,6 +8,8 @@ import {
   type Mock,
 } from 'vitest';
 
+import * as os from 'node:os';
+import * as path from 'node:path';
 import type { Content, GenerateContentResponse, Part } from '@m31a/genai';
 import { M31aClient, extractLatestUserText } from './client.js';
 import {
@@ -251,8 +253,12 @@ describe('M31A Client (client.ts)', () => {
       getShowModelInfoInChat: vi.fn().mockReturnValue(false),
       getProjectRoot: vi.fn().mockReturnValue('/test/project/root'),
       getIncludeDirectoryTree: vi.fn().mockReturnValue(true),
+      getNextCompressionTruncationId: vi.fn(() => 1),
+      getTruncateToolOutputThreshold: vi.fn().mockReturnValue(40_000),
       storage: {
-        getProjectTempDir: vi.fn().mockReturnValue('/test/temp'),
+        getProjectTempDir: vi
+          .fn()
+          .mockReturnValue(path.join(os.tmpdir(), 'm31a-client-test-temp')),
       },
       getContentGenerator: vi.fn().mockReturnValue(mockContentGenerator),
       getBaseLlmClient: vi.fn().mockReturnValue({

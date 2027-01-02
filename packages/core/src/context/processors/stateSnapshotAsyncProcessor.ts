@@ -85,15 +85,16 @@ export function createStateSnapshotAsyncProcessor(
             const targetIds = targets.map((node) => node.id);
             const draftConsumedIds = latest.payload.consumedIds;
             const priorSupersededDraftIds = latest.payload.supersedesDraftIds;
-            const draftIndexes = Array.isArray(draftConsumedIds)
-              ? draftConsumedIds.map((id) =>
-                  typeof id === 'string' ? targetIds.indexOf(id) : -1,
-                )
-              : [];
-            const validDraftCoverage =
+            const hasWellFormedCoverageIds =
+              Array.isArray(draftConsumedIds) &&
               draftConsumedIds.length > 0 &&
               draftConsumedIds.every((id) => typeof id === 'string') &&
-              new Set(draftConsumedIds).size === draftConsumedIds.length &&
+              new Set(draftConsumedIds).size === draftConsumedIds.length;
+            const draftIndexes = hasWellFormedCoverageIds
+              ? draftConsumedIds.map((id) => targetIds.indexOf(id))
+              : [];
+            const validDraftCoverage =
+              hasWellFormedCoverageIds &&
               draftIndexes.every((index, position) => index === position);
             const validDraftAncestry =
               priorSupersededDraftIds === undefined ||
@@ -104,14 +105,23 @@ export function createStateSnapshotAsyncProcessor(
                 new Set(priorSupersededDraftIds).size ===
                   priorSupersededDraftIds.length);
 
-            if (
-              !isSnapshotState(latest.payload.newText) ||
-              !validDraftCoverage ||
-              !validDraftAncestry
-            ) {
-              debugLogger.error(
-                '[StateSnapshotAsyncProcessor] Refusing to replace an invalid or stale accumulated snapshot draft.',
-              );
+            const isValidState = isSnapshotState(latest.payload.newText);
+            if (!isValidState || !validDraftCoverage || !validDraftAncestry) {
+              if (
+                !isValidState ||
+                !validDraftAncestry ||
+                !hasWellFormedCoverageIds
+              ) {
+                debugLogger.error(
+                  '[StateSnapshotAsyncProcessor] Refusing to replace an invalid accumulated snapshot draft.',
+                );
+              } else {
+                // Well-formed IDs that no longer align with current targets are
+                // expected after concurrent masking, degradation, or compaction.
+                debugLogger.debug(
+                  '[StateSnapshotAsyncProcessor] Refusing to replace a stale accumulated snapshot draft.',
+                );
+              }
               return;
             }
 

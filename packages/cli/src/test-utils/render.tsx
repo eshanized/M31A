@@ -438,6 +438,11 @@ export const render = async (
   });
 
   instances.push(instance);
+  // Register unmount cleanup lazily with test-setup.ts so leaked Ink trees do
+  // not accumulate singleton EventEmitter listeners across tests.
+  const testCleanups = (globalThis as { __m31aTestCleanups?: Set<() => void> })
+    .__m31aTestCleanups;
+  testCleanups?.add(cleanup);
 
   await stdout.waitUntilReady();
 
@@ -449,6 +454,10 @@ export const render = async (
       });
     },
     unmount: () => {
+      const idx = instances.indexOf(instance);
+      if (idx !== -1) {
+        instances.splice(idx, 1);
+      }
       act(() => {
         instance.unmount();
       });
