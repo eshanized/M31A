@@ -7,8 +7,9 @@
  *   3. the NVIDIA NIM default
  *
  * Built-in providers (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`,
- * `orcarouter`) each maintain isolated defaults so non-NIM providers never
- * inherit NVIDIA endpoints or model identifiers.
+ * `orcarouter`, `rapidrouter`, `freeai`, `cloudflare-workers-ai`) each
+ * maintain isolated defaults so non-NIM providers never inherit NVIDIA
+ * endpoints or model identifiers.
  */
 
 import {

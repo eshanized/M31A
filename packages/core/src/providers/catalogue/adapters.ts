@@ -17,6 +17,7 @@ import {
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
   RAPIDROUTER_PROVIDER_ID,
+  FREEAI_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   CLOUDFLARE_DEFAULT_MODEL,
@@ -2364,6 +2365,137 @@ export class RapidRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
   }
 }
 
+/**
+ * FreeAI discovery. `/models` requires a Bearer token and has no auth-probe
+ * endpoint, so a missing key fails before any request. Entries carry
+ * `free: true` and a `capabilities` object (`tool_calling`, `reasoning`,
+ * `vision`, `streaming`, `structured_output`); absent flags stay unknown.
+ * `tool_selection_only` entries require tools with `stream: false`, which
+ * M31A cannot honor, so they are excluded rather than listed as broken.
+ */
+export class FreeAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
+  readonly providerId = FREEAI_PROVIDER_ID;
+
+  async discover(
+    context: DiscoveryAdapterContext,
+  ): Promise<DiscoveryAdapterResult> {
+    if (!context.apiKey.trim()) {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'missing_api_key',
+        retryable: false,
+        message: 'FreeAI API key is not configured (set FREEAI_API_KEY).',
+      });
+    }
+
+    const url = discoveryModelsUrl(context.baseUrl, context.modelsPath);
+    const response = await fetchDiscoveryJson({
+      providerId: this.providerId,
+      url,
+      apiKey: context.apiKey,
+      headers: context.headers,
+      etag: context.etag,
+      timeoutMs: context.timeoutMs,
+      signal: context.signal,
+      fetchImpl: context.fetchImpl,
+    });
+
+    if (response.notModified) {
+      return { models: [], etag: response.etag, notModified: true };
+    }
+
+    const rawData = getPayloadDataArray(response.payload);
+    const now = context.now ?? Date.now();
+    const seenIds = new Set<string>();
+    const models: DiscoveredModel[] = [];
+    let malformedCount = 0;
+
+    for (const item of rawData) {
+      if (!isPlainRecord(item)) {
+        malformedCount++;
+        continue;
+      }
+      const id = asNonEmptyString(item['id']);
+      if (!id) {
+        malformedCount++;
+        continue;
+      }
+      if (seenIds.has(id)) {
+        continue;
+      }
+      seenIds.add(id);
+
+      const rawCapabilities = isPlainRecord(item['capabilities'])
+        ? item['capabilities']
+        : undefined;
+      if (getBooleanProp(rawCapabilities ?? {}, 'tool_selection_only')) {
+        continue;
+      }
+
+      const ownedBy = asNonEmptyString(item['owned_by']);
+      const contextLength =
+        asPositiveInt(item['context_length']) ??
+        asPositiveInt(item['context_window']);
+      const maxOutputTokens =
+        asPositiveInt(item['max_output_tokens']) ??
+        asPositiveInt(item['max_completion_tokens']);
+      const toolCalling = getBooleanProp(rawCapabilities ?? {}, 'tool_calling');
+      const reasoning = getBooleanProp(rawCapabilities ?? {}, 'reasoning');
+      const vision = getBooleanProp(rawCapabilities ?? {}, 'vision');
+      const streaming = getBooleanProp(rawCapabilities ?? {}, 'streaming');
+      const jsonMode = getBooleanProp(
+        rawCapabilities ?? {},
+        'structured_output',
+      );
+
+      const pricing =
+        item['free'] === true
+          ? {
+              inputPerMillion: 0,
+              outputPerMillion: 0,
+              currency: 'USD',
+              isFree: true,
+            }
+          : parseGenericModelPricing(item);
+
+      models.push({
+        id,
+        providerId: this.providerId,
+        name: asNonEmptyString(item['name']) ?? id,
+        ...(asNonEmptyString(item['description'])
+          ? { description: asNonEmptyString(item['description']) }
+          : {}),
+        ...(ownedBy ? { ownedBy } : {}),
+        ...(contextLength !== undefined ? { contextLength } : {}),
+        ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+        capabilities: {
+          ...(toolCalling !== undefined ? { toolCalling } : {}),
+          ...(streaming !== undefined ? { streaming } : {}),
+          ...(reasoning !== undefined ? { reasoning } : {}),
+          ...(vision !== undefined ? { vision } : {}),
+          ...(jsonMode !== undefined ? { jsonMode } : {}),
+        },
+        ...(pricing ? { pricing } : {}),
+        status: item['deprecated'] === true ? 'deprecated' : 'unknown',
+        availability: 'live',
+        discoveredAt: now,
+      });
+    }
+
+    models.sort((a, b) => a.id.localeCompare(b.id));
+    const validated = validateNonEmptyArrayOrEmpty(
+      rawData,
+      models,
+      malformedCount,
+      this.providerId,
+    );
+    return {
+      ...validated,
+      etag: response.etag,
+    };
+  }
+}
+
 export class TokenRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
   constructor() {
     super(TOKENROUTER_PROVIDER_ID, isTokenRouterChatCompatibleModel);
@@ -2430,6 +2562,8 @@ export function createDiscoveryAdapter(
       return new OrcaRouterDiscoveryAdapter();
     case RAPIDROUTER_PROVIDER_ID:
       return new RapidRouterDiscoveryAdapter();
+    case FREEAI_PROVIDER_ID:
+      return new FreeAIDiscoveryAdapter();
     case TOKENROUTER_PROVIDER_ID:
       return new TokenRouterDiscoveryAdapter();
     case CLOUDFLARE_WORKERS_AI_PROVIDER_ID:

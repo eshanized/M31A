@@ -54,6 +54,7 @@ import {
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
   RAPIDROUTER_PROVIDER_ID,
+  FREEAI_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   buildProviderEndpointUrl,
@@ -266,6 +267,25 @@ export function resolveBehaviorForProvider(
         modelCapabilities?.supportedParameters?.includes('top_k'),
       ),
       thinkingStyle: 'none',
+      maxTokensField: 'max_tokens',
+      wrapInlineSystemAsUserReminder: false,
+      enableNimModelQuirks: false,
+      includeEmptyToolsOnHistory: false,
+      modelCapabilities,
+    };
+  }
+  if (normalized === FREEAI_PROVIDER_ID) {
+    // FreeAI's OpenAPI ChatRequest has no stream_options/seed/stop/top_k
+    // fields; reasoning_effort is only sent when discovery advertises
+    // reasoning support for the selected model.
+    return {
+      providerId: FREEAI_PROVIDER_ID,
+      providerLabel: 'FreeAI',
+      supportsTopK: false,
+      supportsStreamOptions: false,
+      supportsSeed: false,
+      supportsStop: false,
+      thinkingStyle: 'openai-effort',
       maxTokensField: 'max_tokens',
       wrapInlineSystemAsUserReminder: false,
       enableNimModelQuirks: false,

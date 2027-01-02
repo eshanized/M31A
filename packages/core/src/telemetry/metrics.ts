@@ -580,6 +580,7 @@ export enum GenAiProviderName {
   TOKENROUTER = 'tokenrouter',
   ORCAROUTER = 'orcarouter',
   RAPIDROUTER = 'rapidrouter',
+  FREEAI = 'freeai',
   CLOUDFLARE_WORKERS_AI = 'cloudflare_workers_ai',
 }
 
@@ -1074,6 +1075,8 @@ function getGenAiProvider(
       return GenAiProviderName.ORCAROUTER;
     case 'rapidrouter':
       return GenAiProviderName.RAPIDROUTER;
+    case 'freeai':
+      return GenAiProviderName.FREEAI;
     case 'cloudflare-workers-ai':
       return GenAiProviderName.CLOUDFLARE_WORKERS_AI;
     case undefined:
