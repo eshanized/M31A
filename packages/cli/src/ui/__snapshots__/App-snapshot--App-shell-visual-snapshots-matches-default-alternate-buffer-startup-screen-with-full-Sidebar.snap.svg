@@ -13,7 +13,7 @@
     <text x="720" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="738" y="36" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">/home/dev/workspace/M31A</text>
     <text x="720" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="738" y="53" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="738" y="53" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
     <text x="756" y="53" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">master</text>
     <text x="720" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="738" y="70" fill="#383d3b" textLength="243" lengthAdjust="spacingAndGlyphs">───────────────────────────</text>
