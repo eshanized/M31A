@@ -147,8 +147,11 @@ export function shortenPath(filePath: string, maxLen: number = 35): string {
   // path on Windows (or vice versa) must still split into segments,
   // otherwise it falls back to simple truncation and renders differently
   // per host (e.g. snapshot tests with mocked '/home/...' paths).
+  // Only treat backslashes as Windows syntax when the path is not POSIX-absolute,
+  // since POSIX filenames may legally contain literal '\' characters.
   const isWindowsStylePath =
-    filePath.includes('\\') || /^[a-zA-Z]:/.test(filePath);
+    !filePath.startsWith('/') &&
+    (filePath.includes('\\') || /^[a-zA-Z]:/.test(filePath));
   const pathModule = isWindowsStylePath ? path.win32 : path.posix;
   const parsedPath = pathModule.parse(filePath);
   const root = parsedPath.root;

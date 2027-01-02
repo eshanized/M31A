@@ -559,6 +559,13 @@ describe('shortenPath', () => {
         shortenPath('C:/path/to/a/very/long/directory/name/file.txt', 30),
       ).toBe('C:/path/.../name/file.txt');
     });
+
+    it('should keep POSIX absolute paths with literal backslashes POSIX-styled', () => {
+      const p = '/home/user/dir\\with\\slashes/nested/very-long-file.txt';
+      const result = shortenPath(p, 35);
+      expect(result).toBe('/home/.../nested/very-long-file.txt');
+      expect(result).not.toContain('\\');
+    });
   });
 
   describe.skipIf(process.platform !== 'win32')('on Windows', () => {
